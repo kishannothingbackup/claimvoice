@@ -722,7 +722,7 @@
             </span>
             <span class="font-label text-label-md text-primary">Follow-up question</span>
           </div>
-          <span id="detailsRemainingBadge" class="font-label text-label-sm text-secondary">8 items left</span>
+          <span id="detailsRemainingBadge" class="font-label text-label-sm text-secondary">7 items left</span>
         </div>
 
         <p id="detailsFollowUpText" class="font-headline text-headline-sm text-on-surface text-pretty">
@@ -851,7 +851,8 @@
 
       <!-- Voice / Typed Correction Drawer -->
       <section id="readbackInputDrawer" hidden class="bg-surface-container-low border border-outline-strong rounded-xl p-gutter-lg flex flex-col items-center gap-gutter-md">
-        <p class="font-headline text-title-md text-on-surface text-center">Speak or type your correction (e.g. "nahi, MX nahi, MK")</p>
+        <p id="readbackCorrectionPrompt" class="font-headline text-title-md text-on-surface text-center">Speak or type your correction (e.g. "nahi, MX nahi, MK")</p>
+        <div id="readbackFieldChips" class="flex flex-wrap justify-center gap-gutter-xs"></div>
         <div class="flex items-center gap-gutter-md">
           <button id="readbackMicBtn" type="button" aria-label="Tap and hold to speak correction" class="ptt-btn w-16 h-16 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-md hover:bg-secondary">
             <span id="readbackMicIcon" class="material-symbols-outlined text-[28px]" aria-hidden="true">mic</span>
@@ -971,6 +972,17 @@
         <span class="material-symbols-outlined text-[20px]" aria-hidden="true">description</span>
         <span>View claim summary</span>
       </button>
+
+      <div class="grid grid-cols-2 gap-gutter-sm">
+        <button id="copySummaryBtn" type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-md rounded-full bg-surface text-primary border border-outline-strong font-label text-label-md hover:bg-surface-container-low">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">content_copy</span>
+          <span id="copySummaryLabel">Copy summary</span>
+        </button>
+        <button id="downloadSummaryBtn" type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-md rounded-full bg-surface text-primary border border-outline-strong font-label text-label-md hover:bg-surface-container-low">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+          <span>Download</span>
+        </button>
+      </div>
 
       <button id="backHomeBtn" type="button" class="inline-flex items-center justify-center gap-gutter-sm w-full min-h-[52px] px-gutter-xl py-gutter-md rounded-full bg-surface text-primary border border-outline-strong font-label text-label-lg hover:bg-surface-container-low">
         <span>Start a new claim</span>

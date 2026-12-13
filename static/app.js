@@ -343,10 +343,11 @@
     if (state === 'captured') {
       return '<span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-success-container text-on-success-container shrink-0"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span><span class="font-label text-label-sm">Captured</span></span>';
     }
-    if (state === 'confirm' || state === 'skipped') {
-      const label = state === 'skipped' ? 'Will revisit' : 'Needs confirmation';
-      const icon = state === 'skipped' ? 'schedule' : 'help';
-      return `<span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-warning-container text-on-warning-container shrink-0"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">${icon}</span><span class="font-label text-label-sm">${label}</span></span>`;
+    if (state === 'skipped') {
+      return '<button type="button" data-revisit-field="1" title="Click to revisit this skipped field" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-warning-container text-on-warning-container shrink-0 hover:bg-warning/30 cursor-pointer transition-colors"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span><span class="font-label text-label-sm">Will revisit</span></button>';
+    }
+    if (state === 'confirm') {
+      return '<span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-warning-container text-on-warning-container shrink-0"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">help</span><span class="font-label text-label-sm">Needs confirmation</span></span>';
     }
     return '<span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-low text-on-surface-variant border border-outline-strong shrink-0"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">radio_button_unchecked</span><span class="font-label text-label-sm">Missing</span></span>';
   }
@@ -462,7 +463,7 @@
       const rowBg = isHighlightMissing ? ' bg-error-container/30 -mx-gutter-lg px-gutter-lg' : '';
       const displayVal = info.val || MISSING_HINTS[k];
       return (
-        `<div class="py-gutter-md flex items-center justify-between gap-gutter-md${rowBg}">` +
+        `<div class="py-gutter-md flex items-center justify-between gap-gutter-md${rowBg}" data-detail-row="${k}">` +
         '<div class="min-w-0">' +
         `<span class="block font-label text-label-sm text-on-surface-variant">${esc(FIELD_LABELS[k])}</span>` +
         `<span class="${isMono && info.val && info.state !== 'skipped' ? 'font-mono text-mono-md tabular-nums' : 'font-body text-body-md'} ${info.val && info.state !== 'skipped' ? 'text-on-surface' : 'text-on-surface-variant'} break-words">${esc(displayVal)}</span>` +
@@ -471,7 +472,7 @@
         (info.state === 'confirm' && missing.length === 0
           ? `<button type="button" data-quick-confirm="${k}" class="min-h-[32px] px-gutter-md rounded-full bg-primary text-on-primary font-label text-label-sm hover:bg-secondary">Confirm</button>`
           : '') +
-        renderBadgeHtml(info.state) +
+        renderBadgeHtml(info.state).replace('data-revisit-field="1"', `data-revisit-field="${k}"`) +
         '</div>' +
         '</div>'
       );
@@ -481,6 +482,23 @@
       .querySelectorAll('[data-quick-confirm]')
       .forEach((btn) => {
         btn.addEventListener('click', () => sendText('yes, correct'));
+      });
+
+    $('summaryBody')
+      .querySelectorAll('[data-revisit-field]')
+      .forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const fk = btn.getAttribute('data-revisit-field');
+          if (!fk) return;
+          const prompt = `Revisit ${FIELD_LABELS[fk]}: ${MISSING_HINTS[fk]}.`;
+          $('detailsFollowUpText').textContent = prompt;
+          $('detailsTypedInput').placeholder = MISSING_HINTS[fk];
+          $('detailsTypedInput').focus();
+          $('summaryBody').querySelectorAll('[data-detail-row]').forEach((row) => {
+            row.classList.toggle('bg-warning-container/30', row.getAttribute('data-detail-row') === fk);
+          });
+          speak(prompt, true);
+        });
       });
 
     // Screen 6: Read-back & Correction
@@ -566,8 +584,8 @@
   }
 
   // --- TTS Playback (/api/tts) ----------------------------------------------
-  async function speak(text) {
-    if (demoMode || !voiceOn || !text) return;
+  async function speak(text, force) {
+    if (demoMode || (!voiceOn && !force) || !text) return;
     try {
       if (currentAudio) {
         currentAudio.pause();
@@ -820,10 +838,80 @@
     btn.addEventListener('pointercancel', stopRec);
   }
 
+  async function resetForNewClaim() {
+    clearLocalState();
+    sid = null;
+    lastClaim = null;
+    lastResponse = null;
+    prevReadyToSubmit = false;
+    $('conversationLog').innerHTML = '';
+    $('resumeCard').hidden = true;
+    $('readbackInputDrawer').hidden = true;
+    $('liveTranscriptText').textContent = 'Hold the microphone button below and speak naturally.';
+    $('transcriptLangBadge').textContent = 'Ready';
+    await ensureSession();
+  }
+
+  function buildReceiptText(claim) {
+    if (!claim || !claim.fields) return '';
+    const f = claim.fields;
+    const lines = [
+      'ClaimVoice — Motor Insurance Claim Summary',
+      `Reference: ${claim.reference || 'Pending'}`,
+      `Status: ${claim.completed ? 'Submitted' : 'In Progress'}`,
+      `Recorded: ${formatTimestamp()}`,
+      '',
+    ];
+    FIELD_ORDER.forEach((k) => {
+      lines.push(`${FIELD_LABELS[k]}: ${formatFieldValue(k, f[k]) || '—'}`);
+    });
+    lines.push('');
+    lines.push('Note: Approval, amount, and fault are decided by the insurer after inspection.');
+    return lines.join('\n');
+  }
+
+  function populateCorrectionChips() {
+    const container = $('readbackFieldChips');
+    if (!container) return;
+    const editableFields = FIELD_ORDER.filter((k) => k !== 'anyone_hurt');
+    container.innerHTML = editableFields
+      .map(
+        (k) =>
+          `<button type="button" data-corr-field="${k}" class="min-h-[34px] px-gutter-md rounded-full bg-surface border border-outline-strong text-on-surface font-label text-label-sm hover:bg-secondary-container">${esc(FIELD_LABELS[k])}</button>`
+      )
+      .join('');
+    container.querySelectorAll('[data-corr-field]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const fk = btn.getAttribute('data-corr-field');
+        container.querySelectorAll('[data-corr-field]').forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('bg-primary', active);
+          b.classList.toggle('text-on-primary', active);
+          b.classList.toggle('bg-surface', !active);
+          b.classList.toggle('text-on-surface', !active);
+        });
+        const label = FIELD_LABELS[fk] || fk;
+        $('readbackCorrectionPrompt').textContent = `Speak or type the corrected ${label.toLowerCase()}`;
+        $('readbackTypedInput').placeholder = MISSING_HINTS[fk] || `Enter corrected ${label.toLowerCase()}...`;
+        $('readbackTypedInput').focus();
+      });
+    });
+  }
+
   // --- Wire UI Event Listeners -----------------------------------------------
   // Screen 1: Welcome
   $('startClaimBtn').addEventListener('click', async () => {
-    await ensureSession();
+    const hasProgress =
+      lastClaim &&
+      (lastClaim.completed ||
+        lastClaim.cancelled ||
+        lastClaim.paused_for_injury ||
+        (Array.isArray(lastClaim.transcript_log) && lastClaim.transcript_log.length > 0));
+    if (hasProgress || !sid) {
+      await resetForNewClaim();
+    } else {
+      await ensureSession();
+    }
     showScreen('language');
   });
   $('welcomeLangBtn').addEventListener('click', () => openLanguagePicker('welcome'));
@@ -839,13 +927,7 @@
     else showScreen('voice');
   });
   $('discardExistingBtn').addEventListener('click', async () => {
-    clearLocalState();
-    sid = null;
-    lastClaim = null;
-    prevReadyToSubmit = false;
-    $('conversationLog').innerHTML = '';
-    $('resumeCard').hidden = true;
-    await ensureSession();
+    await resetForNewClaim();
     showScreen('language');
   });
 
@@ -880,9 +962,13 @@
     }
     showScreen('language');
   });
-  $('injuredBtn').addEventListener('click', () => {
+  $('injuredBtn').addEventListener('click', async () => {
+    await ensureSession();
     $('safetyCheckView').hidden = true;
     $('emergencyView').hidden = false;
+    if (!lastClaim || !lastClaim.paused_for_injury) {
+      await sendText('Yes, someone is hurt');
+    }
   });
   $('backToSafetyBtn').addEventListener('click', async () => {
     if (lastClaim && lastClaim.paused_for_injury) {
@@ -920,14 +1006,22 @@
   });
   $('viewAllFieldsBtn').addEventListener('click', () => showScreen('details'));
   $('correctByVoiceBtn').addEventListener('click', () => {
-    $('readbackInputDrawer').hidden = false;
+    openCorrectionDrawer();
     showScreen('readback');
   });
   $('repeatSpeechBtn').addEventListener('click', () => {
-    if (lastResponse && lastResponse.agent_text) speak(lastResponse.agent_text);
+    if (!demoMode && lastResponse && lastResponse.agent_text) {
+      speak(lastResponse.agent_text, true);
+    } else {
+      sendText('repeat');
+    }
   });
   $('replayPromptBtn').addEventListener('click', () => {
-    if (lastResponse && lastResponse.agent_text) speak(lastResponse.agent_text);
+    if (!demoMode && lastResponse && lastResponse.agent_text) {
+      speak(lastResponse.agent_text, true);
+    } else {
+      sendText('repeat');
+    }
   });
   $('retryMicBtn').addEventListener('click', () => setVoiceState('IDLE'));
   $('voiceTypedSend').addEventListener('click', () => {
@@ -971,25 +1065,22 @@
   $('playSummaryBtn').addEventListener('click', () => {
     const text = buildReadBackText(lastClaim) || (lastResponse && lastResponse.agent_text) || '';
     $('playbackStatus').textContent = demoMode ? 'Demo mode — text summary shown below' : 'Reading claim summary aloud...';
-    speak(text);
+    speak(text, true);
   });
   $('repeatSummaryBtn').addEventListener('click', () => {
     const text = buildReadBackText(lastClaim) || (lastResponse && lastResponse.agent_text) || '';
     $('playbackStatus').textContent = demoMode ? 'Demo mode — text summary shown below' : 'Replaying summary from the beginning...';
-    speak(text);
+    speak(text, true);
   });
-  $('speakCorrectionBtn').addEventListener('click', () => {
+  function openCorrectionDrawer() {
+    populateCorrectionChips();
+    $('readbackCorrectionPrompt').textContent = 'Select a field or speak/type your correction (e.g. "nahi, MX nahi, MK")';
     $('readbackInputDrawer').hidden = false;
     $('readbackInputDrawer').scrollIntoView({ behavior: 'smooth', block: 'center' });
-  });
-  $('makeCorrectionFooterBtn').addEventListener('click', () => {
-    $('readbackInputDrawer').hidden = false;
-    $('readbackInputDrawer').scrollIntoView({ behavior: 'smooth', block: 'center' });
-  });
-  $('speakCorrectionCalloutBtn').addEventListener('click', () => {
-    $('readbackInputDrawer').hidden = false;
-    $('readbackInputDrawer').scrollIntoView({ behavior: 'smooth', block: 'center' });
-  });
+  }
+  $('speakCorrectionBtn').addEventListener('click', openCorrectionDrawer);
+  $('makeCorrectionFooterBtn').addEventListener('click', openCorrectionDrawer);
+  $('speakCorrectionCalloutBtn').addEventListener('click', openCorrectionDrawer);
   $('confirmCorrectionBtn').addEventListener('click', () => {
     sendText('yes, correct');
   });
@@ -1003,7 +1094,9 @@
   });
   $('confirmClaimBtn').addEventListener('click', () => {
     if (!lastClaim) return;
-    if (lastResponse && lastResponse.ready_to_submit) {
+    if (lastClaim.cancelled) {
+      sendText('start over');
+    } else if (lastResponse && lastResponse.ready_to_submit) {
       sendText('submit');
     } else if (lastClaim.missing && lastClaim.missing.length > 0) {
       showScreen('details');
@@ -1025,9 +1118,43 @@
     });
     showScreen('readback');
   });
-  $('backHomeBtn').addEventListener('click', () => {
-    clearLocalState();
-    location.reload();
+  $('copySummaryBtn').addEventListener('click', async () => {
+    const text = buildReceiptText(lastClaim);
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch (_) {}
+      document.body.removeChild(ta);
+    }
+    $('copySummaryLabel').textContent = 'Copied!';
+    setTimeout(() => {
+      $('copySummaryLabel').textContent = 'Copy summary';
+    }, 2000);
+  });
+  $('downloadSummaryBtn').addEventListener('click', () => {
+    const text = buildReceiptText(lastClaim);
+    const ref = (lastClaim && lastClaim.reference) || 'ClaimVoice';
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${ref}.txt`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  });
+  $('backHomeBtn').addEventListener('click', async () => {
+    await resetForNewClaim();
+    showScreen('welcome');
   });
 
   // Settings Modal
