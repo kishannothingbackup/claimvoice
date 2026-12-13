@@ -2809,19 +2809,31 @@ def _extract_location(text: str, pending_field: str | None) -> str | None:
     t_clean = re.sub(r"\s+", " ", t_clean).strip(" ,.-")
 
     if pending_field != "incident_datetime":
-        pm = _LOC_PREP_RE.search(t_clean)
-        if pm:
+        for pm in _LOC_PREP_RE.finditer(t_clean):
             cand = pm.group(1).strip(" ,.-")
+            # "at 4:00 pm near Kaloor" — the time is not the place; keep
+            # scanning for the real location phrase after it.
+            if re.match(r"\d", cand) or re.search(
+                    r"\b(am|pm|aam|pee em|baje|o'clock)\b", cand, re.I):
+                continue
             if cand.lower() not in ("the", "a", "an", "morning", "evening", "night",
                                     "afternoon") and not _NON_LOCATION_WORD_RE.search(cand):
                 if cand.lower().startswith("the "):
                     return pm.group(0).strip(" ,.-")
                 return cand
 
-    lm = _LANDMARK_RE.search(t_clean)
-    if lm:
+    for lm in _LANDMARK_RE.finditer(t_clean):
         cand = lm.group(0).strip(" ,.-")
-        if not _NON_LOCATION_WORD_RE.search(cand):
+        # Trim leading time/filler words the greedy match may swallow
+        # ("10:30 am near MG Road" -> "MG Road").
+        for _ in range(5):
+            trimmed = re.sub(
+                r"^(?:\d[\d:.]*|am|pm|aam|near|at|in|on|around|about)\s+",
+                "", cand, flags=re.I)
+            if trimmed == cand:
+                break
+            cand = trimmed
+        if cand and not _NON_LOCATION_WORD_RE.search(cand):
             return cand
 
     # Bare Indian street/city/town name without prepositions when location is asked.
@@ -2859,39 +2871,66 @@ def deterministic_extract(text: str,
                            "her car", "their car")
     )
 
-    # Vehicle plate, written or spoken.
-    plate_found: str | None = None
+    # Vehicle plates, written or spoken. A one-shot voice note can carry
+    # BOTH plates ("my vehicle KL 07 AB 1234, the other vehicle KA 05 MX
+    # 4321") — classify each by its surrounding words instead of letting
+    # an "other vehicle" mention anywhere steal the caller's own plate.
+    own_plate: str | None = None
+    tp_plate: str | None = None
     skip_unlabelled_plate = (
         pending_field == "policy_number" and not VEHICLE_MENTION.search(t)
     )
-    plate_matches = list(PLATE_IN_TEXT.finditer(t))
-    m = None
-    if plate_matches and not skip_unlabelled_plate:
-        cue = re.search(r"\b(vehicle|gaadi|vandi|registration|plate)\b", t, re.I)
-        after_cue = [x for x in plate_matches if cue and x.start() > cue.start()]
-        m = (after_cue or plate_matches)[-1] if cue else plate_matches[0]
-    if m:
-        plate_found = "".join(m.groups()).replace(" ", "").replace("-", "")
-    elif not is_prose_guard and not skip_unlabelled_plate and (
-        pending_field in ("vehicle_number", "third_party", "third_party_vehicle_registration")
-        or VEHICLE_MENTION.search(t)
-        or (len(low.split()) <= 8 and pending_field != "policy_number")
-    ):
-        compact = spoken_to_alnum(t)
-        m2 = re.search(r"[A-Z]{2}\d{2}[A-Z]{1,3}\d{4}", compact)
-        if m2:
-            plate_found = m2.group(0)
-
-    if plate_found:
-        if tp_plate_ctx and (pending_field == "third_party_vehicle_registration" or not NO_RE.search(low)):
-            fmt, valid = normalize_vehicle_number(plate_found)
-            if valid:
-                if pending_field == "third_party_vehicle_registration":
-                    out["third_party_vehicle_registration"] = fmt
+    if not skip_unlabelled_plate:
+        seen: set[str] = set()
+        for m in PLATE_IN_TEXT.finditer(t):
+            compact = "".join(m.groups()).replace(" ", "").replace("-", "")
+            fmt, valid = normalize_vehicle_number(compact)
+            if not valid or not fmt or fmt in seen:
+                continue
+            seen.add(fmt)
+            before = t[max(0, m.start() - 70):m.start()].lower()
+            is_other = bool(re.search(
+                r"\b(other|another|his|her|their|third[- ]party|uski|unki|"
+                r"doosri|dusri)\b[^.]*$", before))
+            if pending_field == "third_party_vehicle_registration" and tp_plate is None:
+                tp_plate = fmt
+            elif is_other and tp_plate is None:
+                tp_plate = fmt
+            elif own_plate is None and pending_field != "third_party":
+                own_plate = fmt
+            elif tp_plate is None:
+                tp_plate = fmt
+        if own_plate is None and tp_plate is None and not is_prose_guard and (
+            pending_field in ("vehicle_number", "third_party",
+                              "third_party_vehicle_registration")
+            or VEHICLE_MENTION.search(t)
+            or (len(low.split()) <= 8 and pending_field != "policy_number")
+            or len(low.split()) >= 10  # long narrative: spoken plate inside
+        ):
+            compact = spoken_to_alnum(t)
+            spoken_plates = []
+            for cand in re.findall(r"[A-Z]{2}\d{2}[A-Z]{1,3}\d{4}", compact):
+                fmt, valid = normalize_vehicle_number(cand)
+                if valid and fmt and fmt not in spoken_plates:
+                    spoken_plates.append(fmt)
+            if spoken_plates:
+                if pending_field in ("third_party",
+                                     "third_party_vehicle_registration"):
+                    tp_plate = spoken_plates[0]
                 else:
-                    out["third_party"] = f"Yes, other vehicle {fmt}"
-        elif not tp_plate_ctx:
-            out["vehicle_number"] = plate_found
+                    own_plate = spoken_plates[0]
+                    if len(spoken_plates) > 1:
+                        tp_plate = spoken_plates[1]
+    if own_plate:
+        # Compact form, as before; apply_extraction formats for display.
+        out["vehicle_number"] = own_plate.replace(" ", "")
+    if tp_plate and not re.search(
+            r"\b(no other (vehicle|car|person)|no third party)\b", low):
+        if pending_field == "third_party_vehicle_registration":
+            out["third_party_vehicle_registration"] = tp_plate
+        else:
+            out["third_party"] = f"Yes, other vehicle {tp_plate}"
+            out["third_party_vehicle_registration"] = tp_plate
 
     # Policy number, labelled.
     pm = re.search(
@@ -2971,10 +3010,20 @@ def deterministic_extract(text: str,
         elif re.search(r"\b(another (car|vehicle|bike|truck)|other vehicle|"
                        r"third party)\b", low):
             out["third_party"] = "Yes"
-    if pending_field == "location" and "location" not in out and not is_prose_guard:
-        loc = _extract_location(t, pending_field)
+    # Location: when asked, or inside a long one-shot narrative
+    # ("...today at 4 pm near Kaloor signal, Kochi. Front bumper...").
+    if "location" not in out and not is_prose_guard and (
+        pending_field == "location" or len(low.split()) >= 8
+    ):
+        loc = _extract_location(
+            t, "location" if pending_field == "location" else None)
         if loc:
-            out["location"] = loc
+            loc = re.split(
+                r"[.;]|\b(?:front|rear|bumper|headlight|damaged|damage|"
+                r"no other|other vehicle|policy|vehicle number)\b",
+                loc, flags=re.I)[0].strip(" ,.-")
+            if len(loc) >= 3 and not any(c.isdigit() for c in loc):
+                out["location"] = loc
     return out
 
 
@@ -2990,5 +3039,10 @@ def regex_extract(text: str, pending_field: str | None = None) -> dict:
             and not out.get("incident_datetime"):
         loc = _extract_location(text, pending_field)
         if loc:
-            out["location"] = loc
+            loc = re.split(
+                r"[.;]|\b(?:front|rear|bumper|headlight|damaged|damage|"
+                r"no other|other vehicle|policy|vehicle number)\b",
+                loc, flags=re.I)[0].strip(" ,.-")
+            if len(loc) >= 3:
+                out["location"] = loc
     return out

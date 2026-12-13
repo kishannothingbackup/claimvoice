@@ -272,3 +272,5 @@ figcaption { color: var(--muted); margin-top: 0.4rem; }
 .help-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(13rem,1fr)); gap:.8rem; }
 .help-card { border:1px solid var(--border-soft); border-radius:.7rem; padding:.9rem; background:#fff; }
 .help-card h3 { margin-top:0; }
+
+.recon-img{max-width:100%;height:auto;border:1px solid #d7e0da;border-radius:10px;margin-top:6px}

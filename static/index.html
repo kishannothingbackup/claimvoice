@@ -80,7 +80,9 @@
           Had an accident? We're here to help.
         </h1>
         <p class="text-[15px] leading-[1.5] text-slate-muted text-pretty">
-          Report your accident using your voice. We'll guide you through your insurance claim, one step at a time.
+          Tell everything in <strong>one voice note</strong> — like a WhatsApp
+          message. Dhwani fills the whole claim card from it and only asks
+          about anything missing.
         </p>
       </section>
 
@@ -144,16 +146,23 @@
         </div>
         <ol class="flex flex-col gap-1.5 text-[13.5px] text-slate-muted leading-relaxed">
           <li>1. Confirm everyone at the scene is safe.</li>
-          <li>2. Speak naturally in your preferred language — no forms to type.</li>
-          <li>3. Listen to your report read back and confirm before submitting.</li>
+          <li>2. Narrate everything in one voice note (up to 60 seconds), or answer step by step.</li>
+          <li>3. Dhwani fills the claim card, asks only about missing details, and reads IDs back for confirmation.</li>
         </ol>
       </section>
 
       <!-- Primary & Secondary Actions -->
       <div class="flex flex-col gap-2.5 pt-1">
-        <button id="startClaimBtn" type="button" class="cv-btn-primary inline-flex items-center justify-center gap-2 w-full min-h-[54px] px-6 text-[16px] font-semibold">
+        <button id="oneShotBtn" type="button" class="cv-btn-primary inline-flex items-center justify-center gap-2 w-full min-h-[58px] px-6 text-[16px] font-semibold">
+          <span class="material-symbols-outlined text-[21px]" aria-hidden="true">record_voice_over</span>
+          <span>Tell everything in one voice note</span>
+        </button>
+        <p class="text-center text-[12.5px] text-slate-muted -mt-1">
+          Up to 60 seconds. No questions first — just narrate what happened.
+        </p>
+        <button id="startClaimBtn" type="button" class="cv-btn-secondary inline-flex items-center justify-center gap-2 w-full min-h-[52px] px-6 text-[15.5px] font-semibold">
           <span class="material-symbols-outlined text-[20px]" aria-hidden="true">mic</span>
-          <span>Start a Claim</span>
+          <span>Guided claim, step by step</span>
         </button>
 
         <button id="howItWorksBtn" type="button" class="cv-btn-secondary inline-flex items-center justify-center gap-2 w-full min-h-[52px] px-6 text-[15.5px] font-semibold">
@@ -519,6 +528,10 @@
       </article>
 
       <!-- Transcript Speech Bubble Card -->
+      <section id="oneShotSummary" hidden role="status" aria-live="polite" class="rounded-2xl bg-sage-soft border border-[#CBE0D5] px-4 py-3">
+        <p id="oneShotSummaryText" class="text-[13.5px] font-semibold text-forest"></p>
+      </section>
+
       <section id="liveTranscriptCard" hidden aria-live="polite" class="rounded-xl bg-sage-tint border border-hairline px-3 py-2 flex items-center gap-2">
         <p id="liveTranscriptText" class="flex-1 min-w-0 truncate text-[13.5px] font-medium text-charcoal"></p>
         <span id="transcriptLangBadge" class="shrink-0 text-[11px] font-semibold text-forest"></span>
@@ -592,6 +605,10 @@
         </button>
       </div>
 
+      <button id="oneShotArmBtn" type="button" class="text-[12.5px] font-semibold text-forest underline underline-offset-2">
+        Or tell everything in one voice note (up to 60s)
+      </button>
+
       <!-- Always-visible typed answer bar -->
       <div class="w-full">
         <div id="voiceTypedRow" class="type-bar">
@@ -656,6 +673,17 @@
         <div id="summaryBody" class="divide-y divide-hairline px-4"></div>
       </section>
     </div>
+
+
+      <section id="detailsRecon" hidden aria-label="Accident reconstruction" class="cv-card p-4 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-display text-[15px] font-bold text-charcoal">Accident reconstruction</h2>
+          <span id="detailsReconBadge" class="cv-step-pill px-2.5 py-0.5 text-[11px] font-semibold text-forest"></span>
+        </div>
+        <img id="detailsReconImg" alt="" class="w-full rounded-xl border border-hairline">
+        <ol id="detailsReconTimeline" class="flex flex-col gap-1 text-[13px] text-slate-muted"></ol>
+        <p class="text-[11.5px] text-slate-muted">Schematic from your account — not to scale, fault not determined.</p>
+      </section>
 
     <!-- Bottom Voice & Follow-up Action -->
     <div class="pt-4 pb-2 border-t border-hairline flex flex-col items-center gap-3">
@@ -782,6 +810,17 @@
 
       <!-- Structured Claim Review List -->
       <section id="readbackFieldsList" aria-label="Recorded claim details" class="cv-card divide-y divide-hairline px-4"></section>
+
+      <section id="readbackRecon" hidden aria-label="Accident reconstruction" class="cv-card p-4 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-display text-[15px] font-bold text-charcoal">Accident reconstruction</h2>
+          <span id="readbackReconBadge" class="cv-step-pill px-2.5 py-0.5 text-[11px] font-semibold text-forest"></span>
+        </div>
+        <img id="readbackReconImg" alt="" class="w-full rounded-xl border border-hairline">
+        <ol id="readbackReconTimeline" class="flex flex-col gap-1 text-[13px] text-slate-muted"></ol>
+        <p class="text-[11.5px] text-slate-muted">Schematic from your account — not to scale, fault not determined.</p>
+      </section>
+
     </div>
 
     <!-- Bottom Confirmation Actions -->
@@ -873,6 +912,17 @@
     </div>
 
     <div class="pt-3 pb-2 flex flex-col gap-2.5">
+
+      <section id="submittedRecon" hidden aria-label="Accident reconstruction" class="cv-card p-4 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="font-display text-[15px] font-bold text-charcoal">Accident reconstruction</h2>
+          <span id="submittedReconBadge" class="cv-step-pill px-2.5 py-0.5 text-[11px] font-semibold text-forest"></span>
+        </div>
+        <img id="submittedReconImg" alt="" class="w-full rounded-xl border border-hairline">
+        <ol id="submittedReconTimeline" class="flex flex-col gap-1 text-[13px] text-slate-muted"></ol>
+        <p class="text-[11.5px] text-slate-muted">Schematic from your account — not to scale, fault not determined.</p>
+      </section>
+
       <button id="viewSummaryBtn" type="button" class="cv-btn-primary inline-flex items-center justify-center gap-2 w-full min-h-[54px] px-6 text-[16px] font-semibold">
         <span class="material-symbols-outlined text-[20px]" aria-hidden="true">description</span>
         <span>View claim summary</span>
@@ -945,6 +995,6 @@
   </main>
 
   <footer class="max-w-[460px] md:max-w-[540px] mx-auto px-5 pb-6 text-center text-[12px] text-slate-muted">DHWANI · Speak · Claim · Drive Safe · Synthetic demo data only · <a href="/privacy" class="underline font-medium">Privacy</a> · <a href="/demo" class="underline font-medium">Judge Demo</a></footer>
-  <script src="/static/app.js?v=13"></script>
+  <script src="/static/app.js?v=14"></script>
 </body>
 </html>

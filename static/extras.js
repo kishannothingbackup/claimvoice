@@ -409,6 +409,22 @@
         });
         refCell.appendChild(flagList);
       }
+      if (claim.reconstruction && claim.reconstruction.svg) {
+        var rec = claim.reconstruction;
+        refCell.appendChild(make('div', 'Reconstruction: ' + rec.label +
+          ' (' + rec.confidence + ')', 'flag-list'));
+        var img = make('img', null, 'recon-img');
+        img.src = 'data:image/svg+xml;charset=utf-8,' +
+          encodeURIComponent(rec.svg);
+        img.alt = rec.label + '. Schematic, not to scale.';
+        img.width = 320;
+        refCell.appendChild(img);
+        var tl = make('ol', null, 'flag-list');
+        (rec.timeline || []).forEach(function (step) {
+          tl.appendChild(make('li', step.stage + ': ' + step.text));
+        });
+        refCell.appendChild(tl);
+      }
       row.appendChild(refCell);
       row.appendChild(make('td', formatValue(claim.claimant_name)));
       row.appendChild(make('td', formatValue(fields.vehicle_number)));
@@ -610,7 +626,9 @@
     damaged_parts: ['front bumper', 'headlight'],
     third_party: true,
     third_party_vehicle_registration: 'KL 39 CD 5678',
-    anyone_hurt: false
+    anyone_hurt: false,
+    narrative: 'Signal pe peeche se car ne maara near Kaloor signal, ' +
+      'front bumper and headlight damaged, no one hurt (synthetic demo).'
   };
 
   function sessionClaim() {
@@ -638,6 +656,9 @@
        reference is a different format, so the PDF gets a fresh demo one. */
     if (claim.reference && REFERENCE_RE.test(claim.reference)) {
       flat.reference = claim.reference;
+    }
+    if (Array.isArray(claim.transcript_log) && claim.transcript_log.length) {
+      flat.narrative = claim.transcript_log.join(' ').slice(0, 4000);
     }
     return { payload: flat, filled: filled, completed: Boolean(claim.completed) };
   }

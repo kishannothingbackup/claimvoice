@@ -57,6 +57,14 @@ except Exception:  # pragma: no cover - claim.py is stdlib-only today
     except Exception:
         _regex_extract = None  # type: ignore[assignment]
 
+try:
+    from app import reconstruction as _reconstruction
+except Exception:  # pragma: no cover
+    try:
+        import reconstruction as _reconstruction  # type: ignore
+    except Exception:
+        _reconstruction = None  # type: ignore[assignment]
+
 try:  # optional: durable claim records for status lookup by receipt ref
     from app import storage as _storage
 except Exception:  # pragma: no cover
@@ -179,7 +187,15 @@ def normalise_claim(raw: Any) -> dict:
         if not isinstance(user_reference, str) or len(user_reference.strip()) > 40:
             raise ValueError("user_reference must be a short string")
         user_reference = normalise_reference(user_reference) or None
+    narrative = raw.get("narrative")
+    if narrative is not None and not isinstance(narrative, str):
+        raise ValueError("narrative must be a string")
+    transcript = raw.get("transcript_log")
+    if isinstance(transcript, list) and transcript:
+        narrative = ((narrative + " ") if narrative else "") + " ".join(
+            str(x) for x in transcript[-20:])
     return {
+        "narrative": (narrative or "")[:4000] or None,
         "reference": reference,
         "user_reference": user_reference,
         "status": status,
@@ -239,6 +255,7 @@ def _seed_claims() -> list[dict]:
                 "anyone_hurt": False,
             },
             "submitted_at": _now_iso(),
+            "narrative": "Signal pe peeche se car ne maara near Kaloor signal, front bumper and headlight damaged, no one hurt (synthetic demo).",
         },
         {
             "reference": f"CV-{year}-0002",
@@ -257,6 +274,7 @@ def _seed_claims() -> list[dict]:
                 "anyone_hurt": False,
             },
             "submitted_at": _now_iso(),
+            "narrative": "Auto hit me from the left side near Kalamassery metro station, left mirror and front door damaged (synthetic demo).",
         },
         {
             # Same plate + incident date as claim 0001 on purpose, so the
@@ -310,12 +328,24 @@ def add_claim(raw: Any) -> dict:
     return get_claim(claim["reference"])
 
 
+def _annotate_reconstruction(claims: list[dict]) -> None:
+    if _reconstruction is None:
+        return
+    for claim in claims:
+        try:
+            claim["reconstruction"] = _reconstruction.reconstruction(
+                claim, claim.get("narrative") or "")
+        except Exception:
+            claim["reconstruction"] = None
+
+
 def list_claims(status: str | None = None) -> list[dict]:
     if status is not None and status not in ALLOWED_STATUSES:
         raise ValueError(f"status must be one of {', '.join(ALLOWED_STATUSES)}")
     with _store_lock:
         claims = [copy.deepcopy(c) for c in _claims.values()]
     _annotate_duplicates(claims)
+    _annotate_reconstruction(claims)
     if status is not None:
         claims = [c for c in claims if c["status"] == status]
     return claims
@@ -326,6 +356,7 @@ def get_claim(reference: str) -> dict | None:
     with _store_lock:
         claims = [copy.deepcopy(c) for c in _claims.values()]
     _annotate_duplicates(claims)
+    _annotate_reconstruction(claims)
     for claim in claims:
         if claim["reference"] == reference:
             return claim
@@ -545,6 +576,60 @@ def _display_value(value: Any) -> str:
     return str(value)
 
 
+
+def _pdf_scene_ops(scene: dict, reference: str) -> list[str]:
+    """Vector scene diagram for the PDF (same layout as the SVG)."""
+    lay = scene["layout"]
+    # Map 640x360 layout -> PDF box x 56..539, y 300..572 (y flipped).
+    def X(x): return 56 + x * 483 / 640
+    def Y(y): return 572 - y * 272 / 360
+    ops = [
+        "BT /F2 15 Tf 56 640 Td (Accident reconstruction) Tj ET",
+        f"BT /F1 11 Tf 56 620 Td ({_pdf_escape(scene['label'])}) Tj ET",
+        "0.90 0.91 0.92 rg "
+        f"{X(0):.0f} {Y(255):.0f} {X(640)-X(0):.0f} {Y(105)-Y(255):.0f} re f",
+    ]
+    if lay.get("cross_road"):
+        ops.append("0.90 0.91 0.92 rg "
+                   f"{X(275):.0f} {Y(360):.0f} {X(425)-X(275):.0f} "
+                   f"{Y(0)-Y(360):.0f} re f")
+    if lay.get("obstacle"):
+        o = lay["obstacle"]
+        ops.append("0.42 0.45 0.50 rg "
+                   f"{X(o['x']-16):.0f} {Y(o['y']+46):.0f} 24 70 re f")
+        ops.append(f"BT /F1 10 Tf {X(o['x'])-30:.0f} {Y(o['y']+68):.0f} Td "
+                   f"({_pdf_escape(o['label'])}) Tj ET")
+    for v in lay["vehicles"]:
+        colour = "0.12 0.49 0.36" if v["role"] == "own" else "0.54 0.43 0.23"
+        ang = -v["angle"] * 3.14159265 / 180  # PDF y is flipped
+        import math as _m
+        cos_a, sin_a = _m.cos(ang), _m.sin(ang)
+        # Vehicle body as rotated rect via cm matrix (110x52 layout units).
+        w, h = 110 * 483 / 640, 52 * 272 / 360
+        ops.append(
+            f"q {cos_a:.3f} {sin_a:.3f} {-sin_a:.3f} {cos_a:.3f} "
+            f"{X(v['x']):.0f} {Y(v['y']):.0f} cm {colour} rg "
+            f"{-w/2:.0f} {-h/2:.0f} {w:.0f} {h:.0f} re f Q")
+        label = v["label"] + (f" {v['plate']}" if v.get("plate") else "")
+        ops.append(f"BT /F2 10 Tf {X(v['x'])-55:.0f} {Y(v['y']+58):.0f} Td "
+                   f"({_pdf_escape(label)}) Tj ET")
+    ix, iy = lay["impact"]["x"], lay["impact"]["y"]
+    ops.append("0.75 0.22 0.17 RG 2.5 w")
+    for dx, dy in [(0,-26),(18,-18),(26,0),(18,18),(0,26),(-18,18),(-26,0),(-18,-18)]:
+        ops.append(f"{X(ix):.0f} {Y(iy):.0f} m {X(ix+dx):.0f} {Y(iy+dy):.0f} l S")
+    ops.append("0.75 0.22 0.17 rg "
+               f"{X(ix)-5:.0f} {Y(iy)-5:.0f} 10 10 re f")
+    y = 268
+    for step in scene["timeline"]:
+        for part in textwrap.wrap(f"{step['stage']}: {step['text']}", width=88):
+            ops.append(f"BT /F1 10.5 Tf 56 {y:.0f} Td ({_pdf_escape(part)}) Tj ET")
+            y -= 15
+        y -= 4
+    ops.append(f"BT /F1 8.5 Tf 56 {y-8:.0f} Td "
+               f"({_pdf_escape(scene['disclaimer'])}) Tj ET")
+    return ops
+
+
 def generate_claim_pdf(raw: Any) -> tuple[bytes, str]:
     """Return (pdf_bytes, reference) for a claim dict.
 
@@ -577,6 +662,20 @@ def generate_claim_pdf(raw: Any) -> tuple[bytes, str]:
         wrapped = textwrap.wrap(f"{label}: {value}", width=86) or [label]
         for i, part in enumerate(wrapped):
             lines.append((part, "F1", 11, 8 if i == 0 else 0))
+    scene = None
+    if _reconstruction is not None:
+        try:
+            scene = _reconstruction.parse_scene(
+                claim, claim.get("narrative") or "")
+        except Exception:
+            scene = None
+    if scene:
+        lines.append(("Accident reconstruction", "F2", 14, 18))
+        lines.append((f"{scene['label']} ({scene['confidence']})", "F1", 11, 8))
+        for step in scene["timeline"]:
+            lines.append((f"{step['stage']}: {step['text']}", "F1", 11, 6))
+        lines.append((scene["disclaimer"], "F1", 9, 10))
+        lines.append(("(Scene diagram on the next page.)", "F1", 9, 2))
     lines.append((
         "Identifiers above were read back and confirmed by the caller "
         "before submission. This summary was generated by DHWANI; "
@@ -584,7 +683,7 @@ def generate_claim_pdf(raw: Any) -> tuple[bytes, str]:
         "F1", 9, 18))
 
     # Paginate: A4-ish 595x842, margin 56.
-    pages: list[list[tuple[str, str, int, int]]] = [[]]
+    pages: list[list[tuple[str, str, int, float]]] = [[]]
     y = 786.0
     for text, font, size, before in lines:
         for part in textwrap.wrap(text, width=92) or [""]:
@@ -620,8 +719,13 @@ def generate_claim_pdf(raw: Any) -> tuple[bytes, str]:
                b"/Encoding /WinAnsiEncoding >>")
     add_object(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold "
                b"/Encoding /WinAnsiEncoding >>")
-    for page_lines, page_num, content_num in zip(
-            pages, page_obj_numbers, content_obj_numbers):
+    if scene:
+        pages.append([])  # diagram page, drawn below
+        page_obj_numbers.append(next_num)
+        content_obj_numbers.append(next_num + 1)
+        next_num += 2
+    for page_index, (page_lines, page_num, content_num) in enumerate(zip(
+            pages, page_obj_numbers, content_obj_numbers)):
         assert len(objects) + 1 == page_num
         add_object(
             ("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] "
@@ -632,6 +736,8 @@ def generate_claim_pdf(raw: Any) -> tuple[bytes, str]:
             stream_lines.append(
                 f"BT /{font} {size} Tf 56 {line_y:.0f} Td "
                 f"({_pdf_escape(text)}) Tj ET")
+        if scene and page_index == len(pages) - 1:
+            stream_lines.extend(_pdf_scene_ops(scene, reference))
         stream_lines.append(
             "BT /F1 8 Tf 56 36 Td "
             f"({_pdf_escape('DHWANI claim ' + reference)}) Tj ET")
@@ -1085,6 +1191,16 @@ def claim_status(reference: str):
 @router.get("/api/insurer/analytics")
 def insurer_analytics_endpoint():
     return insurer_analytics()
+
+
+@router.post("/api/claim/reconstruction")
+def claim_reconstruction(claim: dict = Body(...)):
+    """Scene diagram + timeline from a claim dict / narrative."""
+    if _reconstruction is None:
+        raise HTTPException(status_code=503, detail="reconstruction unavailable")
+    narrative = claim.get("narrative") if isinstance(claim, dict) else ""
+    return _reconstruction.reconstruction(
+        claim, narrative if isinstance(narrative, str) else "")
 
 
 @router.post("/api/claim/pdf")

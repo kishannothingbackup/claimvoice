@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 load_dotenv()
 
-from . import extras, gnani, storage  # noqa: E402  (after load_dotenv so key is picked up)
+from . import extras, gnani, reconstruction, storage  # noqa: E402
 from .claim import (  # noqa: E402
     AFFIRM,
     CORRECTION_HINT,
@@ -131,6 +131,14 @@ def turn_response(
         "active_field": active_field if active_field is not None else claim.pending_field(),
         "extraction_results": extraction_results or [],
         "claim": claim.to_dict(),
+        # Accident reconstruction scene diagram, rebuilt from the caller's
+        # own narrative + captured fields on every turn.
+        "reconstruction": reconstruction.reconstruction(
+            {**claim.to_dict(),
+             "third_party_vehicle_registration":
+                 claim.third_party_vehicle_registration},
+            " ".join(claim.transcript_log),
+        ),
     }
 
 
@@ -165,6 +173,7 @@ class TextTurn(BaseModel):
     language: str = "en-IN"
     claim_state: dict | None = None  # client-held state for serverless
     target_field: str | None = None
+    mode: str = ""  # "one_shot": whole claim in one voice note / message
 
 
 @app.post("/api/turn/text")
@@ -182,6 +191,7 @@ def text_turn(body: TextTurn):
         language=body.language,
         target_field=body.target_field,
         session_id=body.session_id,
+        one_shot=body.mode == "one_shot",
     )
 
 
@@ -191,6 +201,7 @@ async def audio_turn(
     language: str = Form("indic-auto"),
     claim_state: str = Form(""),
     target_field: str = Form(""),
+    mode: str = Form(""),
     audio: UploadFile = File(...),
 ):
     if not gnani.has_key():
@@ -229,6 +240,7 @@ async def audio_turn(
         language=language,
         target_field=target_field or None,
         session_id=session_id,
+        one_shot=mode == "one_shot",
     )
 
 
@@ -291,6 +303,19 @@ def _safe_llm_reply(reply: str, fallback: str) -> str:
     return text
 
 
+def _one_shot_summary(claim: Claim) -> dict:
+    """What one voice note captured, what is still missing/unconfirmed."""
+    filled = [f for f in FIELDS
+              if claim.fields.get(f) not in (None, "", [])]
+    return {
+        "filled": filled,
+        "filled_count": len(filled),
+        "total": len(FIELDS),
+        "missing": claim.missing(),
+        "unconfirmed_ids": claim.unconfirmed_ids(),
+    }
+
+
 def process_utterance(
     claim: Claim,
     text: str,
@@ -299,7 +324,15 @@ def process_utterance(
     target_field: str | None = None,
     session_id: str = "",
     reference_dt: datetime | None = None,
+    one_shot: bool = False,
 ) -> dict:
+    # One-shot voice-note intake: the caller tells everything in a single
+    # recording (up to 60 s). No pending question may bias extraction, no
+    # conversational intent may swallow the narrative, and afterwards we
+    # only ask for what is missing plus ID confirmation. Injury/sensitive
+    # handling above/below still runs first, exactly as in guided mode.
+    if one_shot:
+        target_field = None
     text = (text or "").strip()
     text, sensitive = redact_sensitive(text)
     claim.transcript_log.append(text)
@@ -347,17 +380,17 @@ def process_utterance(
             for k, v in claim.fields.items()
         }
         notes = apply_extraction(claim, {}, text, claim.pending_field())
-        return _finalize(
+        resp = turn_response(
             claim,
-            turn_response(
-                claim,
-                text,
-                notes,
-                detected_language,
-                acknowledgement(before, claim, notes, {}),
-            ),
             text,
+            notes,
+            detected_language,
+            acknowledgement(before, claim, notes, {}),
         )
+        if one_shot:
+            resp["one_shot"] = _one_shot_summary(claim)
+            resp["notes"] = resp["notes"] + ["one_shot"]
+        return _finalize(claim, resp, text)
 
     # Submit intent: complete only when nothing missing/skipped/unconfirmed.
     if low in ("submit", "file", "submit claim", "file claim", "confirm and submit"):
@@ -396,6 +429,7 @@ def process_utterance(
                 storage_meta = {"persisted": False, "error": str(exc)[:120]}
             try:
                 extras.add_claim({**record, "reference": None,
+                                  "narrative": " ".join(claim.transcript_log),
                                   "user_reference": claim.reference,
                                   "status": "Submitted"})
             except Exception:
@@ -429,7 +463,7 @@ def process_utterance(
             detected_language,
         )
 
-    pending_field = explicit_target or claim.pending_field()
+    pending_field = None if one_shot else (explicit_target or claim.pending_field())
     explicit_target_correction = bool(
         explicit_target and (
             (explicit_target == "third_party_vehicle_registration" and claim.third_party_vehicle_registration)
@@ -527,7 +561,7 @@ def process_utterance(
                 language=active_lang,
             )
 
-    if intent and not claim.paused_for_injury:
+    if intent and not claim.paused_for_injury and not one_shot:
         det_probe = deterministic_extract(text, pending_field)
         contextual = {
             "borrowed": (
@@ -691,6 +725,7 @@ def process_utterance(
         explicit_target=explicit_target,
         explicit_correction=explicit_target_correction,
         reference_dt=reference_dt,
+        one_shot=one_shot,
     )
 
 
@@ -706,10 +741,14 @@ def _extract_and_reply(
     explicit_target: str | None = None,
     explicit_correction: bool = False,
     reference_dt: datetime | None = None,
+    one_shot: bool = False,
 ) -> dict:
     # Vague location/damage: ask once for specifics, accept as-is after.
+    # Never in one-shot mode: a vague phrase must not discard the rest of
+    # the voice note.
     if (
-        not claim.paused_for_injury
+        not one_shot
+        and not claim.paused_for_injury
         and not claim.fields.get("location")
         and is_vague_location(extract_text)
     ):
@@ -724,7 +763,8 @@ def _extract_and_reply(
             detected_language,
         )
     if (
-        not claim.paused_for_injury
+        not one_shot
+        and not claim.paused_for_injury
         and not claim.fields.get("damaged_parts")
         and is_vague_damage(extract_text)
     ):
@@ -1161,7 +1201,9 @@ def _extract_and_reply(
             "their car",
         )
     )
-    if is_tp_context:
+    # In one-shot mode the caller's own plate and the other vehicle's plate
+    # can both be present; never re-route the own plate to third party.
+    if is_tp_context and not one_shot:
         if extracted.get("vehicle_number"):
             other = extracted.pop("vehicle_number")
             formatted, valid = normalize_vehicle_number(str(other))
@@ -1244,6 +1286,19 @@ def _extract_and_reply(
         extraction_results=extraction_results,
         language=language,
     )
+    if one_shot:
+        summary = _one_shot_summary(claim)
+        resp["one_shot"] = summary
+        if "one_shot" not in resp["notes"]:
+            resp["notes"] = resp["notes"] + ["one_shot"]
+        captured = ", ".join(
+            FIELD_LABELS[f].lower() for f in summary["filled"])
+        resp["agent_text"] = (
+            f"From that one voice note, I captured "
+            f"{summary['filled_count']} of {summary['total']} details"
+            + (f": {captured}. " if captured else ". ")
+            + claim.next_prompt(language=language)
+        )
     return _finalize(claim, resp, text)
 
 

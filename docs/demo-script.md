@@ -27,26 +27,31 @@ it drives the exact same state machine.
 > "After a crash, nobody can type a form. Dhwani takes the whole
 > motor insurance claim by voice — no typing, in the caller's language."
 
-Tap through language selection (English / code-mix is fine) and the
-emergency safety check. Point at it, one line:
+Tap **"Tell everything in one voice note"** — no language screen, no
+question list. One line:
 
-> "Safety first: if anyone is hurt, it pauses the claim and says call
-> 112 before anything else."
+> "Every other claim bot interrogates you. Dhwani takes one voice note,
+> like WhatsApp — and if anyone is hurt, it pauses and says call 112
+> before anything else."
 
-### 0:08–0:28 — One utterance, many fields (push-to-talk)
+### 0:08–0:28 — One voice note, whole claim + reconstruction
 
-Hold the button and say, Hinglish, in one breath:
+Tap the mic and narrate everything in one breath, Hinglish welcome:
 
-> "Signal pe peeche se car ne maara, front bumper aur headlight toot
-> gaya, around 9:40. Koi hurt nahi hai."
+> "No one is hurt. My policy number is M X four five six seven eight
+> nine. Vehicle K L zero seven A B one two three four. Signal pe peeche
+> se car ne maara today at 4 pm near Kaloor signal, Kochi. Front bumper
+> and headlight damaged. Other vehicle K A zero five M X four three
+> two one."
 
-Show the claim card filling live: damage, time, no injury — extracted
-from one messy sentence. Then answer the follow-ups as asked:
+Show the banner — **"One voice note → 7 of 7 details captured"** — the
+filled claim card, and scroll to the **accident reconstruction**: the
+top-down scene diagram (rear-end, impact marker, both vehicles labelled)
+with its before → impact → after timeline. Say:
 
-> Policy: "M X four five six seven eight nine"
-> Vehicle: "K A zero five M X four three two one"
-> Location: "Near Kaloor signal, Kochi"
-> Third party: "Yes, other vehicle was involved" (give its plate if asked)
+> "It only asks about what's missing — here, nothing. And the narrative
+> becomes a scene diagram the surveyor can actually use. Schematic, not
+> to scale, no fault claimed." 
 
 ### 0:28–0:42 — Read-back and correction (the trust shot)
 

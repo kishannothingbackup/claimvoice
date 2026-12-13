@@ -73,6 +73,7 @@
   let sessionPromise = null;
   let navBusy = false;
   let activeTargetField = null;
+  let oneShotArmed = false; // next turn is a whole-claim voice note
   let typedFallbackVisible = false;
 
   // WebAudio WAV recording state (16kHz mono PCM WAV — Gnani Prisma compatible)
@@ -726,6 +727,38 @@
           : 'Recorded for insurer assessment';
     }
 
+    // Accident reconstruction diagram (details / readback / submitted).
+    if (r.reconstruction && r.reconstruction.svg) {
+      const rec = r.reconstruction;
+      const filledCount = FIELD_ORDER.filter(
+        (k) => formatFieldValue(k, c.fields[k], c) !== null).length;
+      ['details', 'readback', 'submitted'].forEach((prefix) => {
+        const box = $(prefix + 'Recon');
+        if (!box) return;
+        box.hidden = filledCount < 3;
+        const img = $(prefix + 'ReconImg');
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(rec.svg);
+        img.alt = rec.label + '. Schematic, not to scale.';
+        $(prefix + 'ReconBadge').textContent = rec.confidence || '';
+        $(prefix + 'ReconTimeline').innerHTML = (rec.timeline || [])
+          .map((step) => `<li><strong>${esc(step.stage)}:</strong> ${esc(step.text)}</li>`)
+          .join('');
+      });
+    }
+
+    // One-shot voice note: show what the single recording captured.
+    const osBox = $('oneShotSummary');
+    if (osBox && r.one_shot) {
+      const os = r.one_shot;
+      const miss = (os.missing || []).map((f) => FIELD_LABELS[f] || f);
+      $('oneShotSummaryText').textContent =
+        `One voice note → ${os.filled_count} of ${os.total} details captured.` +
+        (miss.length ? ` Still needed: ${miss.join(', ')}.` : ' Nothing missing — just confirm the ID numbers.');
+      osBox.hidden = false;
+    } else if (osBox && !oneShotArmed) {
+      osBox.hidden = true;
+    }
+
     // Automatic Safety & Flow Routing
     if (c.paused_for_injury && !c.completed) {
       $('safetyCheckView').hidden = true;
@@ -738,6 +771,9 @@
       showScreen('submitted');
     } else if (!prevReadyToSubmit && r.ready_to_submit && (currentScreen === 'voice' || currentScreen === 'details')) {
       showScreen('readback');
+    } else if (r.one_shot && currentScreen === 'voice') {
+      // Show the filled claim card; follow-up question + mic/type live there.
+      showScreen('details');
     }
     prevReadyToSubmit = Boolean(r.ready_to_submit);
 
@@ -1118,12 +1154,15 @@
     try {
       await ensureSession();
       if (myTurnId !== turnSeq) return;
+      const wasOneShot = oneShotArmed;
+      oneShotArmed = false;
       const r = await postJSON('/api/turn/text', {
         session_id: sid,
         text: t,
         language: selectedLang,
         claim_state: lastClaim || {},
-        target_field: reqTarget || null,
+        target_field: wasOneShot ? null : (reqTarget || null),
+        mode: wasOneShot ? 'one_shot' : '',
       });
       if (myTurnId !== turnSeq) return;
       if (reqTarget && reqTarget === activeTargetField) {
@@ -1212,8 +1251,12 @@
     fd.append('session_id', sid);
     fd.append('language', selectedLang);
     fd.append('claim_state', JSON.stringify(lastClaim || {}));
-    if (reqTarget) {
+    if (reqTarget && !oneShotArmed) {
       fd.append('target_field', reqTarget);
+    }
+    if (oneShotArmed) {
+      fd.append('mode', 'one_shot');
+      oneShotArmed = false;
     }
     fd.append('audio', blob, 'audio.wav');
     const res = await fetchWithTimeout('/api/turn/audio', { method: 'POST', body: fd }, 30000);
@@ -1312,12 +1355,20 @@
       }
       recInt = setInterval(() => {
         const s = Math.floor((Date.now() - recStart) / 1000);
-        const txt = `● ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+        const txt = oneShotArmed
+          ? `● ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} / 1:00`
+          : `● ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
         $('recTimer').textContent = txt;
         $('detailsRecTimer').textContent = txt;
+        // One-shot notes get 60 s and a longer silence pause (people pause
+        // between details); guided answers keep the snappy 25 s / 1.8 s.
+        const silenceMs = oneShotArmed ? 3500 : 1800;
+        const capMs = oneShotArmed ? 60000 : 25000;
         if (handsFree && activeMicTarget === 'voice' &&
-            ((hfHeardSpeech && Date.now() - hfLastLoudAt > 1800) ||
-             Date.now() - recStart > 25000)) {
+            ((hfHeardSpeech && Date.now() - hfLastLoudAt > silenceMs) ||
+             Date.now() - recStart > capMs)) {
+          stopRec(null);
+        } else if (oneShotArmed && Date.now() - recStart > 60000) {
           stopRec(null);
         }
       }, 250);
@@ -1517,6 +1568,49 @@
     $('readbackTypedInput').placeholder = MISSING_HINTS[fk] || `Enter corrected ${label.toLowerCase()}...`;
     $('readbackTypedInput').focus();
   });
+
+  // One-shot voice-note intake: narrate everything, card fills itself.
+  const ONE_SHOT_PROMPT =
+    'Tell me everything in one voice note — what happened, when and where, ' +
+    'your policy and vehicle numbers, what is damaged, whether another ' +
+    'vehicle was involved, and whether anyone is hurt. Take up to a minute.';
+  function armOneShot() {
+    oneShotArmed = true;
+    $('agentQuestionText').textContent = ONE_SHOT_PROMPT;
+    $('detailsFollowUpText').textContent = ONE_SHOT_PROMPT;
+    $('voiceStepLabel').textContent = 'One voice note — whole claim';
+    $('voiceTypedInput').placeholder = 'Or type the whole story here...';
+    const osBox = $('oneShotSummary');
+    if (osBox) osBox.hidden = true;
+  }
+  if ($('oneShotArmBtn')) {
+    $('oneShotArmBtn').addEventListener('click', () => {
+      stopAllAudio();
+      armOneShot();
+      $('micPrimaryBtn').focus();
+    });
+  }
+  if ($('oneShotBtn')) {
+    $('oneShotBtn').addEventListener('click', async () => {
+      if (navBusy) return;
+      navBusy = true;
+      stopAllAudio();
+      try {
+        const hasProgress =
+          lastClaim &&
+          (lastClaim.completed || lastClaim.cancelled ||
+            lastClaim.paused_for_injury ||
+            (Array.isArray(lastClaim.transcript_log) && lastClaim.transcript_log.length > 0));
+        if (hasProgress || !sid) await resetForNewClaim();
+        else await ensureSession();
+        showScreen('voice');
+        armOneShot();
+        speak(ONE_SHOT_PROMPT);
+      } finally {
+        navBusy = false;
+      }
+    });
+  }
 
   // Screen 1: Welcome
   $('startClaimBtn').addEventListener('click', async () => {
@@ -1809,7 +1903,26 @@
       $('copySummaryLabel').textContent = 'Copy report';
     }, 2000);
   });
-  $('downloadSummaryBtn').addEventListener('click', () => {
+  $('downloadSummaryBtn').addEventListener('click', async () => {
+    try {
+      const f = (lastClaim && lastClaim.fields) || {};
+      const payload = { ...f, synthetic: true,
+        third_party_vehicle_registration:
+          lastClaim && lastClaim.third_party_vehicle_registration,
+        narrative: ((lastClaim && lastClaim.transcript_log) || []).join(' ') };
+      const res = await fetch('/api/claim/pdf', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload) });
+      if (!res.ok) throw new Error('pdf failed');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(lastClaim && lastClaim.reference) || 'DHWANI-Claim'}.pdf`;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+      return;
+    } catch (_) { /* fall through to text receipt */ }
     const text = buildReceiptText(lastClaim);
     const ref = (lastClaim && lastClaim.reference) || 'DHWANI-Claim';
     const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });

@@ -6,10 +6,20 @@
 
 HackOdisha 6.0 · Gnani Problem Statement 2 (Insurance)
 
-**After a crash, nobody can type a form.** Dhwani takes the complete
-motor insurance claim at the roadside, by voice, with no typing: the
-policyholder holds one big button, speaks in any supported language
-(English code-mix welcome), and watches the claim card fill in live.
+**After a crash, nobody can type a form — and nobody wants an
+interrogation either.** Dhwani's headline mode is **one voice note**:
+the policyholder narrates everything once, like a WhatsApp voice message
+(up to 60 seconds, any supported language, English code-mix welcome),
+and the whole claim card fills itself — policy, vehicle, date/time,
+location, damage, third party (including the other vehicle's plate),
+anyone hurt. Dhwani then asks **only** about what is missing and reads
+the ID numbers back for confirmation. No question-by-question form.
+From that same narrative it also draws an **accident reconstruction**:
+a top-down scene diagram (vehicles, impact point, damage highlight)
+with a before → impact → after timeline, shown on the claim card,
+read-back and receipt, in the claim PDF, and in the insurer view —
+labelled schematic, not to scale, fault not determined. A guided
+step-by-step mode remains as fallback.
 IDs are normalised deterministically, validated, and read back
 character-by-character for explicit confirmation before submit — a wrong
 policy or vehicle number costs double, so it is never trusted from the
