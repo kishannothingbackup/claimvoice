@@ -1678,3 +1678,44 @@ def test_native_script_number_words_policy_plate_datetime():
     assert normalize_vehicle_number("K L শূন্য সাত A B এক দুই তিন চার")[1]
     assert normalize_vehicle_number("K L શૂન્ય સાત A B એક બે ત્રણ ચાર")[1]
     assert normalize_vehicle_number("K L ਸਿਫ਼ਰ ਸੱਤ A B ਇੱਕ ਦੋ ਤਿੰਨ ਚਾਰ")[1]
+
+
+def test_spoken_year_in_words():
+    """Years are spoken in words, never numerals: 'two thousand twenty
+    five', 'twenty twenty five', Hindi/Malayalam/Tamil equivalents."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.claim import parse_accident_datetime
+
+    ref = datetime(2026, 12, 13, 19, 0,
+                   tzinfo=timezone(timedelta(hours=5, minutes=30)))
+    cases = {
+        "13 December two thousand twenty five at 5 pm": "2025-12-13",
+        "13 December twenty twenty five": "2025-12-13",
+        "December thirteenth twenty twenty six": "2026-12-13",
+        "December thirteenth, two thousand twenty five": "2025-12-13",
+        "thirteen December two thousand twenty five": "2025-12-13",
+        "5 January two thousand twenty five": "2025-01-05",
+        "January fifth twenty twenty five": "2025-01-05",
+        "13 December do hazaar pachis": "2025-12-13",
+        "13 December randayirathi irupathanchu": "2025-12-13",
+        "ഡിസംബർ 13 രണ്ടായിരത്തി ഇരുപത്തഞ്ച്": "2025-12-13",
+        "13 दिसंबर दो हज़ार पच्चीस": "2025-12-13",
+        "13 December irandayiram irubathi anju": "2025-12-13",
+        "13 டிசம்பர் இரண்டாயிரத்து இருபத்தைந்து": "2025-12-13",
+        "13 December nineteen ninety nine": "1999-12-13",
+        "13 December two thousand and five": "2005-12-13",
+        "13 December twenty oh five": "2005-12-13",
+    }
+    for expr, expected in cases.items():
+        got = parse_accident_datetime(expr, "incident_datetime", reference_dt=ref)
+        assert got["accident_date"] == expected, (expr, got)
+    # Month + spoken year without day asks for the day, year retained.
+    broad = parse_accident_datetime("December twenty twenty five",
+                                    "incident_datetime", reference_dt=ref)
+    assert broad["status"] == "broad_date"
+    assert "December 2025" in (broad["clarification"] or "")
+    # Times that look like year fragments are not mangled.
+    t = parse_accident_datetime("today around twenty past five",
+                                "incident_datetime", reference_dt=ref)
+    assert t["accident_time"] == "05:20"

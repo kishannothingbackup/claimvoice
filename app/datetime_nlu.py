@@ -276,6 +276,11 @@ def normalize_datetime_text(text: str, language: str = "indic-auto") -> dict[str
         flags=re.I,
     )
 
+    # 6. Spoken years / ordinal days in words -> numerals. People say
+    # "two thousand twenty five", "twenty twenty five", "do hazaar pachis",
+    # "randayirathi irupathanchu", "December thirteenth" -- never "2025".
+    s = convert_spoken_years_and_ordinals(s)
+
     # Collapse spaces cleanly and normalize spaced punctuation like "5 , 2024" -> "5, 2024"
     s = re.sub(r"\s+", " ", s).strip()
     s = re.sub(r"\s+([,.;!?])", r"\1", s)
@@ -428,3 +433,167 @@ def replace_native_spoken_tokens(text: str) -> str:
         return f" {_NATIVE_SPOKEN_MAP[m.group(0)]} "
 
     return _NATIVE_SPOKEN_RE.sub(_sub, s)
+
+# --- Spoken year / ordinal conversion -------------------------------------
+# Number words 0-99 (romanised + native script) for year suffixes and days.
+_NUM_WORDS: dict[str, int] = {}
+for _spec in [
+    # English
+    "zero:0 oh:0 o:0 one:1 two:2 three:3 four:4 five:5 six:6 seven:7 eight:8 nine:9 ten:10 eleven:11 twelve:12 thirteen:13 fourteen:14 fifteen:15 sixteen:16 seventeen:17 eighteen:18 nineteen:19 twenty:20 thirty:30 forty:40 fifty:50 sixty:60 seventy:70 eighty:80 ninety:90",
+    # Hindi / Marathi romanised
+    "ek:1 do:2 don:2 teen:3 tin:3 char:4 chaar:4 paanch:5 panch:5 chhe:6 chhah:6 saat:7 aath:8 nau:9 das:10 daha:10 gyarah:11 akra:11 barah:12 bara:12 terah:13 chaudah:14 pandrah:15 pandhra:15 solah:16 sola:16 satrah:17 satra:17 atharah:18 athra:18 unnees:19 unnis:19 bees:20 vees:20 ikkees:21 ikkis:21 baees:22 bavis:22 teis:23 tevis:23 chaubees:24 chovis:24 pachis:25 pachees:25 panchvis:25 chhabbis:26 savvis:26 sattais:27 sattavis:27 atthais:28 atthavis:28 untees:29 untis:29 tees:30 iktees:31 battees:32 teintees:33 chauntees:34 paintees:35 chhattees:36 saintees:37 adtees:38 untaalees:39 chaalees:40 chalis:40 iktaalees:41 bayaalees:42 taintaalees:43 chavaalees:44 paintaalees:45 chhiyaalees:46 saintaalees:47 adtaalees:48 unchaas:49 pachaas:50 pachas:50 ikyaavan:51 baavan:52 tirpan:53 chauvan:54 pachpan:55 chhappan:56 sattaavan:57 atthaavan:58 unsath:59 saath:60 iksath:61 baasath:62 tirsath:63 chausath:64 painsath:65 chhiyaasath:66 sadsath:67 adsath:68 unhattar:69 sattar:70 ikhattar:71 bahattar:72 tihattar:73 chauhattar:74 pachhattar:75 chhihattar:76 satahattar:77 athhattar:78 unaasi:79 assi:80 ikyaasi:81 bayaasi:82 tiraasi:83 chauraasi:84 pachaasi:85 chhiyaasi:86 sataasi:87 athaasi:88 nawaasi:89 nabbe:90 navvad:90 ikyaanve:91 baanve:92 tiraanve:93 chauraanve:94 pachaanve:95 chhiyaanve:96 sataanve:97 athaanve:98 ninyaanve:99",
+    # Malayalam romanised (compounds + tens)
+    "onnu:1 randu:2 moonnu:3 naalu:4 nalu:4 anju:5 aaru:6 ezhu:7 ettu:8 onpathu:9 onbadu:9 pathu:10 pathinonnu:11 panthrandu:12 pathimoonnu:13 pathinaalu:14 pathinanju:15 pathinaaru:16 pathinezhu:17 pathinettu:18 pathonpathu:19 irupathu:20 irupathonnu:21 irupathirandu:22 irupathimoonnu:23 irupathinaalu:24 irupathanchu:25 irupathiyanchu:25 irupathiaaru:26 irupathiezhu:27 irupathiettu:28 irupathonpathu:29 muppathu:30 muppathonnu:31 muppathirandu:32 muppathanchu:35 nalpathu:40 nalpathanchu:45 anpathu:50 anpathanchu:55 arupathu:60 arupathanchu:65 ezhupathu:70 ezhupathanchu:75 enpathu:80 enpathanchu:85 thonnuru:90 thonnutty:90 thonnuttanchu:95 thonnuttionpathu:99",
+    # Tamil romanised
+    "onnu:1 rendu:2 moonu:3 naalu:4 anju:5 aaru:6 ezhu:7 ettu:8 onbadhu:9 pathu:10 padhinonnu:11 pannirendu:12 padhimoonnu:13 padhinaalu:14 padhinanju:15 padhinaaru:16 padhinezhu:17 padhinettu:18 pathonbadhu:19 irubadhu:20 irubathi:20 irupadhu:20 irubathonnu:21 irubathirendu:22 irubathimoonu:23 irubathinaalu:24 irubathainju:25 irubathiaaru:26 irubathiezhu:27 irubathiettu:28 irubathonbadhu:29 muppadhu:30 muppathi:30 naarpathu:40 aimpathu:50 arubadhu:60 ezhubadhu:70 enbadhu:80 thonnooru:90 thonnootri:90",
+    # Telugu / Kannada / Bengali / Gujarati / Punjabi romanised (common)
+    "okati:1 rendu:2 moodu:3 nalugu:4 aidu:5 aaru:6 edu:7 enimidi:8 tommidi:9 padi:10 padakondu:11 pannendu:12 padamoodu:13 padnaalugu:14 padaihenu:15 padaharu:16 padihedu:17 paddenimidi:18 pandommidi:19 iravai:20 iravaiokati:21 iravairedu:22 iravaimoodu:23 iravainalugu:24 iravaiaidu:25 muppai:30 nalabhai:40 yaabhai:50 aravai:60 debbhai:70 enabhai:80 tombhai:90",
+    "ondu:1 eradu:2 mooru:3 nalku:4 aidu:5 aaru:6 elu:7 entu:8 ombattu:9 hattu:10 hannondu:11 hanneradu:12 hadimooru:13 hadinalku:14 hadinaidu:15 hadinaaru:16 hadinelu:17 hadinentu:18 hattombattu:19 ippattu:20 ippattondu:21 ippatteradu:22 ippattumooru:23 ippattunalku:24 ippattaidu:25 moovattu:30 nalavattu:40 aivattu:50 aravattu:60 eppattu:70 embattu:80 tombattu:90",
+    "ek:1 dui:2 tin:3 char:4 panch:5 paanch:5 chhoy:6 shat:7 aat:8 noy:9 dosh:10 egaro:11 baro:12 tero:13 chouddo:14 ponero:15 sholo:16 sotero:17 atharo:18 unish:19 bish:20 ekush:21 baish:22 teish:23 chobbish:24 ponchish:25 chhabbish:26 shatash:27 atash:28 untirish:29 tirish:30 challish:40 ponchash:50 shat:60 shottor:70 ashi:80 nobboi:90",
+    "ek:1 be:2 tran:3 char:4 panch:5 chha:6 saat:7 aath:8 nav:9 das:10 agiyar:11 bar:12 ter:13 chaud:14 pandar:15 sol:16 sattar:17 adhar:18 ognis:19 vees:20 ekvees:21 bavees:22 tevees:23 chovees:24 pachis:25 chhavvees:26 satyavees:27 athyavees:28 ognatris:29 tris:30 chalis:40 pachas:50 sath:60 sitter:70 ensi:80 nevu:90",
+    "ikk:1 do:2 tinn:3 char:4 panj:5 chhe:6 satt:7 ath:8 nau:9 das:10 giaran:11 baran:12 teran:13 chaudan:14 pandran:15 solan:16 sataran:17 atharan:18 unni:19 veeh:20 ikki:21 bai:22 tei:23 chaubi:24 pachi:25 chhabbi:26 satai:27 athai:28 unti:29 tih:30 chali:40 panjah:50 sath:60 sattar:70 assi:80 nabbe:90",
+    # Malayalam script compounds
+    "പതിമൂന്ന്:13 പതിനാല്:14 പതിനഞ്ച്:15 പതിനാറ്:16 പതിനേഴ്:17 പതിനെട്ട്:18 പത്തൊമ്പത്:19 ഇരുപത്:20 ഇരുപത്തൊന്ന്:21 ഇരുപത്തിരണ്ട്:22 ഇരുപത്തിമൂന്ന്:23 ഇരുപത്തിനാല്:24 ഇരുപത്തഞ്ച്:25 ഇരുപത്തിയഞ്ച്:25 ഇരുപത്തിയാറ്:26 ഇരുപത്തിയേഴ്:27 ഇരുപത്തിയെട്ട്:28 ഇരുപത്തൊമ്പത്:29 മുപ്പത്:30 മുപ്പത്തഞ്ച്:35 നാല്പത്:40 നാൽപ്പത്:40 നാല്പത്തഞ്ച്:45 അമ്പത്:50 അമ്പത്തഞ്ച്:55 അറുപത്:60 അറുപത്തഞ്ച്:65 എഴുപത്:70 എഴുപത്തഞ്ച്:75 എൺപത്:80 എൺപത്തഞ്ച്:85 തൊണ്ണൂറ്:90 തൊണ്ണൂറ്റഞ്ച്:95 തൊണ്ണൂറ്റൊമ്പത്:99",
+    # Hindi script compounds
+    "तेरह:13 चौदह:14 पंद्रह:15 सोलह:16 सत्रह:17 अठारह:18 उन्नीस:19 बीस:20 इक्कीस:21 बाईस:22 तेईस:23 चौबीस:24 पच्चीस:25 छब्बीस:26 सत्ताईस:27 अट्ठाईस:28 उनतीस:29 तीस:30 चालीस:40 पचास:50 साठ:60 सत्तर:70 अस्सी:80 नब्बे:90 इक्यानवे:91 बानवे:92 तिरानवे:93 चौरानवे:94 पचानवे:95 छियानवे:96 सत्तानवे:97 अट्ठानवे:98 निन्यानवे:99",
+    # Tamil script compounds
+    "பதிமூன்று:13 பதினான்கு:14 பதினைந்து:15 பதினாறு:16 பதினேழு:17 பதினெட்டு:18 பத்தொன்பது:19 இருபது:20 இருபத்தொன்று:21 இருபத்திரண்டு:22 இருபத்துமூன்று:23 இருபத்துநான்கு:24 இருபத்தைந்து:25 இருபத்தாறு:26 இருபத்தேழு:27 இருபத்தெட்டு:28 இருபத்தொன்பது:29 முப்பது:30 நாற்பது:40 ஐம்பது:50 அறுபது:60 எழுபது:70 எண்பது:80 தொண்ணூறு:90 தொண்ணூற்றைந்து:95 தொண்ணூற்றொன்பது:99",
+]:
+    for _pair in _spec.split():
+        _w, _v = _pair.rsplit(":", 1)
+        _NUM_WORDS[_w] = int(_v)
+
+_THOUSAND_WORDS = {
+    "thousand", "hazaar", "hazar", "ayiram", "aayiram", "aayirathi",
+    "ayirathi", "vela", "velu", "savira", "hajar", "hajaar",
+    "ആയിരം", "ആയിരത്തി", "हज़ार", "हजार", "ஆயிரம்", "ஆயிரத்து",
+    "వేలు", "వెయ్యి", "ಸಾವಿರ", "হাজার", "હજાર", "ਹਜ਼ਾਰ",
+}
+# Fused "<n> thousand" single tokens -> base year value
+_FUSED_THOUSAND = {
+    "randayiram": 2000, "randayirathi": 2000, "randayirathu": 2000,
+    "irandayiram": 2000, "irandayirathi": 2000, "irandayirathu": 2000,
+    "onnayiram": 1000, "onnayirathi": 1000,
+    "രണ്ടായിരം": 2000, "രണ്ടായിരത്തി": 2000, "രണ്ടായിരത്ത്": 2000,
+    "ഒരായിരം": 1000, "ഒരായിരത്തി": 1000,
+    "இரண்டாயிரம்": 2000, "இரண்டாயிரத்து": 2000, "ஓராயிரம்": 1000,
+}
+_HUNDRED_WORDS = {"hundred", "sau", "nooru", "noor", "nuru", "shambhar"}
+_ORDINALS = {
+    w: i + 1 for i, w in enumerate(
+        "first second third fourth fifth sixth seventh eighth ninth tenth "
+        "eleventh twelfth thirteenth fourteenth fifteenth sixteenth "
+        "seventeenth eighteenth nineteenth twentieth twentyfirst "
+        "twentysecond twentythird twentyfourth twentyfifth twentysixth "
+        "twentyseventh twentyeighth twentyninth thirtieth thirtyfirst".split()
+    )
+}
+_MONTH_TOKEN_RE = re.compile(
+    r"\b(january|february|march|april|may|june|july|august|september|"
+    r"october|november|december)\b", re.I)
+
+
+def _num_at(tokens: list[str], i: int) -> tuple[int, int] | None:
+    """Parse a 0-999 number-word sequence at tokens[i]; (value, next_i)."""
+    if i >= len(tokens):
+        return None
+    t = tokens[i].strip(",.;:!?").lower()
+    if t.isdigit():
+        return int(t), i + 1
+    if t not in _NUM_WORDS:
+        return None
+    val, j = _NUM_WORDS[t], i + 1
+    # "oh five" = 05 (year suffix)
+    if val == 0 and j < len(tokens):
+        nxt = tokens[j].strip(",.;:!?").lower()
+        if nxt in _NUM_WORDS and 1 <= _NUM_WORDS[nxt] <= 9:
+            return _NUM_WORDS[nxt], j + 1
+    # "<ones> hundred [and] <rest>"
+    if val <= 9 and j < len(tokens) and tokens[j].strip(",.").lower() in _HUNDRED_WORDS:
+        val, j = val * 100, j + 1
+        if j < len(tokens) and tokens[j].lower() == "and":
+            j += 1
+        rest = _num_at(tokens, j)
+        if rest and rest[0] < 100:
+            return val + rest[0], rest[1]
+        return val, j
+    # tens + ones ("twenty five", "irubathi anju")
+    if val >= 20 and val % 10 == 0 and j < len(tokens):
+        nxt = tokens[j].strip(",.;:!?").lower()
+        if nxt in _NUM_WORDS and 1 <= _NUM_WORDS[nxt] <= 9:
+            return val + _NUM_WORDS[nxt], j + 1
+        if nxt.isdigit() and 1 <= int(nxt) <= 9:
+            return val + int(nxt), j + 1
+    return val, j
+
+
+def convert_spoken_years_and_ordinals(s: str) -> str:
+    """'two thousand twenty five'/'twenty twenty five'/'do hazaar pachis'/
+    'randayirathi irupathanchu'/script forms -> '2025'; ordinal day words
+    ('December thirteenth') and day words next to a month -> numerals."""
+    if not s:
+        return s
+    s = " ".join(s.split())  # earlier replacements leave double spaces
+    # Ordinal words -> digit (day context is the only sane reading here)
+    s = re.sub(
+        r"\b(" + "|".join(sorted(_ORDINALS, key=len, reverse=True)) + r")\b",
+        lambda m: str(_ORDINALS[m.group(1).lower()]), s, flags=re.I)
+    # "twenty first" style two-token ordinals handled above via fused forms;
+    # also "twenty-first" hyphenated:
+    s = re.sub(r"\btwenty[-\s](first|second|third|fourth|fifth|sixth|seventh|eighth|ninth)\b",
+               lambda m: str(20 + _ORDINALS[m.group(1).lower()]), s, flags=re.I)
+    s = re.sub(r"\bthirty[-\s]first\b", "31", s, flags=re.I)
+
+    has_month = bool(_MONTH_TOKEN_RE.search(s))
+    tokens = s.split(" ")
+    out: list[str] = []
+    i = 0
+    while i < len(tokens):
+        raw = tokens[i]
+        t = raw.strip(",.;:!?()").lower()
+        # Fused thousand: randayirathi irupathanchu -> 2025
+        if t in _FUSED_THOUSAND:
+            base, j = _FUSED_THOUSAND[t], i + 1
+            if j < len(tokens) and tokens[j].lower() == "and":
+                j += 1
+            rest = _num_at(tokens, j)
+            if rest and rest[0] < 1000:
+                out.append(str(base + rest[0])); i = rest[1]; continue
+            out.append(str(base)); i = j; continue
+        # <n> thousand [and] <rest>: two thousand twenty five / do hazaar pachis
+        first = _num_at(tokens, i)
+        if first and 1 <= first[0] <= 9 and first[1] < len(tokens) and \
+                tokens[first[1]].strip(",.").lower() in _THOUSAND_WORDS:
+            base, j = first[0] * 1000, first[1] + 1
+            if j < len(tokens) and tokens[j].lower() == "and":
+                j += 1
+            rest = _num_at(tokens, j)
+            if rest and rest[0] < 1000:
+                out.append(str(base + rest[0])); i = rest[1]; continue
+            out.append(str(base)); i = j; continue
+        # Century style: twenty twenty five / nineteen ninety nine /
+        # twenty oh five. Only with date context (month present, 'year',
+        # or the whole utterance is the year) so times aren't mangled.
+        if t in ("nineteen", "twenty"):
+            rest = _num_at(tokens, i + 1)
+            whole = len([x for x in tokens if x.strip(",.;:!?")]) <= 4
+            ctx = has_month or whole or "year" in s.lower() or \
+                any(x.strip(",.").isdigit() and len(x.strip(",.")) <= 2
+                    for x in tokens[max(0, i - 3):i])
+            nxt_word = tokens[rest[1]].strip(",.").lower() if rest and rest[1] < len(tokens) else ""
+            if rest and rest[0] <= 99 and ctx and nxt_word not in (
+                    "past", "to", "minutes", "minute", "am", "pm", "aam"):
+                century = 1900 if t == "nineteen" else 2000
+                # "twenty twenty" alone = 2020 only in date context
+                out.append(str(century + rest[0])); i = rest[1]; continue
+        out.append(raw); i += 1
+    s = " ".join(out)
+    # Day word next to a month: "thirteen December" / "December thirteen"
+    num_alt = "|".join(re.escape(w) for w in sorted(_NUM_WORDS, key=len, reverse=True)
+                       if w.isascii() and 1 <= _NUM_WORDS[w] <= 31)
+    mon = r"(january|february|march|april|may|june|july|august|september|october|november|december)"
+    s = re.sub(rf"\b({num_alt})\s+{mon}\b",
+               lambda m: f"{_NUM_WORDS[m.group(1).lower()]} {m.group(2)}", s, flags=re.I)
+    s = re.sub(rf"\b{mon}\s+({num_alt})\b",
+               lambda m: f"{m.group(1)} {_NUM_WORDS[m.group(2).lower()]}", s, flags=re.I)
+    return s
