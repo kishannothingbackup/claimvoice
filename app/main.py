@@ -47,7 +47,7 @@ app = FastAPI(
 
 CSP = (
     "default-src 'self'; "
-    "script-src 'self' https://cdn.tailwindcss.com; "
+    "script-src 'self'; "
     "style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; "
     "font-src 'self' https://fonts.gstatic.com data:; "
     "img-src 'self' data: blob:; "
@@ -785,7 +785,7 @@ def tts(body: TTSRequest):
     return Response(content=audio, media_type="audio/wav")
 
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 def index():
     return FileResponse(
         ROOT / "static" / "index.html",
@@ -793,19 +793,19 @@ def index():
     )
 
 
-@app.get("/robots.txt")
+@app.api_route("/robots.txt", methods=["GET", "HEAD"])
 def robots():
     return Response(
         "User-agent: *\nAllow: /\nDisallow: /api/\n", media_type="text/plain"
     )
 
 
-@app.get("/privacy")
+@app.api_route("/privacy", methods=["GET", "HEAD"])
 def privacy():
     return FileResponse(ROOT / "static" / "privacy.html")
 
 
-@app.get("/.well-known/security.txt")
+@app.api_route("/.well-known/security.txt", methods=["GET", "HEAD"])
 def security_txt():
     return Response(
         "Contact: https://github.com/kishannothingbackup/claimvoice/issues\n"
