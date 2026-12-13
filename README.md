@@ -15,7 +15,8 @@ fill in live. Built **only** on the Gnani API Platform — no Agent Builder.
 | Judged on | How ClaimVoice handles it |
 |---|---|
 | IDs/numbers under noise (wrong policy/vehicle number costs double) | Prisma v3.0 code-mix STT with insurance **keyword biasing** + topic context; deterministic normalisation of spoken IDs (English + Hindi number words, Devanagari digits, "double three"); Indian plate format validation (incl. BH series); every ID is **read back character-by-character** and must be explicitly confirmed before submit |
-| Structured claim + read-back + voice corrections | Server-side claim state machine; Evon v3.5 extracts fields as JSON each turn; short follow-up questions for missing fields only; corrections ("nahi, MX nahi, MK") replace the value and force re-confirmation; full read-back via Timbre TTS before submission |
+| Structured claim + read-back + voice corrections | Claim state machine (client-held, serverless-safe); deterministic-first extraction for IDs/dates/yes-no/injury, Evon v3.5 only for free-text (location/damage/third-party) with few-shot examples + conversation history; corrections ("nahi, MX nahi, MK") replace the value and force re-confirmation; full read-back via Timbre TTS before submission |
+| Real-caller replies | Exhaustive intent taxonomy before extraction — don't-know/skip with revisit, partial spelling, help/why/repeat/slower, language switch, privacy, anger, amount/approval/fault (never promised), human request, cancel/start-over/go-back, uninsured/expired/borrowed/duplicate, vague answers, silence/gibberish with varied re-asks. See `docs/user-reply-taxonomy.md` |
 | Injury comes first | Deterministic injury detection on the raw transcript (English/Hindi/Hinglish/Devanagari) runs **before** LLM extraction — if anyone may be hurt, the claim pauses and the caller is told to call **112** first; resumes only on an explicit "continue" |
 | No promises | Agent never confirms approval, amount, or fault — submission response says so explicitly |
 | Live testing in any supported language | Language selector + `indic-auto` auto-detect; Prisma/Timbre cover Bengali, English, Gujarati, Hindi, Kannada, Malayalam, Marathi, Punjabi, Tamil, Telugu |
@@ -69,10 +70,12 @@ tunnel such as `ngrok http 8000` for phone testing).
 python -m pytest tests/ -q
 ```
 
-Covers spoken plate/policy normalisation (English + Hindi), BH-series
-plates, injury detection/negation, injury pause + resume, voice correction
-replacing and un-confirming an ID, the full flow to read-back, and the
-regex fallback extractor.
+Covers spoken plate/policy normalisation (English/Hindi/Malayalam/Tamil
+number words, O/0–I/1 plate repair), BH-series plates, injury/emergency
+pause + resume, corrections, acknowledgements, the full user-reply
+taxonomy (don't-know/skip/revisit, partial IDs, help/why/repeat, cancel/
+go-back, uninsured/expired/borrowed, vague answers, sensitive-data
+redaction), and the full flow to read-back.
 
 ## Try this script (synthetic data)
 

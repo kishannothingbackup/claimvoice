@@ -225,3 +225,263 @@ def test_ack_injury_pause_unchanged():
     c = Claim()
     assert ack_for(c, {}, "passenger is hurt and bleeding") == ""
     assert "112" in c.next_prompt()
+
+
+# --- Smartening pass: intent, skip/revisit, partial, deterministic -----------
+def _process(monkeypatch):
+    import app.main as main
+    monkeypatch.setattr(main.gnani, "API_KEY", "")  # deterministic, no Evon
+    return main
+
+
+def test_dont_know_policy_skips_and_revisits(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    r = main.process_utterance(c, "i dont remember")
+    assert "policy document" in r["agent_text"]
+    assert "skip the policy number for now" in r["agent_text"]
+    assert "vehicle registration" in r["agent_text"]
+    assert c.skipped == {"policy_number"}
+    assert r["claim"]["skipped"] == ["policy_number"]
+    # Complete everything else; policy is revisited, submit stays blocked.
+    for t in ("KL 07 AB 1234", "today around 1:30 pm",
+              "near Kaloor signal Kochi", "front bumper and headlight", "no"):
+        r = main.process_utterance(c, t)
+    assert "come back to the policy number we skipped" in r["agent_text"]
+    assert not r["ready_to_submit"]
+    r = main.process_utterance(c, "submit")
+    assert "still need: policy number" in r["agent_text"]
+    assert not c.completed
+    r = main.process_utterance(c, "MX456789")
+    assert c.fields["policy_number"] == "MX456789"
+    assert c.skipped == set()
+    main.process_utterance(c, "correct")
+    r = main.process_utterance(c, "correct")
+    assert r["ready_to_submit"]
+
+
+def test_skip_vehicle_and_dont_know_at_revisit(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    main.process_utterance(c, "MX456789")
+    r = main.process_utterance(c, "skip")
+    assert "skip the vehicle number for now" in r["agent_text"]
+    assert "RC book" not in r["agent_text"]  # skip: short, no lecture
+    for t in ("today around 1:30 pm", "near Kaloor signal Kochi",
+              "front bumper", "no"):
+        r = main.process_utterance(c, t)
+    assert "come back to the vehicle number we skipped" in r["agent_text"]
+    assert "RC book" in r["agent_text"]
+    r = main.process_utterance(c, "i don't remember")
+    assert "still need the vehicle number" in r["agent_text"]
+    assert "number plate" in r["agent_text"]
+    assert not r["ready_to_submit"]
+
+
+def test_partial_id_acknowledged_and_completed(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    r = main.process_utterance(c, "m")
+    assert "Got M so far for the policy number" in r["agent_text"]
+    assert "continue spelling" in r["agent_text"]
+    r = main.process_utterance(c, "X456789")
+    assert c.fields["policy_number"] == "MX456789"
+    assert "Got it — policy number MX456789" in r["agent_text"]
+
+
+def test_help_why_repeat_greeting(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    r = main.process_utterance(c, "hello")
+    assert "hope you are safe" in r["agent_text"]
+    assert "Is anyone hurt?" in r["agent_text"]
+    r = main.process_utterance(c, "why do you need it")
+    assert "Safety comes first" in r["agent_text"]
+    r = main.process_utterance(c, "help")
+    assert "one at a time" in r["agent_text"]
+    assert "don't remember" in r["agent_text"]
+    main.process_utterance(c, "no one is hurt")
+    r = main.process_utterance(c, "why do you need that")
+    assert "link this claim to your insurance policy" in r["agent_text"]
+    r = main.process_utterance(c, "repeat please")
+    assert r["agent_text"].startswith("Of course.")
+    assert "policy number" in r["agent_text"]
+
+
+def test_didnt_catch_never_repeats_and_gives_example(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    replies = [main.process_utterance(c, "blah blah")["agent_text"]
+               for _ in range(3)]
+    assert len(set(replies)) == 3
+    assert "MX456789" in replies[0]          # example format
+    assert "don't remember" in replies[1]    # skip escape hatch
+    assert "type it below" in replies[2]     # typing escape hatch
+
+
+def test_deterministic_first_extraction():
+    from app.claim import deterministic_extract
+    assert deterministic_extract("today around 1:30 pm",
+                                 "incident_datetime") == \
+        {"incident_datetime": "today around 1:30 pm"}
+    assert deterministic_extract("no", "third_party") == {"third_party": "No"}
+    assert deterministic_extract("yes", "third_party") == {"third_party": "Yes"}
+    assert deterministic_extract("no one is hurt")["anyone_hurt"] is False
+    assert deterministic_extract("MX456789", "policy_number") == \
+        {"policy_number": "MX456789"}
+    out = deterministic_extract(
+        "vehicle KL 07 AB 1234, policy number MX456789, bumper damaged")
+    assert out["vehicle_number"] == "KL07AB1234"
+    assert out["policy_number"] == "MX456789"
+    assert out["damaged_parts"] == ["bumper"]
+
+
+def test_intent_detection():
+    from app.claim import detect_intent
+    assert detect_intent("i dont remember") == "dont_know"
+    assert detect_intent("yaad nahi hai") == "dont_know"
+    assert detect_intent("skip for now") == "skip"
+    assert detect_intent("why do you need it?") == "why"
+    assert detect_intent("phir se bolo") == "repeat"
+    assert detect_intent("help me") == "help"
+    assert detect_intent("namaste") == "greeting"
+    assert detect_intent("MX456789") is None
+    assert detect_intent("no one is hurt") is None
+
+
+def test_state_round_trip_skipped_partial_history(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    main.process_utterance(c, "i dont remember")
+    restored = Claim.from_dict(c.to_dict())
+    assert restored.skipped == {"policy_number"}
+    assert restored.pending_field() == "vehicle_number"
+    assert restored.history and restored.history[-1]["user"] == "i dont remember"
+
+
+def test_taxonomy_no_promise_human_privacy_angry(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    r = main.process_utterance(c, "how much will I get, will it be approved?")
+    assert "cannot promise approval, the amount, or who was at fault" \
+        in r["agent_text"]
+    r = main.process_utterance(c, "talk to a human")
+    assert "noted that you would like a human" in r["agent_text"]
+    assert c.context["human_requested"]
+    r = main.process_utterance(c, "is this safe, what about privacy")
+    assert "never share an OTP" in r["agent_text"]
+    r = main.process_utterance(c, "this is useless")
+    assert "sorry this is frustrating" in r["agent_text"]
+
+
+def test_taxonomy_cancel_start_over_go_back_wrong(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    main.process_utterance(c, "MX456789")
+    r = main.process_utterance(c, "thats wrong")
+    assert "fix the policy number" in r["agent_text"]
+    assert c.fields["policy_number"] is None
+    main.process_utterance(c, "MK456789")
+    r = main.process_utterance(c, "go back")
+    assert "redo the policy number" in r["agent_text"]
+    r = main.process_utterance(c, "cancel")
+    assert "cancelled" in r["agent_text"] and c.cancelled
+    r = main.process_utterance(c, "MX456789")
+    assert "cancelled" in r["agent_text"]
+    r = main.process_utterance(c, "start over")
+    assert "start fresh" in r["agent_text"] and not c.cancelled
+    assert c.fields["policy_number"] is None
+
+
+def test_taxonomy_uninsured_expired_borrowed_duplicate(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    r = main.process_utterance(c, "no policy")
+    assert "no active policy" in r["agent_text"]
+    assert c.fields["anyone_hurt"] is None  # "no policy" != "no one hurt"
+    main.process_utterance(c, "no one is hurt")
+    r = main.process_utterance(c, "not my car, KL 07 AB 1234")
+    assert c.fields["vehicle_number"] == "KL 07 AB 1234"
+    assert c.context["vehicle_borrowed"]
+    r = main.process_utterance(c, "policy expired, MX456789")
+    assert c.fields["policy_number"] == "MX456789"
+    assert c.context["policy_expired"]
+    r = main.process_utterance(c, "already filed a claim")
+    assert "do not submit a second claim" in r["agent_text"]
+
+
+def test_taxonomy_language_slower_confusion_joke_identity(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    r = main.process_utterance(c, "speak in malayalam")
+    assert "Malayalam-il" in r["agent_text"]
+    assert c.preferred_language == "malayalam"
+    r = main.process_utterance(c, "slow down")
+    assert "Slowly, then" in r["agent_text"] and c.slow_mode
+    r = main.process_utterance(c, "what?")
+    assert "say it simply" in r["agent_text"]
+    r = main.process_utterance(c, "who are you")
+    assert "automated assistant" in r["agent_text"]
+    r = main.process_utterance(c, "tell me a joke")
+    assert "not insured" in r["agent_text"]
+    r = main.process_utterance(c, "i have a photo of it")
+    assert "can't read a photo" in r["agent_text"]
+
+
+def test_taxonomy_silence_ambiguous_sensitive_emergency(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    r = main.process_utterance(c, "")
+    assert "didn't hear anything" in r["agent_text"]
+    r = main.process_utterance(c, "maybe")
+    assert "call 112" in r["agent_text"]
+    main.process_utterance(c, "no one is hurt")
+    r = main.process_utterance(c, "my otp is 123456")
+    assert "never share an OTP" in r["agent_text"]
+    assert "123456" not in r["transcript"]
+    assert all("123456" not in h["user"] for h in c.history)
+    r = main.process_utterance(c, "the car is on fire")
+    assert "112" in r["agent_text"] and c.paused_for_injury
+    assert c.fields["anyone_hurt"] is False  # fire != confirmed injury
+
+
+def test_taxonomy_vague_and_third_party_plate(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    for t in ("no one is hurt", "MX456789", "KL 07 AB 1234", "last night"):
+        main.process_utterance(c, t)
+    r = main.process_utterance(c, "near my house")
+    assert "landmark" in r["agent_text"]
+    r = main.process_utterance(c, "continue")
+    assert c.fields["location"] == "near my house"
+    r = main.process_utterance(c, "full damage")
+    assert "Which parts exactly" in r["agent_text"]
+    main.process_utterance(c, "continue")
+    assert c.fields["damaged_parts"] == ["general damage"]
+    r = main.process_utterance(c, "yes, other vehicle KL 39 CD 5678")
+    assert c.fields["third_party"] == "Yes, other vehicle KL 39 CD 5678"
+    assert c.fields["vehicle_number"] == "KL 07 AB 1234"  # own plate intact
+
+
+def test_taxonomy_out_of_order_and_relative_date(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "KL 07 AB 1234")       # vehicle before hurt
+    main.process_utterance(c, "last night")          # date before hurt
+    assert c.fields["vehicle_number"] == "KL 07 AB 1234"
+    assert c.fields["incident_datetime"] == "last night"
+    assert c.fields["anyone_hurt"] is None
+
+
+def test_taxonomy_malayalam_numbers_and_plate_confusions():
+    assert spoken_to_alnum("em ex onnu randu moonnu") == "MX123"
+    assert normalize_vehicle_number("KAO5MX432I") == ("KA 05 MX 4321", True)
+    assert normalize_vehicle_number("KL07AB123I") == ("KL 07 AB 1231", True)

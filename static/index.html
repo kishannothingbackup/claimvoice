@@ -229,12 +229,13 @@ function render(r){
     const empty=(v===null||v===""||v===undefined);
     if(!empty) filled++;
     let mark="";
+    if(empty&&(c.skipped||[]).includes(k)){ v="Skipped for now"; mark='<span class="badge pend">will revisit</span>'; }
     if(!empty&&(k==="policy_number"||k==="vehicle_number"))
       mark=c.confirmed_ids.includes(k)
         ?'<span class="badge ok">✓ confirmed</span>'
         :'<span class="badge pend">confirm it</span>';
     return '<div class="row"><span class="k">'+LABELS[k]+'</span><span class="v'+(empty?" empty":"")+'">'
-      +(empty?"—":esc(v))+mark+"</span></div>";
+      +((empty&&!(c.skipped||[]).includes(k))?"—":esc(v))+mark+"</span></div>";
   }).join("");
   const pct=Math.round(filled/ORDER.length*100);
   $("barFill").style.width=pct+"%";

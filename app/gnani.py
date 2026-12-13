@@ -53,25 +53,29 @@ def transcribe(audio: bytes, filename: str, language_code: str = "indic-auto") -
     }
 
 
-EXTRACTION_SYSTEM = """You extract motor insurance claim fields from a caller's
-spoken words (any Indian language, possibly code-mixed with English).
+EXTRACTION_SYSTEM = """You extract ONLY the free-text fields of a motor
+insurance claim from a caller's spoken words (any Indian language, possibly
+code-mixed with English). Policy/vehicle numbers, dates and yes/no answers
+are handled separately by rules — never output them.
 Return ONLY a JSON object with any of these keys you can fill from the LATEST
-utterance, using current claim state for context and corrections:
-policy_number, vehicle_number, incident_datetime, location, damaged_parts
-(list), third_party, anyone_hurt (boolean).
+utterance, using claim state and recent conversation for context/corrections:
+location, damaged_parts (list), third_party ("Yes", "No", or a short detail
+string like "car, number unknown").
 Rules:
-- For corrections ("nahi, MX nahi, MK"), output the CORRECTED value only.
-- Copy policy/vehicle numbers exactly as spoken, keeping letters and digits;
-  do not invent characters. If unsure, omit the field.
-- The assistant just asked for the field named in "Assistant just asked for".
-  A bare ID in reply to that question belongs to THAT field.
-- vehicle_number must be an Indian registration plate: 2 letters, 1-2 digits,
-  1-3 letters, 1-4 digits (e.g. KA05MX4321), or BH series (22BH1234AA).
-  An alphanumeric ID without that pattern (e.g. MX456789) is a policy
-  number, never a vehicle number.
-- anyone_hurt: true only if someone is actually hurt/injured.
+- For corrections ("nahi, bumper nahi, headlight"), output corrected value.
+- Copy place names as spoken; do not invent details. If unsure, omit.
 - Never promise claim approval, amount, or fault. Extraction only.
-- Omit fields not mentioned. Output {} if nothing extractable."""
+- Omit fields not mentioned. Output {} if nothing extractable.
+
+Examples:
+Utterance: "signal pe car ne maara, mudguard toot gaya, Kaloor mein hua"
+{"location": "Kaloor", "damaged_parts": ["mudguard"], "third_party": "Yes"}
+Utterance: "no other vehicle, I hit a divider near MG Road, bumper is dented"
+{"location": "MG Road", "damaged_parts": ["bumper"], "third_party": "No"}
+Utterance: "front headlight aur bonnet damage ho gaya"
+{"damaged_parts": ["headlight", "bonnet"]}
+Utterance: "it happened at Edappally toll, mirror broken, truck wala bhaag gaya"
+{"location": "Edappally toll", "damaged_parts": ["mirror"], "third_party": "truck, fled"}"""
 
 
 def _proxy() -> str | None:
@@ -81,7 +85,8 @@ def _proxy() -> str | None:
 
 
 def extract_fields(utterance: str, claim_state: dict,
-                   pending_field: str | None = None) -> dict:
+                   pending_field: str | None = None,
+                   history: list | None = None) -> dict:
     resp = httpx.post(
         f"{BASE_URL}/v1/chat/completions",
         proxy=_proxy(), trust_env=False,
@@ -95,6 +100,7 @@ def extract_fields(utterance: str, claim_state: dict,
                 {"role": "user", "content":
                     f"Current claim: {json.dumps(claim_state)}\n"
                     f"Assistant just asked for: {pending_field or 'unknown'}\n"
+                    f"Recent conversation: {json.dumps((history or [])[-6:])}\n"
                     f"Latest utterance: {utterance}"},
             ],
         },
@@ -104,7 +110,11 @@ def extract_fields(utterance: str, claim_state: dict,
     content = resp.json()["choices"][0]["message"]["content"]
     # Tolerate code fences around the JSON.
     content = content.strip().removeprefix("```json").removeprefix("```").removesuffix("```")
-    return json.loads(content)
+    parsed = json.loads(content)
+    if not isinstance(parsed, dict):
+        return {}
+    return {k: v for k, v in parsed.items()
+            if k in ("location", "damaged_parts", "third_party")}
 
 
 def synthesize(text: str, language: str = "en-IN") -> bytes:
