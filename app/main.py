@@ -38,7 +38,49 @@ from .claim import (  # noqa: E402
 )
 
 ROOT = Path(__file__).resolve().parent.parent
-app = FastAPI(title="ClaimVoice — Gnani PS2")
+app = FastAPI(
+    title="ClaimVoice — Gnani PS2",
+    docs_url=None,
+    redoc_url=None,
+    openapi_url=None,
+)
+
+CSP = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; "
+    "font-src 'self' https://fonts.gstatic.com data:; "
+    "img-src 'self' data: blob:; "
+    "media-src 'self' blob: data:; "
+    "connect-src 'self'; "
+    "object-src 'none'; base-uri 'self'; form-action 'self'; "
+    "frame-ancestors 'none'; upgrade-insecure-requests"
+)
+SECURITY_HEADERS = {
+    "Content-Security-Policy": CSP,
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": (
+        "microphone=(self), camera=(), geolocation=(), payment=(), "
+        "usb=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=()"
+    ),
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "X-Permitted-Cross-Domain-Policies": "none",
+    "Strict-Transport-Security": "max-age=63072000; includeSubDomains; preload",
+}
+
+
+@app.middleware("http")
+async def security_headers(request, call_next):
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers[name] = value
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
 sessions: dict[str, Claim] = {}
 
 PROMISE_RE = re.compile(r"\b(guaranteed|approved|will be paid|you will get)\b", re.I)
@@ -130,7 +172,7 @@ async def audio_turn(
     if not gnani.has_key():
         raise HTTPException(
             503,
-            "GNANI_API_KEY not configured — demo mode: use the typed input instead.",
+            "Voice service is in demo mode: use the typed input instead.",
         )
     try:
         claim = (
@@ -152,7 +194,7 @@ async def audio_turn(
     try:
         result = gnani.transcribe(data, audio.filename or "audio.wav", language)
     except Exception as exc:  # surface Gnani errors plainly, keep session alive
-        raise HTTPException(502, f"Gnani STT failed: {exc}") from exc
+        raise HTTPException(502, "Voice processing failed. Please try again.") from exc
     return process_utterance(
         claim,
         result["transcript"],
@@ -780,19 +822,54 @@ class TTSRequest(BaseModel):
 @app.post("/api/tts")
 def tts(body: TTSRequest):
     if not gnani.has_key():
-        raise HTTPException(503, "GNANI_API_KEY not configured — demo mode.")
+        raise HTTPException(503, "Voice service unavailable in demo mode.")
     try:
         audio = gnani.synthesize(body.text, body.language)
     except Exception as exc:
-        raise HTTPException(502, f"Gnani TTS failed: {exc}") from exc
+        raise HTTPException(502, "Voice reply failed. Please try again.") from exc
     return Response(content=audio, media_type="audio/wav")
 
 
-@app.get("/")
+@app.api_route("/", methods=["GET", "HEAD"])
 def index():
     return FileResponse(
         ROOT / "static" / "index.html",
         headers={"Cache-Control": "no-cache"},
+    )
+
+
+@app.api_route("/robots.txt", methods=["GET", "HEAD"])
+def robots():
+    return Response(
+        "User-agent: *\nAllow: /\nDisallow: /api/\n"
+        "Sitemap: https://claimvoice-backup20.vercel.app/sitemap.xml\n",
+        media_type="text/plain",
+    )
+
+
+@app.api_route("/sitemap.xml", methods=["GET", "HEAD"])
+def sitemap():
+    return Response(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        "  <url><loc>https://claimvoice-backup20.vercel.app/</loc></url>\n"
+        "  <url><loc>https://claimvoice-backup20.vercel.app/privacy</loc></url>\n"
+        "</urlset>\n",
+        media_type="application/xml",
+    )
+
+
+@app.api_route("/privacy", methods=["GET", "HEAD"])
+def privacy():
+    return FileResponse(ROOT / "static" / "privacy.html")
+
+
+@app.api_route("/.well-known/security.txt", methods=["GET", "HEAD"])
+def security_txt():
+    return Response(
+        "Contact: https://github.com/kishannothingbackup/claimvoice/issues\n"
+        "Preferred-Languages: en\n",
+        media_type="text/plain",
     )
 
 

@@ -57,7 +57,7 @@ body {
 }
 
 .cv-card-frosted {
-  background: linear-gradient(180deg, #FFFFFF 0%, #EFF5F2 100%);
+  background: #F7FAF8;
   border: 1px solid #DCE6E0;
   border-radius: 16px;
   box-shadow: 0 2px 14px rgba(15, 61, 46, 0.045);
@@ -203,4 +203,10 @@ body.high-contrast .cv-btn-secondary {
 
 body.high-contrast .text-muted {
   color: #1F2E28 !important;
+}
+
+/* Placeholder text must meet WCAG AA contrast (4.5:1) on white */
+input::placeholder {
+  color: #5A6560;
+  opacity: 1;
 }
