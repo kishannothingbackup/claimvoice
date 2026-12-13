@@ -16,7 +16,7 @@ from pydantic import BaseModel
 
 load_dotenv()
 
-from . import gnani, storage  # noqa: E402  (after load_dotenv so key is picked up)
+from . import extras, gnani, storage  # noqa: E402  (after load_dotenv so key is picked up)
 from .claim import (  # noqa: E402
     FIELDS,
     Claim,
@@ -69,7 +69,7 @@ SECURITY_HEADERS = {
     "X-Frame-Options": "DENY",
     "Referrer-Policy": "no-referrer",
     "Permissions-Policy": (
-        "microphone=(self), camera=(), geolocation=(), payment=(), "
+        "microphone=(self), camera=(), geolocation=(self), payment=(), "
         "usb=(), bluetooth=(), accelerometer=(), gyroscope=(), magnetometer=()"
     ),
     "Cross-Origin-Opener-Policy": "same-origin",
@@ -299,6 +299,13 @@ def process_utterance(
     claim.transcript_log.append(text)
     low = text.lower()
     active_lang = _active_language(language, detected_language, claim)
+    # Live language switch: detect from this turn's text (romanised HI/ML/TA
+    # included); a confident non-English detection wins over a stale selector.
+    _detected_text_lang = extras.detect_language(text) if text else None
+    if _detected_text_lang and _detected_text_lang != "en-IN":
+        active_lang = _detected_text_lang
+        detected_language = detected_language or _detected_text_lang
+        claim.preferred_language = _detected_text_lang
     explicit_target = (
         target_field
         if (target_field in FIELDS or target_field == "third_party_vehicle_registration")
@@ -378,6 +385,10 @@ def process_utterance(
                 storage_meta = storage.save_claim(record)
             except Exception as exc:
                 storage_meta = {"persisted": False, "error": str(exc)[:120]}
+            try:
+                extras.add_claim({**record, "reference": None, "status": "Submitted"})
+            except Exception:
+                pass
             resp = turn_response(claim, text, ["submitted"], detected_language)
             resp["storage"] = storage_meta
             resp["agent_text"] = (
@@ -1129,7 +1140,10 @@ def tts(body: TTSRequest):
     if not gnani.has_key():
         raise HTTPException(503, "Voice service unavailable in demo mode.")
     try:
-        audio = gnani.synthesize(body.text, body.language)
+        audio = extras.tts_cache_get(body.text, body.language)
+        if audio is None:
+            audio = gnani.synthesize(body.text, body.language)
+            extras.tts_cache_put(body.text, body.language, audio)
     except Exception as exc:
         raise HTTPException(502, "Voice reply failed. Please try again.") from exc
     return Response(content=audio, media_type="audio/wav")
@@ -1159,6 +1173,7 @@ def sitemap():
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         "  <url><loc>https://claimvoice-backup20.vercel.app/</loc></url>\n"
         "  <url><loc>https://claimvoice-backup20.vercel.app/privacy</loc></url>\n"
+        "  <url><loc>https://claimvoice-backup20.vercel.app/demo</loc></url>\n"
         "</urlset>\n",
         media_type="application/xml",
     )
@@ -1176,6 +1191,14 @@ def security_txt():
         "Preferred-Languages: en\n",
         media_type="text/plain",
     )
+
+
+app.include_router(extras.router)
+
+
+@app.api_route("/demo", methods=["GET", "HEAD"])
+def demo_page():
+    return FileResponse(ROOT / "static" / "extras.html")
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
