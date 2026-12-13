@@ -24,11 +24,20 @@ no Agent Builder.
 > Synthetic policies and vehicles only. No real registration numbers or
 > personal details are used anywhere in this project or its tests.
 
-**After submission:** the insurer view flags possible duplicates (same
-normalised vehicle plate + same incident date) with a "Possible duplicate"
-badge, and the policyholder can check claim status by entering the
-reference from their receipt (`GET /api/claim/status/{reference}`) — status
-only, never a promise. **Poor network:** if submission fails or the phone
+**After submission:** callers track progress by reference
+(Submitted → Under Review → Surveyor Assigned → Settled timeline on the
+welcome screen and `/demo`), share the summary on WhatsApp, and resume an
+interrupted claim after reload (on-device persistence + resume banner).
+Hands-free mode auto-listens after each spoken reply and stops on
+silence, with push-to-talk as fallback. The insurer view shows an
+analytics strip (totals, completion, languages, injury and flagged
+counts) and neutral review flags — possible duplicates, same
+policy/plate across claims, impossible incident dates — worded as
+"please check", never an accusation. Nearest-help cards (hospital /
+garage / police, 112 first) are static demo guidance, labelled as such.
+Status lookup is
+`GET /api/claim/status/{reference}` — status and timeline only, never a
+promise. **Poor network:** if submission fails or the phone
 is offline, the completed claim is saved on the device and auto-submits
 when connectivity returns.
 

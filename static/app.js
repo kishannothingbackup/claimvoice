@@ -57,6 +57,9 @@
   let busy = false;
   let voiceOn = true;
   let highContrast = false;
+  let handsFree = false;
+  let hfHeardSpeech = false;
+  let hfLastLoudAt = 0;
   let selectedLang = 'indic-auto';
   let currentScreen = 'welcome';
   let langReturnScreen = 'welcome';
@@ -91,24 +94,20 @@
   // --- Persistence -----------------------------------------------------------
   function saveLocalState() {
     try {
-      sessionStorage.setItem(
-        STORE_KEY,
-        JSON.stringify({
-          sid,
-          claim: lastClaim,
-          lastResponse,
-          selectedLang,
-          voiceOn,
-          highContrast,
-          currentScreen,
-        })
-      );
+      const payload = JSON.stringify({
+        sid, claim: lastClaim, lastResponse, selectedLang,
+        voiceOn, highContrast, handsFree, currentScreen,
+        savedAt: Date.now(),
+      });
+      sessionStorage.setItem(STORE_KEY, payload);
+      localStorage.setItem(STORE_KEY, payload);
     } catch (_) {}
   }
 
   function clearLocalState() {
     try {
       sessionStorage.removeItem(STORE_KEY);
+      localStorage.removeItem(STORE_KEY);
     } catch (_) {}
   }
 
@@ -684,6 +683,9 @@
     // Screen 7: Submitted Receipt
     if (c.completed && c.reference) {
       $('submittedRef').textContent = c.reference;
+      const waBtn = $('shareWhatsAppBtn');
+      if (waBtn) waBtn.href = 'https://wa.me/?text=' +
+        encodeURIComponent(buildReceiptText(c));
       $('submittedTime').textContent = formatTimestamp();
       $('submittedVehicle').textContent = c.fields.vehicle_number || '—';
       const st = r.storage;
@@ -847,7 +849,7 @@
         }
       };
 
-      audio.onended = cleanupFinished;
+      audio.onended = () => { cleanupFinished(); maybeHandsFreeListen(); };
       audio.onerror = cleanupFinished;
 
       await audio.play();
@@ -868,6 +870,17 @@
         }
       }
     }
+  }
+
+  function maybeHandsFreeListen() {
+    if (!handsFree || demoMode || busy || recStream || recStarting) return;
+    if (currentScreen !== 'voice') return;
+    if (lastClaim && (lastClaim.completed || lastClaim.paused_for_injury)) return;
+    setTimeout(() => {
+      if (handsFree && !busy && !recStream && currentScreen === 'voice') {
+        startRec(null, 'voice');
+      }
+    }, 350);
   }
 
   // --- REST Helpers ----------------------------------------------------------
@@ -1014,6 +1027,16 @@
       out.textContent =
         'Claim ' + data.reference + ': ' + data.status +
         '. Approval, amount and fault are decided after inspection.';
+      const tl = $('welcomeStatusTimeline');
+      if (tl) {
+        tl.innerHTML = '';
+        (data.timeline || []).forEach((step) => {
+          const li = document.createElement('li');
+          li.textContent = (step.state === 'done' ? '✓ ' : step.state === 'current' ? '● ' : '○ ') + step.stage;
+          if (step.state === 'current') li.setAttribute('aria-current', 'step');
+          tl.appendChild(li);
+        });
+      }
     } catch (_) {
       out.textContent =
         'We could not find a claim with reference "' + ref +
@@ -1177,7 +1200,7 @@
 
   // --- Push-to-Talk Recording (16kHz WAV upload -> /api/turn/audio) ----------
   async function startRec(e, targetName) {
-    e.preventDefault();
+    if (e) e.preventDefault();
     if (demoMode || busy || recStream || recStarting || recReleasePending) return;
     stopAllAudio({ keepVoiceState: true });
     recStarting = true;
@@ -1185,7 +1208,7 @@
     recReleasePending = false;
     activeMicTarget = targetName || 'voice';
     try {
-      e.currentTarget.setPointerCapture(e.pointerId);
+      if (e && e.currentTarget) e.currentTarget.setPointerCapture(e.pointerId);
     } catch (_) {}
 
     recPcmChunks = [];
@@ -1219,9 +1242,16 @@
       recProc.connect(silentGain);
       silentGain.connect(recCtx.destination);
 
+      hfHeardSpeech = false;
+      hfLastLoudAt = Date.now();
       recProc.onaudioprocess = (ev) => {
         if (recStopping) return;
-        recPcmChunks.push(downsampleTo16kInt16(ev.inputBuffer.getChannelData(0), recCtx.sampleRate));
+        const buf = ev.inputBuffer.getChannelData(0);
+        let sum = 0;
+        for (let i = 0; i < buf.length; i += 16) sum += buf[i] * buf[i];
+        const rms = Math.sqrt(sum / Math.max(1, buf.length / 16));
+        if (rms > 0.02) { hfHeardSpeech = true; hfLastLoudAt = Date.now(); }
+        recPcmChunks.push(downsampleTo16kInt16(buf, recCtx.sampleRate));
       };
 
       recStart = Date.now();
@@ -1236,6 +1266,11 @@
         const txt = `● ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
         $('recTimer').textContent = txt;
         $('detailsRecTimer').textContent = txt;
+        if (handsFree && activeMicTarget === 'voice' &&
+            ((hfHeardSpeech && Date.now() - hfLastLoudAt > 1800) ||
+             Date.now() - recStart > 25000)) {
+          stopRec(null);
+        }
       }, 250);
 
       setVoiceState('LISTENING');
@@ -1249,7 +1284,7 @@
   }
 
   async function stopRec(e) {
-    e.preventDefault();
+    if (e) e.preventDefault();
     if (recStarting && !recStream) {
       recCancelledBeforeReady = true;
       setVoiceState('IDLE', 'Too short — hold the button, speak, then release.');
@@ -1303,9 +1338,23 @@
   function bindPushToTalk(btnId, targetName) {
     const btn = $(btnId);
     if (!btn) return;
-    btn.addEventListener('pointerdown', (e) => startRec(e, targetName));
-    btn.addEventListener('pointerup', stopRec);
-    btn.addEventListener('pointercancel', stopRec);
+    btn.addEventListener('pointerdown', (e) => {
+      if (handsFree && targetName === 'voice') {
+        e.preventDefault();
+        if (recStream || recStarting) stopRec(null);
+        else startRec(null, targetName);
+        return;
+      }
+      startRec(e, targetName);
+    });
+    btn.addEventListener('pointerup', (e) => {
+      if (handsFree && targetName === 'voice') return;
+      stopRec(e);
+    });
+    btn.addEventListener('pointercancel', (e) => {
+      if (handsFree && targetName === 'voice') return;
+      stopRec(e);
+    });
   }
 
   // --- Shared Helpers --------------------------------------------------------
@@ -1771,6 +1820,20 @@
   window.addEventListener('pagehide', () => stopAllAudio());
 
   // Bind Push-to-Talk buttons across Screens 4, 5, 6
+  const hfToggle = $('handsFreeToggle');
+  if (hfToggle) {
+    hfToggle.addEventListener('change', () => {
+      handsFree = hfToggle.checked;
+      $('handsFreeHint').hidden = !handsFree;
+      $('micStatusTitle').textContent = handsFree
+        ? 'Hands-free listening' : 'Tap and hold to speak';
+      $('micStatusSub').textContent = handsFree
+        ? 'Speak after each question — tap mic to stop'
+        : 'Release when finished speaking';
+      saveLocalState();
+      if (handsFree) maybeHandsFreeListen();
+    });
+  }
   bindPushToTalk('micPrimaryBtn', 'voice');
   bindPushToTalk('detailsMicBtn', 'details');
   bindPushToTalk('readbackMicBtn', 'readback');
@@ -1786,7 +1849,8 @@
 
       let saved = null;
       try {
-        saved = JSON.parse(sessionStorage.getItem(STORE_KEY) || 'null');
+        saved = JSON.parse(sessionStorage.getItem(STORE_KEY) ||
+                           localStorage.getItem(STORE_KEY) || 'null');
       } catch (_) {}
 
       if (saved && saved.sid && saved.claim) {
@@ -1794,6 +1858,11 @@
         selectedLang = saved.selectedLang || 'indic-auto';
         voiceOn = saved.voiceOn !== undefined ? Boolean(saved.voiceOn) : true;
         highContrast = Boolean(saved.highContrast);
+        handsFree = Boolean(saved.handsFree);
+        if ($('handsFreeToggle')) {
+          $('handsFreeToggle').checked = handsFree;
+          $('handsFreeHint').hidden = !handsFree;
+        }
         document.body.classList.toggle('high-contrast', highContrast);
         updateLanguageUI();
 
@@ -1821,7 +1890,8 @@
         const filledCount = FIELD_ORDER.filter((k) => formatFieldValue(k, c.fields[k]) !== null).length;
         if (filledCount > 0 && !c.completed) {
           $('resumeCard').hidden = false;
-          $('resumeSummaryText').textContent = `${filledCount} of ${FIELD_ORDER.length} claim details captured so far.`;
+          $('resumeSummaryText').textContent =
+            `Welcome back — ${filledCount} of ${FIELD_ORDER.length} claim details captured so far. Resume where you left off.`;
         }
 
         if (c.completed && c.reference) {

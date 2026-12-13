@@ -257,3 +257,18 @@ figcaption { color: var(--muted); margin-top: 0.4rem; }
   .nav-list, .controls, .skip-link { display: none; }
   main section { border: none; }
 }
+
+.analytics-strip { display:flex; flex-wrap:wrap; gap:.6rem; margin:.75rem 0; }
+.analytics-strip .stat { background:var(--ok-bg); border:1px solid var(--border-soft);
+  border-radius:.6rem; padding:.55rem .8rem; min-width:7.5rem; }
+.analytics-strip .stat b { display:block; font-size:1.25rem; color:var(--accent); }
+.analytics-strip .stat span { font-size:.8rem; color:var(--muted); }
+.flag-list { margin:.35rem 0 0; padding-left:1rem; font-size:.82rem; color:var(--badge-text); }
+.timeline { display:flex; flex-wrap:wrap; gap:.4rem; list-style:none; padding:0; margin:.6rem 0; }
+.timeline li { border:1px solid var(--border-soft); border-radius:999px; padding:.3rem .7rem;
+  font-size:.85rem; color:var(--muted); background:#fff; }
+.timeline li.done { background:var(--ok-bg); color:var(--accent); border-color:var(--accent); }
+.timeline li.current { background:var(--accent); color:#fff; font-weight:700; }
+.help-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(13rem,1fr)); gap:.8rem; }
+.help-card { border:1px solid var(--border-soft); border-radius:.7rem; padding:.9rem; background:#fff; }
+.help-card h3 { margin-top:0; }

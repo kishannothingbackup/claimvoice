@@ -118,6 +118,15 @@ Final line, no new claims:
 > "Dhwani: the claim is taken at the roadside, by voice, with the
 > IDs proven before submit."
 
+## Extended cut (deadline-extension features)
+
+- Toggle **Hands-free** on the voice screen: answer two questions
+  without touching the phone; silence ends each turn, tap mic to stop.
+- Reload mid-claim: resume banner restores captured details.
+- Submitted screen: **Share summary on WhatsApp** + nearest-help cards.
+- `/demo`: analytics strip, review-flag badges with reasons, status
+  lookup with progress timeline and share.
+
 ## If something breaks
 
 - **Mic/STT stalls:** typed input, same flow, keep narrating. A typed

@@ -39,6 +39,7 @@
       <li><a href="#location-photo">Location &amp; photo</a></li>
       <li><a href="#language">Language switch</a></li>
       <li><a href="#benchmark">Benchmark</a></li>
+      <li><a href="#help">Nearest help</a></li>
       <li><a href="/">Back to the claim flow</a></li>
     </ul>
   </nav>
@@ -77,6 +78,7 @@
     <p>Submitted claims land here for the insurer. Change a status and press Update — it is saved
     through <code>PATCH /api/insurer/claims/{reference}/status</code>. This demo store is
     in-memory, so it resets when the server restarts; seeded rows are synthetic.</p>
+    <div id="analyticsStrip" class="analytics-strip" role="region" aria-label="Insurer analytics"></div>
     <div class="controls">
       <button type="button" id="insurerRefreshBtn">Refresh claims</button>
     </div>
@@ -93,6 +95,11 @@
       <button type="button" id="statusCheckBtn">Check status</button>
     </div>
     <p class="status" id="statusLookupResult" role="status" aria-live="polite"></p>
+    <ol id="statusTimeline" class="timeline" aria-label="Claim progress"></ol>
+    <div class="controls">
+      <button type="button" id="shareStatusBtn" disabled>Share status summary</button>
+      <a id="shareStatusWa" href="#" target="_blank" rel="noopener" hidden>Share on WhatsApp</a>
+    </div>
   </section>
 
   <section id="pdf" aria-labelledby="pdf-heading">
@@ -169,6 +176,24 @@
     </div>
     <p class="status" id="benchStatus" role="status" aria-live="polite">Loading benchmark…</p>
     <div id="benchResults"></div>
+  </section>
+
+  <section id="help" aria-labelledby="help-heading">
+    <h2 id="help-heading">7. Nearest help (demo guidance)</h2>
+    <p><strong>Anyone hurt? Call <a href="tel:112">112</a> first</strong> and pause the claim.
+    The cards below are static demo guidance, not live listings — in a real deployment they would
+    be filled from the caller's location.</p>
+    <div class="help-grid">
+      <article class="help-card"><h3>Hospital</h3>
+        <p>Demo: City Hospital, 1.2 km (sample). For injuries call 112 — an ambulance is faster
+        than finding a hospital yourself.</p></article>
+      <article class="help-card"><h3>Garage / towing</h3>
+        <p>Demo: Highway Motors, 800 m (sample). Photograph damage before moving the vehicle,
+        if it is safe to do so.</p></article>
+      <article class="help-card"><h3>Police</h3>
+        <p>Demo: Town Police Station, 2 km (sample). For hit-and-run or injuries, a police
+        report helps the claim; emergency number is 112.</p></article>
+    </div>
   </section>
 
 </main>

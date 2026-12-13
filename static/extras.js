@@ -399,6 +399,16 @@
           '. Flagged for insurer review.';
         refCell.appendChild(dupBadge);
       }
+      if (claim.review_flags && claim.review_flags.length) {
+        refCell.appendChild(document.createTextNode(' '));
+        refCell.appendChild(make('span',
+          'Needs review (' + claim.review_flags.length + ')', 'badge badge-duplicate'));
+        var flagList = make('ul', null, 'flag-list');
+        claim.review_flags.forEach(function (flag) {
+          flagList.appendChild(make('li', flag.reason));
+        });
+        refCell.appendChild(flagList);
+      }
       row.appendChild(refCell);
       row.appendChild(make('td', formatValue(claim.claimant_name)));
       row.appendChild(make('td', formatValue(fields.vehicle_number)));
@@ -461,7 +471,30 @@
     wrap.appendChild(table);
   }
 
+  function loadAnalytics() {
+    fetchJSON('/api/insurer/analytics').then(function (a) {
+      var strip = $('analyticsStrip');
+      if (!strip) return;
+      clear(strip);
+      var langs = Object.keys(a.languages || {}).map(function (k) {
+        return (LANGUAGE_NAMES[k] || k) + ' ' + a.languages[k];
+      }).join(' · ');
+      [['Total claims', a.total_claims],
+       ['Avg completion', a.avg_completion_pct + '%'],
+       ['Languages', langs || '—'],
+       ['Injury claims', a.injury_claims],
+       ['Flagged for review', a.flagged_for_review]
+      ].forEach(function (pair) {
+        var stat = make('div', null, 'stat');
+        stat.appendChild(make('b', pair[1]));
+        stat.appendChild(make('span', pair[0]));
+        strip.appendChild(stat);
+      });
+    }).catch(function () { /* analytics is decorative; table still loads */ });
+  }
+
   function loadInsurer() {
+    loadAnalytics();
     setStatus('insurerStatus', 'Loading claims…');
     fetchJSON('/api/insurer/claims')
       .then(function (data) {
@@ -498,6 +531,28 @@
         }
         msg += ' Approval, amount and fault are decided after inspection.';
         setStatus('statusLookupResult', msg);
+        var tl = $('statusTimeline');
+        clear(tl);
+        (data.timeline || []).forEach(function (step) {
+          var li = make('li', step.stage, step.state);
+          if (step.state === 'current') li.setAttribute('aria-current', 'step');
+          tl.appendChild(li);
+        });
+        var shareText = 'DHWANI claim ' + data.reference + ': ' + data.status +
+          '. Track it at ' + location.origin + '/demo (synthetic demo data).';
+        var shareBtn = $('shareStatusBtn');
+        shareBtn.disabled = false;
+        shareBtn.onclick = function () {
+          if (navigator.share) { navigator.share({ text: shareText }).catch(function () {}); }
+          else if (navigator.clipboard) {
+            navigator.clipboard.writeText(shareText).then(function () {
+              setStatus('statusLookupResult', msg + ' Summary copied to share.');
+            });
+          }
+        };
+        var wa = $('shareStatusWa');
+        wa.href = 'https://wa.me/?text=' + encodeURIComponent(shareText);
+        wa.hidden = false;
       })
       .catch(function () {
         setStatus('statusLookupResult',
