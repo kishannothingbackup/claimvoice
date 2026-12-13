@@ -2,142 +2,356 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClaimVoice — voice motor insurance claim</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>ClaimVoice — file your motor claim by voice</title>
 <style>
-  :root{--bg:#0f172a;--card:#1e293b;--ink:#f1f5f9;--mut:#94a3b8;--acc:#38bdf8;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171}
-  *{box-sizing:border-box} body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--ink)}
-  header{padding:16px;text-align:center} h1{margin:0;font-size:24px} .sub{color:var(--mut);font-size:13px;margin-top:4px}
-  #demo{display:none;background:var(--warn);color:#111;text-align:center;padding:8px;font-weight:600;font-size:14px}
-  main{max-width:560px;margin:0 auto;padding:12px 16px 40px}
-  .card{background:var(--card);border-radius:14px;padding:14px;margin:12px 0}
-  .card h2{margin:0 0 10px;font-size:15px;color:var(--acc);text-transform:uppercase;letter-spacing:.05em}
-  .row{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid #334155;font-size:15px}
-  .row:last-child{border-bottom:none} .k{color:var(--mut)} .v{font-weight:600;text-align:right;word-break:break-word}
-  .v.empty{color:var(--mut);font-weight:400} .tick{color:var(--ok)} .pend{color:var(--warn)}
-  #agent{font-size:17px;line-height:1.45}
-  #log{font-size:14px;color:var(--mut);max-height:160px;overflow:auto}
-  #log div{margin:6px 0} #log .you{color:var(--ink)}
-  #ptt{display:block;width:100%;padding:26px;border:none;border-radius:16px;background:var(--acc);
-       color:#082f49;font-size:20px;font-weight:800;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
-  #ptt.rec{background:var(--bad);color:#fff}
-  #ptt:disabled{opacity:.5}
-  .controls{display:flex;gap:8px;margin:12px 0}
-  select,input[type=text]{flex:1;padding:12px;border-radius:10px;border:1px solid #334155;background:var(--card);color:var(--ink);font-size:15px}
-  button.small{padding:12px 16px;border:none;border-radius:10px;background:#334155;color:var(--ink);font-weight:700;cursor:pointer}
-  #submit{display:none;width:100%;padding:18px;border:none;border-radius:14px;background:var(--ok);color:#052e16;font-size:18px;font-weight:800;cursor:pointer}
-  #injury{display:none;background:#7f1d1d;border-radius:14px;padding:16px;font-size:17px;font-weight:700;text-align:center}
-  .hint{color:var(--mut);font-size:12px;text-align:center;margin-top:8px}
+:root{
+  --bg:#0b1220;--bg2:#111c33;--card:#16233f;--card2:#1b2a4a;--line:#26365c;
+  --ink:#f2f6ff;--mut:#9fb0cf;--acc:#38bdf8;--acc2:#2563eb;--ok:#34d399;
+  --warn:#fbbf24;--bad:#f87171;--radius:18px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);
+  background:radial-gradient(900px 500px at 50% -120px,#1d3a6e 0%,var(--bg) 60%);min-height:100dvh}
+.wrap{max-width:620px;margin:0 auto;padding:0 16px calc(28px + env(safe-area-inset-bottom))}
+header{padding:26px 4px 6px;text-align:center}
+.logo{display:inline-flex;align-items:center;gap:10px;font-size:30px;font-weight:900;letter-spacing:-.02em}
+.logo .mark{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;font-size:21px;
+  background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 8px 24px rgba(56,189,248,.35)}
+.tag{color:var(--mut);font-size:14.5px;margin:8px auto 0;max-width:440px;line-height:1.5}
+.stack{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.chip{font-size:11.5px;font-weight:700;letter-spacing:.04em;color:#bcd7ff;background:rgba(56,189,248,.12);
+  border:1px solid rgba(56,189,248,.35);padding:4px 10px;border-radius:999px}
+#demo{display:none;margin:14px 0 0;background:var(--warn);color:#231a00;text-align:center;
+  padding:10px 14px;border-radius:12px;font-weight:700;font-size:13.5px}
+.card{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);
+  border-radius:var(--radius);padding:16px;margin:14px 0;box-shadow:0 10px 30px rgba(0,0,0,.28)}
+.card h2{margin:0 0 12px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--acc);
+  display:flex;justify-content:space-between;align-items:center}
+.card h2 .pct{color:var(--mut);letter-spacing:0;text-transform:none;font-size:12.5px}
+/* agent */
+#agentRow{display:flex;gap:12px;align-items:flex-start}
+.avatar{flex:0 0 44px;width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-size:20px;
+  background:linear-gradient(135deg,var(--acc),var(--acc2))}
+#agent{font-size:17.5px;line-height:1.5;font-weight:600;padding-top:8px;min-height:26px}
+#agentState{color:var(--mut);font-size:12.5px;margin-top:4px;display:flex;align-items:center;gap:6px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
+.dot.busy{background:var(--warn);animation:blink 1s infinite}
+@keyframes blink{50%{opacity:.25}}
+#mute{margin-left:auto;background:none;border:1px solid var(--line);color:var(--mut);border-radius:999px;
+  padding:5px 11px;font-size:12px;font-weight:700;cursor:pointer}
+/* push to talk */
+#pttZone{text-align:center;padding:8px 0 2px}
+#ptt{position:relative;width:148px;height:148px;border-radius:50%;border:none;cursor:pointer;
+  background:radial-gradient(circle at 32% 28%,#7dd3fc,var(--acc) 45%,var(--acc2));
+  color:#fff;font-size:52px;box-shadow:0 16px 42px rgba(37,99,235,.5),inset 0 -6px 18px rgba(0,0,0,.25);
+  touch-action:none;user-select:none;-webkit-user-select:none;transition:transform .12s}
+#ptt:active{transform:scale(.96)}
+#ptt:disabled{opacity:.45;cursor:not-allowed}
+#ptt.rec{background:radial-gradient(circle at 32% 28%,#fca5a5,var(--bad) 50%,#b91c1c);
+  box-shadow:0 0 0 0 rgba(248,113,113,.55);animation:pulse 1.2s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 26px rgba(248,113,113,0)}100%{box-shadow:0 0 0 0 rgba(248,113,113,0)}}
+#pttLabel{margin-top:12px;font-size:16px;font-weight:800}
+#pttHint{color:var(--mut);font-size:13px;margin-top:3px;line-height:1.45}
+#recTimer{display:none;color:var(--bad);font-weight:800;font-variant-numeric:tabular-nums;margin-top:6px}
+.controls{display:flex;gap:8px;margin:14px 0 0}
+select,input[type=text]{flex:1;min-width:0;padding:13px 14px;border-radius:12px;border:1px solid var(--line);
+  background:var(--bg2);color:var(--ink);font-size:15px;outline:none}
+select:focus,input[type=text]:focus{border-color:var(--acc)}
+button.small{padding:13px 18px;border:none;border-radius:12px;background:var(--acc2);color:#fff;
+  font-weight:800;font-size:15px;cursor:pointer}
+button.small:disabled{opacity:.5}
+/* claim card */
+.bar{height:8px;border-radius:99px;background:var(--bg2);overflow:hidden;margin-bottom:12px}
+.bar i{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--acc),var(--ok));
+  transition:width .6s ease}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 2px;
+  border-bottom:1px solid rgba(38,54,92,.7);font-size:15px}
+.row:last-child{border-bottom:none}
+.k{color:var(--mut);flex:0 0 auto}
+.v{font-weight:700;text-align:right;word-break:break-word}
+.v.empty{color:#5d6f92;font-weight:400}
+.badge{display:inline-block;margin-left:7px;font-size:11px;font-weight:800;padding:2.5px 8px;border-radius:999px;vertical-align:1px}
+.badge.ok{color:#052e1b;background:var(--ok)}
+.badge.pend{color:#2a1d00;background:var(--warn)}
+#submit{display:none;width:100%;padding:18px;border:none;border-radius:16px;margin:14px 0;
+  background:linear-gradient(135deg,#4ade80,#16a34a);color:#04160a;font-size:18px;font-weight:900;cursor:pointer;
+  box-shadow:0 12px 32px rgba(22,163,74,.4)}
+#success{display:none;text-align:center;padding:22px 16px}
+#success .big{font-size:44px}
+#success h3{margin:8px 0 4px;font-size:21px}
+#success p{color:var(--mut);line-height:1.55;margin:6px 0}
+#success .ref{font-size:22px;font-weight:900;letter-spacing:.06em;color:var(--ok)}
+/* injury */
+#injury{display:none;background:linear-gradient(180deg,#7f1d1d,#5f1414);border:1px solid #b91c1c;
+  border-radius:var(--radius);padding:18px;margin:14px 0;text-align:center}
+#injury .t{font-size:18px;font-weight:900}
+#injury p{margin:6px 0 14px;color:#fecaca;line-height:1.5;font-size:14.5px}
+#injury a.call{display:block;background:#fff;color:#991b1b;font-weight:900;font-size:19px;
+  padding:15px;border-radius:13px;text-decoration:none}
+#injury button{margin-top:10px;background:none;border:1px solid rgba(255,255,255,.5);color:#fff;
+  padding:10px 16px;border-radius:11px;font-weight:700;cursor:pointer}
+/* transcript */
+#log{display:flex;flex-direction:column;gap:8px;max-height:280px;overflow:auto;padding-right:2px}
+.msg{max-width:86%;padding:10px 13px;border-radius:15px;font-size:14.5px;line-height:1.45}
+.msg.agent{background:var(--bg2);border:1px solid var(--line);align-self:flex-start;border-bottom-left-radius:5px}
+.msg.you{background:var(--acc2);align-self:flex-end;border-bottom-right-radius:5px}
+.msg .who{display:block;font-size:10.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.65;margin-bottom:3px}
+details{margin:14px 0;color:var(--mut);font-size:13.5px;line-height:1.6}
+summary{cursor:pointer;font-weight:700;color:#bcd7ff}
+details code{background:var(--bg2);padding:1px 6px;border-radius:6px;color:var(--ink)}
+footer{text-align:center;color:#5d6f92;font-size:12px;line-height:1.6;padding:10px 0 4px}
+@media(min-width:640px){#ptt{width:164px;height:164px}}
 </style>
 </head>
 <body>
-<header><h1>ClaimVoice</h1><div class="sub">Voice motor insurance claim intake · Gnani Prisma + Evon + Timbre</div></header>
-<div id="demo">DEMO MODE — no Gnani API key on server. Typed input only; add GNANI_API_KEY for voice.</div>
-<main>
-  <div id="injury">⚠️ Someone may be hurt. Please call <a href="tel:112" style="color:#fff">112</a> first. Claim paused.</div>
-  <div class="card"><h2>Agent</h2><div id="agent">Starting…</div></div>
+<div class="wrap">
+<header>
+  <div class="logo"><span class="mark">🎙️</span>ClaimVoice</div>
+  <p class="tag">File your motor insurance claim just by talking — in your language, even mixed with English. No forms, no typing.</p>
+  <div class="stack"><span class="chip">Gnani Prisma STT</span><span class="chip">Evon LLM</span><span class="chip">Timbre TTS</span></div>
+</header>
+<div id="demo">Demo mode — no Gnani API key on the server. Typed input only.</div>
+
+<div id="injury">
+  <div class="t">⚠️ Someone may be hurt</div>
+  <p>Please get help first. Your claim is paused and everything you said is saved.</p>
+  <a class="call" href="tel:112">📞 Call 112 now</a>
+  <button id="resume">Everyone is safe — continue claim</button>
+</div>
+
+<section class="card" aria-live="polite">
+  <h2>Your claim assistant <button id="mute" type="button">🔊 Voice on</button></h2>
+  <div id="agentRow">
+    <div class="avatar">🤖</div>
+    <div style="flex:1">
+      <div id="agent">Starting…</div>
+      <div id="agentState"><span class="dot" id="stateDot"></span><span id="stateText">Connecting</span></div>
+    </div>
+  </div>
+</section>
+
+<section class="card" id="pttZone">
+  <button id="ptt" aria-label="Hold to talk">🎙️</button>
+  <div id="pttLabel">Hold to talk</div>
+  <div id="recTimer">● 0:00</div>
+  <div id="pttHint">Hold the button, speak, then release.<br>Any supported language, code-mix is fine.</div>
   <div class="controls">
-    <select id="lang">
-      <option value="indic-auto">Auto-detect language</option>
-      <option value="en-IN">English</option><option value="hi-IN">Hindi</option>
-      <option value="ml-IN">Malayalam</option><option value="ta-IN">Tamil</option>
-      <option value="kn-IN">Kannada</option><option value="te-IN">Telugu</option>
-      <option value="mr-IN">Marathi</option><option value="bn-IN">Bengali</option>
-      <option value="gu-IN">Gujarati</option><option value="pa-IN">Punjabi</option>
+    <select id="lang" aria-label="Language">
+      <option value="indic-auto">🌐 Auto-detect language</option>
+      <option value="en-IN">English</option><option value="hi-IN">हिन्दी Hindi</option>
+      <option value="ml-IN">മലയാളം Malayalam</option><option value="ta-IN">தமிழ் Tamil</option>
+      <option value="kn-IN">ಕನ್ನಡ Kannada</option><option value="te-IN">తెలుగు Telugu</option>
+      <option value="mr-IN">मराठी Marathi</option><option value="bn-IN">বাংলা Bengali</option>
+      <option value="gu-IN">ગુજરાતી Gujarati</option><option value="pa-IN">ਪੰਜਾਬੀ Punjabi</option>
     </select>
   </div>
-  <button id="ptt">🎙️ Hold to talk</button>
-  <div class="hint">Push-to-talk: hold, speak, release. Works in any supported language, code-mix OK.</div>
   <div class="controls">
-    <input type="text" id="typed" placeholder="Or type here (demo / no mic)…">
+    <input type="text" id="typed" placeholder="Or type here (no mic / noisy place)…" autocomplete="off">
     <button class="small" id="send">Send</button>
   </div>
-  <button id="submit">Submit claim</button>
-  <div class="card"><h2>Your claim</h2><div id="claim"></div></div>
-  <div class="card"><h2>Conversation</h2><div id="log"></div></div>
-</main>
+</section>
+
+<button id="submit">✅ Everything looks right — submit claim</button>
+
+<section class="card" id="success">
+  <div class="big">🎉</div>
+  <h3>Claim recorded</h3>
+  <div class="ref" id="refCode"></div>
+  <p>Our team will contact you for the next steps. Approval, amount and fault are decided after inspection — please keep photos of the damage and the other vehicle.</p>
+  <button class="small" id="again">Start a new claim</button>
+</section>
+
+<section class="card">
+  <h2>Your claim <span class="pct" id="pct"></span></h2>
+  <div class="bar"><i id="barFill"></i></div>
+  <div id="claim"></div>
+</section>
+
+<section class="card">
+  <h2>Conversation</h2>
+  <div id="log"></div>
+</section>
+
+<details>
+  <summary>Try a sample claim (for judges)</summary>
+  <p>Hold the mic and say, in any language mix:<br>
+  <code>No one is hurt. My policy number is M X four five six seven eight nine. Vehicle K L zero seven A B one two three four. Accident today at 4 pm near Kaloor, Kochi. Front bumper and headlight damaged. No other vehicle involved.</code><br>
+  The assistant reads both numbers back character by character — say <code>yes, correct</code> to confirm each, then submit. Voice turns take ~15 seconds (Gnani API).</p>
+</details>
+
+<footer>ClaimVoice · HackOdisha 6.0 · Gnani PS2<br>Synthetic demo data only. This assistant never promises approval, amount, or fault.</footer>
+</div>
+
 <script>
-let sid=null, demo=false, recorder=null, chunks=[];
-const LABELS={policy_number:"Policy number",vehicle_number:"Vehicle number",
- incident_datetime:"Date & time",location:"Location",damaged_parts:"Damaged parts",
- third_party:"Third party",anyone_hurt:"Anyone hurt"};
+let sid=null, lastClaim=null, demo=false, recorder=null, chunks=[], busy=false, voiceOn=true, recStart=0, recInt=null, currentAudio=null;
+const LABELS={anyone_hurt:"Anyone hurt",policy_number:"Policy number",vehicle_number:"Vehicle number",
+ incident_datetime:"Date & time",location:"Location",damaged_parts:"Damaged parts",third_party:"Third party"};
+const ORDER=Object.keys(LABELS);
 const $=id=>document.getElementById(id);
-function log(who,text){const d=document.createElement('div');d.className=who;
- d.textContent=(who==='you'?'You: ':'Agent: ')+text;$('log').prepend(d);}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+function setState(text,busyState){
+  $("stateText").textContent=text;
+  $("stateDot").className="dot"+(busyState?" busy":"");
+}
+function setBusy(b,label){
+  busy=b;
+  $("ptt").disabled=b||demo; $("send").disabled=b; $("typed").disabled=b;
+  if(b) setState(label||"Thinking…",true);
+}
+function log(who,text){
+  if(!text) return;
+  const d=document.createElement("div");
+  d.className="msg "+who;
+  d.innerHTML='<span class="who">'+(who==="you"?"You":"Assistant")+"</span>"+esc(text);
+  $("log").appendChild(d);
+  $("log").scrollTop=$("log").scrollHeight;
+}
 function render(r){
-  demo=r.demo_mode; $('demo').style.display=demo?'block':'none';
-  $('ptt').disabled=demo;
-  $('agent').textContent=r.agent_text; log('agent',r.agent_text);
-  if(r.transcript) log('you',r.transcript);
-  const c=r.claim;
-  $('injury').style.display=c.paused_for_injury?'block':'none';
-  $('submit').style.display=r.ready_to_submit?'block':'none';
-  $('claim').innerHTML=Object.keys(LABELS).map(k=>{
+  demo=r.demo_mode;
+  $("demo").style.display=demo?"block":"none";
+  $("ptt").disabled=demo||busy;
+  $("agent").textContent=r.agent_text;
+  setState(r.detected_language_code?("Heard you in "+r.detected_language_code):"Ready — hold the mic to speak",false);
+  if(r.transcript) log("you",r.transcript);
+  log("agent",r.agent_text);
+  const c=r.claim; lastClaim=c;
+  $("injury").style.display=c.paused_for_injury?"block":"none";
+  $("submit").style.display=r.ready_to_submit?"block":"none";
+  let filled=0;
+  $("claim").innerHTML=ORDER.map(k=>{
     let v=c.fields[k];
-    if(Array.isArray(v)) v=v.join(', ');
-    if(k==='anyone_hurt'&&v!==null) v=v?'Yes':'No';
-    const empty=(v===null||v===''||v===undefined);
-    let mark='';
-    if(!empty&&(k==='policy_number'||k==='vehicle_number'))
-      mark=c.confirmed_ids.includes(k)?' <span class="tick">✓ confirmed</span>':' <span class="pend">• confirm</span>';
-    return `<div class="row"><span class="k">${LABELS[k]}</span><span class="v${empty?' empty':''}">${empty?'—':v}${mark}</span></div>`;
-  }).join('')+(c.reference?`<div class="row"><span class="k">Reference</span><span class="v">${c.reference}</span></div>`:'');
+    if(Array.isArray(v)) v=v.join(", ");
+    if(k==="anyone_hurt"&&v!==null&&v!==undefined) v=v?"Yes":"No";
+    const empty=(v===null||v===""||v===undefined);
+    if(!empty) filled++;
+    let mark="";
+    if(!empty&&(k==="policy_number"||k==="vehicle_number"))
+      mark=c.confirmed_ids.includes(k)
+        ?'<span class="badge ok">✓ confirmed</span>'
+        :'<span class="badge pend">confirm it</span>';
+    return '<div class="row"><span class="k">'+LABELS[k]+'</span><span class="v'+(empty?" empty":"")+'">'
+      +(empty?"—":esc(v))+mark+"</span></div>";
+  }).join("");
+  const pct=Math.round(filled/ORDER.length*100);
+  $("barFill").style.width=pct+"%";
+  $("pct").textContent=filled+" of "+ORDER.length+" details";
+  if(c.completed&&c.reference){
+    $("success").style.display="block";
+    $("refCode").textContent=c.reference;
+    $("pttZone").style.display="none";
+    $("submit").style.display="none";
+    $("success").scrollIntoView({behavior:"smooth",block:"center"});
+  }
   speak(r.agent_text);
 }
 async function speak(text){
-  if(demo) return;
+  if(demo||!voiceOn||!text) return;
   try{
-    const lang=$('lang').value==='indic-auto'?'en-IN':$('lang').value;
-    const res=await fetch('/api/tts',{method:'POST',headers:{'Content-Type':'application/json'},
+    if(currentAudio){currentAudio.pause();}
+    const lang=$("lang").value==="indic-auto"?"en-IN":$("lang").value;
+    const res=await fetch("/api/tts",{method:"POST",headers:{"Content-Type":"application/json"},
       body:JSON.stringify({text,language:lang})});
     if(!res.ok) return;
-    const url=URL.createObjectURL(await res.blob());
-    new Audio(url).play();
-  }catch(e){/* TTS is best-effort; text is on screen */}
+    currentAudio=new Audio(URL.createObjectURL(await res.blob()));
+    currentAudio.play().catch(()=>{});
+  }catch(e){/* voice is best-effort; text is on screen */}
 }
 async function postJSON(url,body){
-  const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-  if(!res.ok){alert(await res.text());return null;}
+  const res=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+  if(!res.ok) throw new Error((await res.text()).slice(0,300));
   return res.json();
 }
 async function sendText(t){
-  if(!t.trim())return;
-  const r=await postJSON('/api/turn/text',{session_id:sid,text:t,language:$('lang').value});
-  if(r)render(r);
+  t=(t||"").trim();
+  if(!t||busy||!sid) return;
+  setBusy(true,"Understanding…");
+  $("agent").textContent="One moment…";
+  try{
+    render(await postJSON("/api/turn/text",{session_id:sid,text:t,language:$("lang").value}));
+  }catch(e){
+    $("agent").textContent="Sorry, that didn't go through. Please try again.";
+    setState("Connection problem",false);
+  }finally{ setBusy(false); }
 }
-$('send').onclick=()=>{sendText($('typed').value);$('typed').value='';};
-$('typed').addEventListener('keydown',e=>{if(e.key==='Enter')$('send').click();});
-$('submit').onclick=()=>sendText('submit');
-// Push-to-talk with MediaRecorder
-async function startRec(e){e.preventDefault();if(demo)return;
+$("send").onclick=()=>{const v=$("typed").value;$("typed").value="";sendText(v);};
+$("typed").addEventListener("keydown",e=>{if(e.key==="Enter")$("send").click();});
+$("submit").onclick=()=>sendText("submit");
+$("resume").onclick=()=>sendText("continue");
+$("again").onclick=()=>location.reload();
+$("mute").onclick=()=>{
+  voiceOn=!voiceOn;
+  $("mute").textContent=voiceOn?"🔊 Voice on":"🔇 Voice off";
+  if(!voiceOn&&currentAudio) currentAudio.pause();
+};
+/* Push-to-talk */
+async function startRec(e){
+  e.preventDefault();
+  if(demo||busy||recorder) return;
+  if(currentAudio) currentAudio.pause();
   try{
     const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    chunks=[];recorder=new MediaRecorder(stream);
+    chunks=[]; recorder=new MediaRecorder(stream);
     recorder.ondataavailable=ev=>chunks.push(ev.data);
     recorder.onstop=async()=>{
       stream.getTracks().forEach(t=>t.stop());
-      const blob=new Blob(chunks,{type:recorder.mimeType||'audio/webm'});
-      const ext=(recorder.mimeType||'').includes('ogg')?'ogg':(recorder.mimeType||'').includes('mp4')?'m4a':'webm';
-      const fd=new FormData();fd.append('session_id',sid);
-      fd.append('language',$('lang').value);
-      fd.append('audio',blob,'audio.'+ext);
-      $('agent').textContent='Listening… processing…';
-      const res=await fetch('/api/turn/audio',{method:'POST',body:fd});
-      if(!res.ok){alert(await res.text());return;}
-      render(await res.json());
+      clearInterval(recInt); $("recTimer").style.display="none";
+      const blob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});
+      const mt=recorder.mimeType||"";
+      const ext=mt.includes("ogg")?"ogg":mt.includes("mp4")?"m4a":"webm";
+      recorder=null;
+      if(blob.size<2000){ setState("Too short — hold and speak, then release",false); return; }
+      const fd=new FormData();
+      fd.append("session_id",sid); fd.append("language",$("lang").value);
+      fd.append("claim_state",JSON.stringify(lastClaim||{}));
+      fd.append("audio",blob,"audio."+ext);
+      setBusy(true,"Listening back & understanding… (~15s)");
+      $("agent").textContent="Got it — processing your voice…";
+      try{
+        const res=await fetch("/api/turn/audio",{method:"POST",body:fd});
+        if(!res.ok) throw new Error((await res.text()).slice(0,300));
+        render(await res.json());
+      }catch(err){
+        $("agent").textContent="Sorry, I couldn't process that. Please try again, or type below.";
+        setState("Voice processing failed",false);
+      }finally{ setBusy(false); }
     };
-    recorder.start();$('ptt').classList.add('rec');$('ptt').textContent='🔴 Recording… release to send';
-  }catch(err){alert('Microphone blocked: '+err.message);}
+    recorder.start();
+    recStart=Date.now();
+    $("ptt").classList.add("rec"); $("ptt").textContent="⏺️";
+    $("pttLabel").textContent="Recording… release to send";
+    $("recTimer").style.display="block"; $("recTimer").textContent="● 0:00";
+    recInt=setInterval(()=>{
+      const s=Math.floor((Date.now()-recStart)/1000);
+      $("recTimer").textContent="● "+Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+    },250);
+    setState("Recording",true);
+  }catch(err){
+    $("agent").textContent="Microphone is blocked. Allow mic access, or type your answer below.";
+    setState("Microphone blocked",false);
+  }
 }
-function stopRec(e){e.preventDefault();
-  if(recorder&&recorder.state==='recording')recorder.stop();
-  $('ptt').classList.remove('rec');$('ptt').textContent='🎙️ Hold to talk';}
-$('ptt').addEventListener('pointerdown',startRec);
-$('ptt').addEventListener('pointerup',stopRec);
-$('ptt').addEventListener('pointerleave',stopRec);
+function stopRec(e){
+  e.preventDefault();
+  if(recorder&&recorder.state==="recording") recorder.stop();
+  $("ptt").classList.remove("rec"); $("ptt").textContent="🎙️";
+  $("pttLabel").textContent="Hold to talk";
+}
+$("ptt").addEventListener("pointerdown",startRec);
+$("ptt").addEventListener("pointerup",stopRec);
+$("ptt").addEventListener("pointerleave",stopRec);
+$("ptt").addEventListener("pointercancel",stopRec);
 (async()=>{
-  const r=await postJSON('/api/session',{});
-  sid=r.session_id;render(r);
+  try{
+    const r=await postJSON("/api/session",{});
+    sid=r.session_id; render(r);
+  }catch(e){
+    $("agent").textContent="Could not reach the server. Please refresh.";
+    setState("Offline",false);
+  }
 })();
 </script>
 </body>

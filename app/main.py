@@ -1,6 +1,7 @@
 """ClaimVoice backend: FastAPI + in-memory claim sessions (hackathon demo)."""
 from __future__ import annotations
 
+import json
 import os
 import secrets
 import string
@@ -64,23 +65,31 @@ class TextTurn(BaseModel):
     session_id: str
     text: str
     language: str = "en-IN"
+    claim_state: dict | None = None  # client-held state for serverless
 
 
 @app.post("/api/turn/text")
 def text_turn(body: TextTurn):
     """Typed fallback (demo mode / judges without a mic). Same state machine."""
-    claim = get_claim(body.session_id)
+    claim = (Claim.from_dict(body.claim_state) if body.claim_state
+             else get_claim(body.session_id))
+    sessions[body.session_id] = claim
     return process_utterance(claim, body.text)
 
 
 @app.post("/api/turn/audio")
 async def audio_turn(session_id: str = Form(...),
                      language: str = Form("indic-auto"),
+                     claim_state: str = Form(""),
                      audio: UploadFile = File(...)):
     if not gnani.has_key():
         raise HTTPException(503, "GNANI_API_KEY not configured — demo mode: "
                                  "use the typed input instead.")
-    claim = get_claim(session_id)
+    try:
+        claim = Claim.from_dict(json.loads(claim_state)) if claim_state else get_claim(session_id)
+    except Exception:
+        claim = get_claim(session_id)
+    sessions[session_id] = claim
     data = await audio.read()
     try:
         result = gnani.transcribe(data, audio.filename or "audio.webm", language)

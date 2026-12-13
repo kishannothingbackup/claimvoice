@@ -198,6 +198,24 @@ class Claim:
             "Say 'submit' to file this claim, or tell me what to correct."
         )
 
+    @classmethod
+    def from_dict(cls, d: dict | None) -> "Claim":
+        """Restore from client-held state (serverless: no sticky sessions)."""
+        c = cls()
+        if not isinstance(d, dict):
+            return c
+        fields = d.get("fields") or {}
+        for f in FIELDS:
+            if f in fields:
+                c.fields[f] = fields[f]
+        c.confirmed_ids = {x for x in (d.get("confirmed_ids") or [])
+                           if x in ("policy_number", "vehicle_number")}
+        c.paused_for_injury = bool(d.get("paused_for_injury"))
+        c.completed = bool(d.get("completed"))
+        c.reference = d.get("reference")
+        c.transcript_log = list(d.get("transcript_log") or [])[-50:]
+        return c
+
     def to_dict(self) -> dict:
         d = asdict(self)
         d["confirmed_ids"] = sorted(self.confirmed_ids)
