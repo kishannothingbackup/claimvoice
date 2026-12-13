@@ -252,7 +252,7 @@ def normalize_datetime_text(text: str, language: str = "indic-auto") -> dict[str
         return {"original_transcript": "", "normalized_expression": "", "language": language}
 
     # 1. Strip zero-width joiners/non-joiners that split Malayalam chillus, and convert digits.
-    s = orig.replace("\u200c", "").replace("\u200d", "").translate(NATIVE_DIGIT_MAP)
+    s = replace_native_spoken_tokens(orig).translate(NATIVE_DIGIT_MAP)
 
     # 2. Strip trailing postpositions/ordinals glued onto numbers ("5-ന്", "5ാം", "2024ൽ").
     s = _DIGIT_SUFFIX_RE.sub(r"\1 ", s)
@@ -362,3 +362,69 @@ def format_localized_time(
             return ml_periods.get(period, period)
         return f"in the {period} (approx)"
     return ""
+
+# Native-script spoken number words (Prisma returns e.g. Malayalam script
+# "പൂജ്യം ഏഴ്" for "zero seven", not romanised "poojyam ezhu"). Digit-by-digit
+# ID spelling needs 0-9; datetime needs hours to 12 and common minute values.
+NATIVE_NUMBER_WORDS: dict[str, str] = {}
+for _words in [
+    # Malayalam
+    "പൂജ്യം0 ഒന്ന്1 ഒന്നു1 ഒരു1 രണ്ട്2 രണ്ടു2 മൂന്ന്3 മൂന്നു3 നാല്4 നാലു4 അഞ്ച്5 അഞ്ചു5 ആറ്6 ആറു6 ഏഴ്7 ഏഴു7 എട്ട്8 എട്ടു8 ഒമ്പത്9 ഒൻപത്9 ഒമ്പതു9 പത്ത്10 പത്തു10 പതിനൊന്ന്11 പന്ത്രണ്ട്12 ഇരുപത്20 മുപ്പത്30 നാല്പത്40 നാൽപ്പത്40 അമ്പത്50",
+    # Hindi (Devanagari)
+    "शून्य0 एक1 दो2 तीन3 चार4 पांच5 पाँच5 छह6 छः6 सात7 आठ8 नौ9 दस10 ग्यारह11 बारह12 बीस20 तीस30 चालीस40 पचास50",
+    # Marathi (Devanagari)
+    "दोन2 पाच5 सहा6 नऊ9 दहा10 अकरा11 बारा12 वीस20",
+    # Tamil (+ colloquial)
+    "பூஜ்ஜியம்0 சுழியம்0 ஒன்று1 ஒண்ணு1 இரண்டு2 ரெண்டு2 மூன்று3 மூணு3 நான்கு4 நாலு4 ஐந்து5 அஞ்சு5 ஆறு6 ஏழு7 எட்டு8 ஒன்பது9 பத்து10 பதினொன்று11 பன்னிரண்டு12 இருபது20 முப்பது30",
+    # Telugu
+    "సున్నా0 ఒకటి1 రెండు2 మూడు3 నాలుగు4 ఐదు5 ఆరు6 ఏడు7 ఎనిమిది8 తొమ్మిది9 పది10 పదకొండు11 పన్నెండు12 ఇరవై20 ముప్పై30",
+    # Kannada
+    "ಸೊನ್ನೆ0 ಒಂದು1 ಎರಡು2 ಮೂರು3 ನಾಲ್ಕು4 ಐದು5 ಆರು6 ಏಳು7 ಎಂಟು8 ಒಂಬತ್ತು9 ಹತ್ತು10 ಹನ್ನೊಂದು11 ಹನ್ನೆರಡು12 ಇಪ್ಪತ್ತು20 ಮೂವತ್ತು30",
+    # Bengali
+    "শূন্য0 এক1 দুই2 তিন3 চার4 পাঁচ5 ছয়6 সাত7 আট8 নয়9 দশ10 এগারো11 বারো12 বিশ20 ত্রিশ30",
+    # Gujarati
+    "શૂન્ય0 એક1 બે2 ત્રણ3 ચાર4 પાંચ5 છ6 સાત7 આઠ8 નવ9 દસ10 અગિયાર11 બાર12 વીસ20 ત્રીસ30",
+    # Punjabi (Gurmukhi)
+    "ਸਿਫ਼ਰ0 ਸੰਨਾ0 ਇੱਕ1 ਦੋ2 ਤਿੰਨ3 ਚਾਰ4 ਪੰਜ5 ਛੇ6 ਸੱਤ7 ਅੱਠ8 ਨੌਂ9 ਦਸ10 ਗਿਆਰਾਂ11 ਬਾਰਾਂ12 ਵੀਹ20 ਤੀਹ30",
+]:
+    for _pair in _words.split():
+        _m = re.fullmatch(r"(.+?)(\d+)", _pair)
+        if _m:
+            NATIVE_NUMBER_WORDS[_m.group(1)] = _m.group(2)
+
+# Native-script English letter names, for plates/policy spelled in-script
+# (e.g. Malayalam "കെ എൽ" = K L, Hindi "के ए" = K A).
+NATIVE_LETTER_WORDS: dict[str, str] = {}
+for _pairs in [
+    "എA ബിB സിC ഡിD ഇE എഫ്F ജിG എച്ച്H ഐI ജെJ കെK എൽL എംM എൻN ഒO പിP ക്യുQ ആർR എസ്S ടിT യുU വിV ഡബ്ല്യുW എക്സ്X വൈY സെഡ്Z",
+    "एA बीB सीC डीD ईE एफF जीG एचH आईI जेJ केK एलL एमM एनN ओO पीP क्यूQ आरR एसS टीT यूU वीV डब्ल्यूW एक्सX वाईY ज़ेडZ जेडZ",
+]:
+    for _pair in _pairs.split():
+        _m = re.fullmatch(r"(.+?)([A-Z])", _pair)
+        if _m:
+            NATIVE_LETTER_WORDS[_m.group(1)] = _m.group(2)
+
+_NATIVE_SPOKEN_MAP = {**NATIVE_NUMBER_WORDS, **NATIVE_LETTER_WORDS}
+_NATIVE_SPOKEN_RE = re.compile(
+    "|".join(re.escape(k) for k in sorted(_NATIVE_SPOKEN_MAP, key=len, reverse=True))
+)
+
+
+def replace_native_spoken_tokens(text: str) -> str:
+    """Replace native-script number/letter words with ASCII digits/letters.
+
+    Whole-token only: a match must not be glued to other Indic letters, so
+    ordinary words containing a number stem are left alone.
+    """
+    if not text:
+        return text or ""
+    s = text.replace("\u200c", "").replace("\u200d", "")
+
+    def _sub(m: re.Match) -> str:
+        before = s[m.start() - 1] if m.start() > 0 else " "
+        after = s[m.end()] if m.end() < len(s) else " "
+        if before.isalpha() or after.isalpha():
+            return m.group(0)
+        return f" {_NATIVE_SPOKEN_MAP[m.group(0)]} "
+
+    return _NATIVE_SPOKEN_RE.sub(_sub, s)

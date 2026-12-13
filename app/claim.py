@@ -25,6 +25,7 @@ from .datetime_nlu import (
     format_localized_month_year,
     format_localized_time,
     normalize_datetime_text,
+    replace_native_spoken_tokens,
 )
 
 DEFAULT_TIMEZONE = "Asia/Kolkata"
@@ -229,7 +230,7 @@ def _looks_like_prose(text: str) -> bool:
         or WHY_RE.search(text)
     ):
         return True
-    tokens = re.findall(r"[a-z0-9]+", text.translate(DEVANAGARI_DIGITS).lower())
+    tokens = re.findall(r"[a-z0-9]+", replace_native_spoken_tokens(text).translate(DEVANAGARI_DIGITS).lower())
     if not tokens:
         return True
     # If text contains explicit prose words and no compact mixed alphanumeric token
@@ -247,7 +248,7 @@ def spoken_to_alnum(text: str) -> str:
     """Convert a spoken ID ('K A zero five em ex 4321', 'teen chaar') to alnum."""
     if not text:
         return ""
-    text = text.translate(DEVANAGARI_DIGITS).lower()
+    text = replace_native_spoken_tokens(text).translate(DEVANAGARI_DIGITS).lower()
     tokens = re.findall(r"[a-z0-9]+", text)
     # Only allow homophone digit words ("for", "to", "now", "oh", "won") when the
     # utterance is short/ID-like and contains no prose words.
@@ -718,7 +719,7 @@ def bare_id_candidate(raw_text: str) -> str | None:
     """
     if not raw_text or _looks_like_prose(raw_text):
         return None
-    tokens = re.findall(r"[a-z0-9]+", raw_text.translate(DEVANAGARI_DIGITS).lower())
+    tokens = re.findall(r"[a-z0-9]+", replace_native_spoken_tokens(raw_text).translate(DEVANAGARI_DIGITS).lower())
     core = [t for t in tokens if t not in ID_FILLER]
     if not core:
         return None
@@ -1677,7 +1678,7 @@ def partial_id_candidate(text: str, pending_field: str | None) -> str | None:
     if _looks_like_prose(text):
         return None
     tokens = re.findall(r"[a-z0-9]+",
-                        text.translate(DEVANAGARI_DIGITS).lower())
+                        replace_native_spoken_tokens(text).translate(DEVANAGARI_DIGITS).lower())
     core = [t for t in tokens if t not in ID_FILLER]
     if not core or len(core) > 5:
         return None
@@ -2836,7 +2837,7 @@ def _extract_location(text: str, pending_field: str | None) -> str | None:
 def deterministic_extract(text: str,
                           pending_field: str | None = None) -> dict:
     out: dict = {}
-    t = text.translate(DEVANAGARI_DIGITS)
+    t = replace_native_spoken_tokens(text).translate(DEVANAGARI_DIGITS)
     low = t.lower()
     is_prose_guard = (
         DONT_KNOW_RE.search(t)

@@ -1644,3 +1644,37 @@ def test_dhwani_brand_assets_and_harmonized_pages():
     manifest_data = manifest_resp.json()
     assert manifest_data["short_name"] == "DHWANI"
     assert any("dhwani-app-icon.png" in icon["src"] for icon in manifest_data["icons"])
+
+
+def test_native_script_number_words_policy_plate_datetime():
+    # Prisma returns Malayalam/Hindi script words, not romanised forms.
+    assert normalize_policy_number(
+        "എം എക്സ് നാല് അഞ്ച് ആറ് ഏഴ് എട്ട് ഒമ്പത്") == ("MX456789", True)
+    assert normalize_vehicle_number(
+        "കെ എൽ പൂജ്യം ഏഴ് എ ബി ഒന്ന് രണ്ട് മൂന്ന് നാല്") == ("KL 07 AB 1234", True)
+    assert normalize_vehicle_number(
+        "के ए शून्य पांच एम एक्स चार तीन दो एक") == ("KA 05 MX 4321", True)
+    # Mixed English letters + Malayalam number words.
+    assert normalize_vehicle_number(
+        "K L പൂജ്യം ഏഴ് A B ഒന്ന് രണ്ട് മൂന്ന് നാല്") == ("KL 07 AB 1234", True)
+    # Bare answers through extraction, not just normalisers.
+    assert regex_extract("എം എക്സ് നാല് അഞ്ച് ആറ് ഏഴ് എട്ട് ഒമ്പത്",
+                         pending_field="policy_number") == {"policy_number": "MX456789"}
+    c = Claim()
+    apply_extraction(c, {}, "കെ എൽ പൂജ്യം ഏഴ് എ ബി ഒന്ന് രണ്ട് മൂന്ന് നാല്",
+                     pending_field="vehicle_number")
+    assert c.fields["vehicle_number"] == "KL 07 AB 1234"
+    # Datetime in Malayalam / Hindi script number words.
+    assert regex_extract("ഇന്നലെ വൈകുന്നേരം പത്ത് മുപ്പത്",
+                         pending_field="incident_datetime") == {
+        "incident_datetime": "yesterday 10:30 pm"}
+    assert regex_extract("कल शाम दस तीस",
+                         pending_field="incident_datetime") == {
+        "incident_datetime": "yesterday 10:30 pm"}
+    # Other scripts: Tamil / Telugu / Kannada / Bengali / Gujarati / Punjabi.
+    assert normalize_vehicle_number("K L பூஜ்ஜியம் ஏழு A B ஒன்று இரண்டு மூன்று நான்கு")[1]
+    assert normalize_vehicle_number("K L సున్నా ఏడు A B ఒకటి రెండు మూడు నాలుగు")[1]
+    assert normalize_vehicle_number("K L ಸೊನ್ನೆ ಏಳು A B ಒಂದು ಎರಡು ಮೂರು ನಾಲ್ಕು")[1]
+    assert normalize_vehicle_number("K L শূন্য সাত A B এক দুই তিন চার")[1]
+    assert normalize_vehicle_number("K L શૂન્ય સાત A B એક બે ત્રણ ચાર")[1]
+    assert normalize_vehicle_number("K L ਸਿਫ਼ਰ ਸੱਤ A B ਇੱਕ ਦੋ ਤਿੰਨ ਚਾਰ")[1]
