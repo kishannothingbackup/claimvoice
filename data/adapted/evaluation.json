@@ -1,0 +1,27 @@
+{
+  "rows": 679,
+  "unique_utterances": 647,
+  "by_language": {
+    "en": 422,
+    "hi": 77,
+    "hinglish": 114,
+    "ml": 66
+  },
+  "categories": 26,
+  "enhanced_completion_valid_json_rows": 0,
+  "enhanced_completion_words_median": 125,
+  "enhanced_completion_words_mean": 150.4,
+  "expected_value_checks": 824,
+  "expected_values_present_in_enhanced": 615,
+  "expected_value_presence": 0.7464,
+  "rows_with_all_expected_values_present": 474,
+  "by_field_presence": {
+    "damaged_parts": 0.9524,
+    "incident_datetime": 0.2764,
+    "intent": 0.4667,
+    "location": 0.9697,
+    "policy_number": 0.6889,
+    "third_party": 0.5,
+    "vehicle_number": 0.9333
+  }
+}

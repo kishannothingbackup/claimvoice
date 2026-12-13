@@ -123,3 +123,23 @@ coverage of known utterance shapes, not a real-world accuracy claim. Its
 value is catching parser regressions across languages and formats before
 judges do; Adaption optimisation is the path to widening coverage beyond
 these templates.
+
+### Adaption run result (13 Dec 2026)
+
+The 1,074-row dataset was uploaded to Adaption ("ClaimVoice claim
+utterances"). Adaption diagnosed it **6/10, "Poor quality"** — valid JSON
+and a clear task, but sparse completions and repeated prompt patterns.
+The adaptation cost **11 credits** on the Free plan and finished
+successfully: Adaption's Measure tab reports quality **6.0 → 6.4
+(+6.7%)**, and deduplication cut the set to **679 rows**.
+
+The free-plan public export is saved at
+`data/adapted/ClaimVoice_claim_utterances_adapted.csv` and evaluated by
+`eval/evaluate_adapted.py` (results: `data/adapted/evaluation.json`).
+Honest finding: the `enhanced_completion` column is verbose assistant
+prose (median 125 words; **0/679 rows parse as JSON**), and expected
+field values survive in it in 615/824 checks (74.6%). That optimises for
+a chatty answer, not the terse JSON extraction ClaimVoice needs, so the
+original `expected_json` stays the ground truth for `eval/evaluate.py`.
+The useful outputs of the run are the deduplication and the diagnosis.
+Full details: `docs/adaption-dataset.md`.
