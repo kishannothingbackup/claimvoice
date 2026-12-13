@@ -191,6 +191,12 @@ td.cell-lost { background: var(--lost-bg); color: var(--lost-text); }
   white-space: nowrap;
 }
 
+.badge-duplicate {
+  background: #fde8e0;
+  color: #8a2b0e;
+  border-color: #8a2b0e;
+}
+
 .verdict {
   border: 2px solid var(--accent);
   background: var(--ok-bg);

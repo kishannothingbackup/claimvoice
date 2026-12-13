@@ -910,9 +910,132 @@
     await sessionPromise;
   }
 
+  // --- Offline submission queue -------------------------------------------
+  // Roadside signal is patchy: if a completed claim cannot submit, keep it
+  // on this phone (localStorage) and auto-retry when connectivity returns.
+  const QUEUE_KEY = 'claimvoice_pending_submit_v1';
+  const SUBMIT_INTENTS = ['submit', 'file', 'submit claim', 'file claim', 'confirm and submit'];
+  const QUEUE_MSG =
+    "You're offline. Your completed claim is saved on this phone and will " +
+    "submit automatically when you're back online.";
+  let queueRetryInFlight = false;
+
+  function readQueue() {
+    try {
+      return JSON.parse(localStorage.getItem(QUEUE_KEY) || 'null');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function showQueueBanner(msg) {
+    const b = $('offlineQueueBanner');
+    if (!b) return;
+    $('offlineQueueText').textContent = msg || QUEUE_MSG;
+    b.hidden = false;
+  }
+
+  function hideQueueBanner() {
+    const b = $('offlineQueueBanner');
+    if (b) b.hidden = true;
+  }
+
+  function queueSubmission() {
+    try {
+      localStorage.setItem(
+        QUEUE_KEY,
+        JSON.stringify({
+          claim_state: lastClaim,
+          language: selectedLang,
+          queued_at: new Date().toISOString(),
+        })
+      );
+    } catch (_) {}
+    showQueueBanner(QUEUE_MSG);
+  }
+
+  async function retryQueuedSubmission() {
+    const q = readQueue();
+    if (!q) return;
+    if (!navigator.onLine) {
+      showQueueBanner(QUEUE_MSG);
+      return;
+    }
+    if (queueRetryInFlight || busy) return;
+    queueRetryInFlight = true;
+    try {
+      await ensureSession();
+      const r = await postJSON('/api/turn/text', {
+        session_id: sid,
+        text: 'submit',
+        language: q.language || selectedLang,
+        claim_state: q.claim_state || {},
+        target_field: null,
+      });
+      if (r.claim && r.claim.completed) {
+        try {
+          localStorage.removeItem(QUEUE_KEY);
+        } catch (_) {}
+        hideQueueBanner();
+        render(r, {});
+      } else {
+        showQueueBanner(
+          'Your saved claim needs a quick check before it can submit — ' +
+            'please confirm the details below.'
+        );
+        render(r, { skipSpeak: true });
+      }
+    } catch (_) {
+      showQueueBanner(QUEUE_MSG);
+    } finally {
+      queueRetryInFlight = false;
+    }
+  }
+
+  window.addEventListener('online', retryQueuedSubmission);
+  if (readQueue()) showQueueBanner(QUEUE_MSG);
+  setTimeout(retryQueuedSubmission, 1500);
+
+  // --- Claim status lookup (welcome screen) --------------------------------
+  async function checkWelcomeStatus() {
+    const input = $('welcomeStatusRef');
+    const out = $('welcomeStatusResult');
+    if (!input || !out) return;
+    const ref = (input.value || '').trim();
+    if (!ref) {
+      out.textContent = 'Type the reference number from your claim receipt first.';
+      return;
+    }
+    out.textContent = 'Checking claim ' + ref + '…';
+    try {
+      const res = await fetch('/api/claim/status/' + encodeURIComponent(ref));
+      if (!res.ok) throw new Error('not found');
+      const data = await res.json();
+      out.textContent =
+        'Claim ' + data.reference + ': ' + data.status +
+        '. Approval, amount and fault are decided after inspection.';
+    } catch (_) {
+      out.textContent =
+        'We could not find a claim with reference "' + ref +
+        '". Please check the reference on your claim receipt and try again.';
+    }
+  }
+
+  if ($('welcomeStatusBtn')) {
+    $('welcomeStatusBtn').addEventListener('click', checkWelcomeStatus);
+    $('welcomeStatusRef').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') checkWelcomeStatus();
+    });
+  }
+
   async function sendText(text, opts) {
     const t = (text || '').trim();
     if (!t || busy || recStream || recStarting) return;
+    const isSubmit = SUBMIT_INTENTS.includes(t.toLowerCase());
+    if (isSubmit && !navigator.onLine) {
+      queueSubmission();
+      return;
+    }
     stopAllAudio({ keepVoiceState: true });
     const myTurnId = ++turnSeq;
     const reqTarget =
@@ -935,11 +1058,23 @@
         activeTargetField = null;
       }
       setBusy(false);
+      if (isSubmit && r.claim && r.claim.completed) {
+        try {
+          localStorage.removeItem(QUEUE_KEY);
+        } catch (_) {}
+        hideQueueBanner();
+      }
       render(r, opts);
     } catch (_) {
       if (myTurnId === turnSeq) {
         setBusy(false);
-        setVoiceState('ERROR', "Sorry, that didn't go through. Please try again.");
+        if (isSubmit) {
+          // Submission failed (likely connectivity): keep the completed
+          // claim on this phone and auto-retry when back online.
+          queueSubmission();
+        } else {
+          setVoiceState('ERROR', "Sorry, that didn't go through. Please try again.");
+        }
       }
     }
   }

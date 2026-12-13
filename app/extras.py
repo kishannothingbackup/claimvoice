@@ -14,6 +14,11 @@ GET    /api/insurer/claims                  list submitted (demo) claims
 POST   /api/insurer/claims                  submit a claim dict -> 201
 GET    /api/insurer/claims/{ref}            one claim
 PATCH  /api/insurer/claims/{ref}/status     {"status": "Under Review"}
+GET    /api/claim/status/{ref}              user-facing status lookup
+
+Claims sharing a normalised vehicle plate and incident date are annotated
+``possible_duplicate`` (with ``duplicate_of`` references) wherever claims
+are returned, so the insurer view can badge them.
 POST   /api/claim/pdf                       claim dict -> PDF download
 GET    /api/demo/noise.wav                  traffic-noise WAV (demo)
 POST   /api/demo/noisy                      {"text": ...} -> noisy variants
@@ -51,6 +56,14 @@ except Exception:  # pragma: no cover - claim.py is stdlib-only today
         from claim import regex_extract as _regex_extract  # type: ignore
     except Exception:
         _regex_extract = None  # type: ignore[assignment]
+
+try:  # optional: durable claim records for status lookup by receipt ref
+    from app import storage as _storage
+except Exception:  # pragma: no cover
+    try:
+        import storage as _storage  # type: ignore
+    except Exception:
+        _storage = None  # type: ignore[assignment]
 
 IST = timezone(timedelta(hours=5, minutes=30))
 
@@ -143,8 +156,14 @@ def normalise_claim(raw: Any) -> dict:
 
     claimant = raw.get("claimant_name", raw.get("name"))
     language = raw.get("language")
+    user_reference = raw.get("user_reference")
+    if user_reference is not None:
+        if not isinstance(user_reference, str) or len(user_reference.strip()) > 40:
+            raise ValueError("user_reference must be a short string")
+        user_reference = user_reference.strip() or None
     return {
         "reference": reference,
+        "user_reference": user_reference,
         "status": status,
         "synthetic": raw.get("synthetic") is True,
         "label": ("Synthetic demo claim" if raw.get("synthetic") is True
@@ -154,6 +173,8 @@ def normalise_claim(raw: Any) -> dict:
         "language": _clean_value("language", language)
         if language is not None else None,
         "fields": fields,
+        "accident_date": _clean_value("accident_date", raw.get("accident_date"))
+        if raw.get("accident_date") is not None else None,
         "submitted_at": _clean_value("submitted_at", raw.get("submitted_at"))
         if raw.get("submitted_at") is not None else None,
     }
@@ -246,7 +267,7 @@ def add_claim(raw: Any) -> dict:
         if claim["reference"] in _claims:
             raise ValueError(f"reference {claim['reference']} already exists")
         _claims[claim["reference"]] = claim
-    return copy.deepcopy(claim)
+    return get_claim(claim["reference"])
 
 
 def list_claims(status: str | None = None) -> list[dict]:
@@ -254,6 +275,7 @@ def list_claims(status: str | None = None) -> list[dict]:
         raise ValueError(f"status must be one of {', '.join(ALLOWED_STATUSES)}")
     with _store_lock:
         claims = [copy.deepcopy(c) for c in _claims.values()]
+    _annotate_duplicates(claims)
     if status is not None:
         claims = [c for c in claims if c["status"] == status]
     return claims
@@ -261,8 +283,27 @@ def list_claims(status: str | None = None) -> list[dict]:
 
 def get_claim(reference: str) -> dict | None:
     with _store_lock:
-        claim = _claims.get(reference)
-    return copy.deepcopy(claim) if claim is not None else None
+        claims = [copy.deepcopy(c) for c in _claims.values()]
+    _annotate_duplicates(claims)
+    for claim in claims:
+        if claim["reference"] == reference:
+            return claim
+    return None
+
+
+def find_claim_by_any_reference(reference: str) -> dict | None:
+    """Find a claim by insurer reference or the user's receipt reference."""
+    wanted = (reference or "").strip().upper()
+    if not wanted:
+        return None
+    with _store_lock:
+        claims = [copy.deepcopy(c) for c in _claims.values()]
+    _annotate_duplicates(claims)
+    for claim in claims:
+        refs = [claim.get("reference"), claim.get("user_reference")]
+        if any(isinstance(r, str) and r.strip().upper() == wanted for r in refs):
+            return claim
+    return None
 
 
 def update_status(reference: str, status: str) -> dict:
@@ -274,7 +315,56 @@ def update_status(reference: str, status: str) -> dict:
             raise KeyError(reference)
         _claims[reference]["status"] = status
         _claims[reference]["updated_at"] = _now_iso()
-        return copy.deepcopy(_claims[reference])
+    return get_claim(reference)
+
+
+# --------------------------------------------------------------------------
+# Possible-duplicate detection: same vehicle plate + same incident date
+# --------------------------------------------------------------------------
+
+_DATE_RE = re.compile(r"(\d{4})-(\d{2})-(\d{2})")
+
+
+def normalise_plate(value: Any) -> str:
+    """Uppercase alphanumeric-only plate, so spacing/case never matter."""
+    if not isinstance(value, str):
+        return ""
+    return re.sub(r"[^A-Z0-9]", "", value.upper())
+
+
+def incident_date_key(claim: dict) -> str | None:
+    """ISO incident date (YYYY-MM-DD) from a claim, or None if unknown."""
+    fields = claim.get("fields") or {}
+    for raw in (fields.get("incident_datetime"), claim.get("accident_date")):
+        if isinstance(raw, str):
+            match = _DATE_RE.search(raw)
+            if match:
+                return "-".join(match.groups())
+    return None
+
+
+def _annotate_duplicates(claims: list[dict]) -> list[dict]:
+    """Flag claims sharing normalised plate + incident date, in place.
+
+    When called with a subset (e.g. one claim), duplicates outside the
+    subset are missed, so callers pass the full store where possible.
+    """
+    groups: dict[tuple[str, str], list[dict]] = {}
+    for claim in claims:
+        plate = normalise_plate((claim.get("fields") or {}).get("vehicle_number"))
+        date = incident_date_key(claim)
+        claim["possible_duplicate"] = False
+        claim["duplicate_of"] = []
+        if plate and date:
+            groups.setdefault((plate, date), []).append(claim)
+    for group in groups.values():
+        if len(group) < 2:
+            continue
+        refs = [c["reference"] for c in group]
+        for claim in group:
+            claim["possible_duplicate"] = True
+            claim["duplicate_of"] = [r for r in refs if r != claim["reference"]]
+    return claims
 
 
 reset_store()
@@ -795,6 +885,42 @@ def insurer_update_status(reference: str, body: StatusBody):
         raise HTTPException(status_code=404, detail="claim not found")
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.get("/api/claim/status/{reference}")
+def claim_status(reference: str):
+    """User-facing status lookup by receipt or insurer reference.
+
+    Returns status only (plus when it was submitted); never any promise
+    about approval, amount, or fault.
+    """
+    claim = find_claim_by_any_reference(reference)
+    if claim is not None:
+        return {
+            "reference": claim.get("user_reference") or claim["reference"],
+            "insurer_reference": claim["reference"],
+            "status": claim["status"],
+            "submitted_at": claim.get("submitted_at"),
+            "possible_duplicate": bool(claim.get("possible_duplicate")),
+        }
+    if _storage is not None:
+        try:
+            record = _storage.get_claim_record(reference.strip())
+        except Exception:
+            record = None
+        if record:
+            return {
+                "reference": record.get("reference", reference.strip()),
+                "insurer_reference": None,
+                "status": record.get("status") or "Submitted",
+                "submitted_at": record.get("created_at"),
+                "possible_duplicate": False,
+            }
+    raise HTTPException(
+        status_code=404,
+        detail="We could not find a claim with that reference. "
+               "Please check the reference on your claim receipt and try again.",
+    )
 
 
 @router.post("/api/claim/pdf")

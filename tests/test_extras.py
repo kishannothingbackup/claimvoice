@@ -335,3 +335,68 @@ def test_demo_endpoints(client):
     bench = client.get("/api/demo/benchmark")
     assert bench.status_code == 200
     assert bench.json()["status"] == "measured"
+
+
+# ------------------------------------------------- duplicates + status ----
+
+def _dup_claim(plate="KL 07 AB 1234", date="2026-12-12", **extra):
+    claim = {
+        "accident_date": date,
+        "fields": {
+            "policy_number": "DEMO123456",
+            "vehicle_number": plate,
+            "incident_datetime": "today 9:40 pm",
+            "location": "Near Kaloor signal, Kochi",
+        },
+    }
+    claim.update(extra)
+    return claim
+
+
+def test_duplicate_flag_same_plate_and_date_despite_spacing_and_case():
+    # Seed CV-YYYY-0001 is KL 07 AB 1234 on 2026-12-12.
+    stored = add_claim(_dup_claim(plate="kl07ab1234"))
+    assert stored["possible_duplicate"] is True
+    assert stored["duplicate_of"] == [list_claims()[0]["reference"]]
+    seed = get_claim(list_claims()[0]["reference"])
+    assert seed["possible_duplicate"] is True
+    assert stored["reference"] in seed["duplicate_of"]
+    other = [c for c in list_claims() if c["reference"] not in
+             (stored["reference"], seed["reference"])]
+    assert all(c["possible_duplicate"] is False for c in other)
+
+
+def test_no_duplicate_flag_for_different_date_or_plate():
+    assert add_claim(_dup_claim(date="2026-12-10"))["possible_duplicate"] is False
+    assert add_claim(_dup_claim(plate="KL 07 AB 9999"))["possible_duplicate"] is False
+
+
+def test_no_duplicate_flag_when_plate_or_date_missing():
+    no_plate = _dup_claim()
+    del no_plate["fields"]["vehicle_number"]
+    assert add_claim(no_plate)["possible_duplicate"] is False
+    no_date = _dup_claim()
+    del no_date["accident_date"]
+    no_date["fields"]["incident_datetime"] = "last night"
+    assert add_claim(no_date)["possible_duplicate"] is False
+
+
+def test_status_lookup_by_user_and_insurer_reference(client):
+    stored = add_claim(_dup_claim(plate="KL 39 ZZ 1111", date="2026-12-13",
+                                  user_reference="CLM-12345678"))
+    by_user = client.get("/api/claim/status/CLM-12345678")
+    assert by_user.status_code == 200
+    assert by_user.json()["status"] == "Submitted"
+    assert by_user.json()["insurer_reference"] == stored["reference"]
+
+    update_status(stored["reference"], "Under Review")
+    by_insurer = client.get(f"/api/claim/status/{stored['reference'].lower()}")
+    assert by_insurer.status_code == 200
+    assert by_insurer.json()["status"] == "Under Review"
+    assert by_insurer.json()["reference"] == "CLM-12345678"
+
+
+def test_status_lookup_unknown_reference_is_graceful_404(client):
+    resp = client.get("/api/claim/status/CLM-99999999")
+    assert resp.status_code == 404
+    assert "could not find" in resp.json()["detail"]

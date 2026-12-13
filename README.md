@@ -20,6 +20,14 @@ no Agent Builder.
 > Synthetic policies and vehicles only. No real registration numbers or
 > personal details are used anywhere in this project or its tests.
 
+**After submission:** the insurer view flags possible duplicates (same
+normalised vehicle plate + same incident date) with a "Possible duplicate"
+badge, and the policyholder can check claim status by entering the
+reference from their receipt (`GET /api/claim/status/{reference}`) — status
+only, never a promise. **Poor network:** if submission fails or the phone
+is offline, the completed claim is saved on the device and auto-submits
+when connectivity returns.
+
 ## Tracks
 
 | Track | How ClaimVoice uses it |

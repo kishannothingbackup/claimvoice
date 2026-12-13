@@ -391,6 +391,14 @@
         refCell.appendChild(document.createTextNode(' '));
         refCell.appendChild(make('span', 'Synthetic demo claim', 'badge'));
       }
+      if (claim.possible_duplicate) {
+        refCell.appendChild(document.createTextNode(' '));
+        var dupBadge = make('span', 'Possible duplicate', 'badge badge-duplicate');
+        var others = (claim.duplicate_of || []).join(', ');
+        dupBadge.title = 'Same vehicle and incident date as ' + others +
+          '. Flagged for insurer review.';
+        refCell.appendChild(dupBadge);
+      }
       row.appendChild(refCell);
       row.appendChild(make('td', formatValue(claim.claimant_name)));
       row.appendChild(make('td', formatValue(fields.vehicle_number)));
@@ -469,6 +477,39 @@
   }
 
   $('insurerRefreshBtn').addEventListener('click', loadInsurer);
+
+  /* User-facing status lookup by receipt reference. */
+  function checkClaimStatus() {
+    var ref = ($('statusRefInput').value || '').trim();
+    if (!ref) {
+      setStatus('statusLookupResult',
+        'Type the reference number from your claim receipt first.', true);
+      return;
+    }
+    setStatus('statusLookupResult', 'Checking claim ' + ref + '…');
+    fetchJSON('/api/claim/status/' + encodeURIComponent(ref))
+      .then(function (data) {
+        var msg = 'Claim ' + data.reference + ': ' + data.status + '.';
+        if (data.submitted_at) {
+          msg += ' Submitted ' + formatSubmitted(data.submitted_at) + '.';
+        }
+        if (data.possible_duplicate) {
+          msg += ' A possible duplicate was flagged for insurer review.';
+        }
+        msg += ' Approval, amount and fault are decided after inspection.';
+        setStatus('statusLookupResult', msg);
+      })
+      .catch(function () {
+        setStatus('statusLookupResult',
+          'We could not find a claim with reference "' + ref + '". ' +
+          'Please check the reference on your claim receipt and try again.', true);
+      });
+  }
+
+  $('statusCheckBtn').addEventListener('click', checkClaimStatus);
+  $('statusRefInput').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') checkClaimStatus();
+  });
 
   /* ------------------------------------------------------------------ */
   /* 3. Claim PDF (session claim or synthetic sample)                    */

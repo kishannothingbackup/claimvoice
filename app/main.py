@@ -395,7 +395,9 @@ def process_utterance(
             except Exception as exc:
                 storage_meta = {"persisted": False, "error": str(exc)[:120]}
             try:
-                extras.add_claim({**record, "reference": None, "status": "Submitted"})
+                extras.add_claim({**record, "reference": None,
+                                  "user_reference": claim.reference,
+                                  "status": "Submitted"})
             except Exception:
                 pass
             resp = turn_response(claim, text, ["submitted"], detected_language)

@@ -69,6 +69,17 @@
     </div>
     <p class="status" id="insurerStatus" role="status" aria-live="polite">Loading claims…</p>
     <div id="insurerTableWrap" class="table-wrap" tabindex="0" role="region" aria-label="Insurer claims table, scrollable"></div>
+    <h3>Check your claim status</h3>
+    <p>Enter the reference number from your claim receipt (for example
+    <code>CLM-12345678</code>) to see where your claim stands. Status only —
+    approval, amount and fault are decided by the insurer after inspection.</p>
+    <div class="controls">
+      <label for="statusRefInput">Claim reference</label>
+      <input type="text" id="statusRefInput" maxlength="40" autocomplete="off"
+             placeholder="CLM-12345678">
+      <button type="button" id="statusCheckBtn">Check status</button>
+    </div>
+    <p class="status" id="statusLookupResult" role="status" aria-live="polite"></p>
   </section>
 
   <section id="pdf" aria-labelledby="pdf-heading">

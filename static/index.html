@@ -116,6 +116,20 @@
         </div>
       </section>
 
+      <!-- Claim Status Lookup Card -->
+      <section aria-label="Check claim status" class="cv-card p-4 flex flex-col gap-3">
+        <div>
+          <p class="font-display text-[15px] font-bold text-charcoal">Already filed a claim?</p>
+          <p class="text-[13px] text-slate-muted">Enter the reference number from your claim receipt to see its status.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <input id="welcomeStatusRef" type="text" maxlength="40" autocomplete="off" placeholder="CLM-12345678"
+                 class="flex-1 min-w-[160px] h-10 px-3 rounded-xl border border-hairline text-[14px] font-mono" aria-label="Claim reference number">
+          <button id="welcomeStatusBtn" type="button" class="cv-btn-primary h-10 px-4 text-[13px] font-semibold">Check status</button>
+        </div>
+        <p id="welcomeStatusResult" role="status" aria-live="polite" class="text-[13px] text-slate-muted"></p>
+      </section>
+
       <!-- How It Works Expandable Panel -->
       <section id="howItWorksPanel" hidden class="cv-card p-4 flex flex-col gap-2.5">
         <div class="flex items-center justify-between">
@@ -954,9 +968,16 @@
     </div>
   </div>
 
+  <!-- Offline queue banner: shown when a completed claim is saved on-device -->
+  <div id="offlineQueueBanner" hidden role="status" aria-live="polite"
+       class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-2rem)] max-w-[460px] flex items-start gap-2.5 p-4 rounded-2xl bg-warn-bg border border-[#E8C57B] text-warn-ink shadow-lg">
+    <span class="material-symbols-outlined text-[19px] shrink-0 mt-0.5" aria-hidden="true">cloud_off</span>
+    <span id="offlineQueueText" class="text-[13.5px] leading-relaxed font-medium"></span>
+  </div>
+
   </main>
 
   <footer class="max-w-[460px] md:max-w-[540px] mx-auto px-5 pb-6 text-center text-[12px] text-slate-muted">Synthetic demo data only. <a href="/privacy" class="underline font-medium">Privacy &amp; data handling</a></footer>
-  <script src="/static/app.js?v=9"></script>
+  <script src="/static/app.js?v=10"></script>
 </body>
 </html>
