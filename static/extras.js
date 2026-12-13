@@ -513,7 +513,14 @@
 
   /* User-facing status lookup by receipt reference. */
   function checkClaimStatus() {
-    var ref = ($('statusRefInput').value || '').trim();
+    var ref = (function (v) {
+      var compact = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+      var m = compact.match(/^(?:CLM)?(\d{8})$/);
+      if (m) return 'CLM-' + m[1];
+      m = compact.match(/^CV(\d{4})([A-Z0-9]{4})$/);
+      if (m) return 'CV-' + m[1] + '-' + m[2];
+      return String(v || '').trim().toUpperCase();
+    })($('statusRefInput').value);
     if (!ref) {
       setStatus('statusLookupResult',
         'Type the reference number from your claim receipt first.', true);
@@ -555,6 +562,27 @@
         wa.hidden = false;
       })
       .catch(function () {
+        var local = null;
+        try {
+          var receipts = JSON.parse(localStorage.getItem('dhwani_claim_receipts_v1') || '[]');
+          local = receipts.find(function (r) {
+            return String(r.reference || '').toUpperCase() === ref;
+          }) || null;
+        } catch (_) {}
+        if (local) {
+          setStatus('statusLookupResult',
+            'Claim ' + ref + ': ' + (local.status || 'Submitted') +
+            ' (receipt saved on this device; the demo server store may have reset). ' +
+            'Approval, amount and fault are decided after inspection.');
+          var tl = $('statusTimeline');
+          clear(tl);
+          ['Submitted', 'Under Review', 'Surveyor Assigned', 'Settled'].forEach(function (stage, i) {
+            var li = make('li', stage, i === 0 ? 'current' : 'upcoming');
+            if (i === 0) li.setAttribute('aria-current', 'step');
+            tl.appendChild(li);
+          });
+          return;
+        }
         setStatus('statusLookupResult',
           'We could not find a claim with reference "' + ref + '". ' +
           'Please check the reference on your claim receipt and try again.', true);

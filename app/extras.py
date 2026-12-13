@@ -97,6 +97,24 @@ def _now_iso() -> str:
     return datetime.now(IST).isoformat(timespec="seconds")
 
 
+def normalise_reference(value: Any) -> str:
+    """Canonical claim reference from any user-typed variant.
+
+    Accepts CLM-12345678 / clm12345678 / CLM 12345678 and
+    CV-2026-0002 / cv20260002 / CV 2026 0002 alike.
+    """
+    if not isinstance(value, str):
+        return ""
+    compact = re.sub(r"[^A-Z0-9]", "", value.strip().upper())
+    m = re.fullmatch(r"(?:CLM)?(\d{8})", compact)
+    if m:
+        return f"CLM-{m.group(1)}"
+    m = re.fullmatch(r"CV(\d{4})([A-Z0-9]{4})", compact)
+    if m:
+        return f"CV-{m.group(1)}-{m.group(2)}"
+    return value.strip().upper()
+
+
 # --------------------------------------------------------------------------
 # Claim input normalisation / validation
 # --------------------------------------------------------------------------
@@ -146,9 +164,9 @@ def normalise_claim(raw: Any) -> dict:
 
     reference = raw.get("reference")
     if reference is not None:
-        if not isinstance(reference, str) or not REFERENCE_RE.match(reference.strip()):
+        reference = normalise_reference(reference)
+        if not REFERENCE_RE.match(reference):
             raise ValueError("reference must look like CV-YYYY-XXXX")
-        reference = reference.strip()
 
     status = raw.get("status") or "Submitted"
     if status not in ALLOWED_STATUSES:
@@ -160,7 +178,7 @@ def normalise_claim(raw: Any) -> dict:
     if user_reference is not None:
         if not isinstance(user_reference, str) or len(user_reference.strip()) > 40:
             raise ValueError("user_reference must be a short string")
-        user_reference = user_reference.strip() or None
+        user_reference = normalise_reference(user_reference) or None
     return {
         "reference": reference,
         "user_reference": user_reference,
@@ -304,6 +322,7 @@ def list_claims(status: str | None = None) -> list[dict]:
 
 
 def get_claim(reference: str) -> dict | None:
+    reference = normalise_reference(reference)
     with _store_lock:
         claims = [copy.deepcopy(c) for c in _claims.values()]
     _annotate_duplicates(claims)
@@ -315,7 +334,7 @@ def get_claim(reference: str) -> dict | None:
 
 def find_claim_by_any_reference(reference: str) -> dict | None:
     """Find a claim by insurer reference or the user's receipt reference."""
-    wanted = (reference or "").strip().upper()
+    wanted = normalise_reference(reference)
     if not wanted:
         return None
     with _store_lock:
@@ -323,7 +342,7 @@ def find_claim_by_any_reference(reference: str) -> dict | None:
     _annotate_duplicates(claims)
     for claim in claims:
         refs = [claim.get("reference"), claim.get("user_reference")]
-        if any(isinstance(r, str) and r.strip().upper() == wanted for r in refs):
+        if any(normalise_reference(r) == wanted for r in refs):
             return claim
     return None
 
@@ -332,6 +351,7 @@ def update_status(reference: str, status: str) -> dict:
     """Raises ValueError for a bad status, KeyError for an unknown ref."""
     if status not in ALLOWED_STATUSES:
         raise ValueError(f"status must be one of {', '.join(ALLOWED_STATUSES)}")
+    reference = normalise_reference(reference)
     with _store_lock:
         if reference not in _claims:
             raise KeyError(reference)
@@ -1042,12 +1062,13 @@ def claim_status(reference: str):
         }
     if _storage is not None:
         try:
-            record = _storage.get_claim_record(reference.strip())
+            record = (_storage.get_claim_record(normalise_reference(reference))
+                      or _storage.get_claim_record(reference.strip()))
         except Exception:
             record = None
         if record:
             return {
-                "reference": record.get("reference", reference.strip()),
+                "reference": record.get("reference", normalise_reference(reference)),
                 "insurer_reference": None,
                 "status": record.get("status") or "Submitted",
                 "submitted_at": record.get("created_at"),

@@ -437,3 +437,17 @@ def test_status_timeline_and_analytics(client):
     assert analytics["flagged_for_review"] >= 2
     assert analytics["languages"]["hi-IN"] == 1
     assert 0 < analytics["avg_completion_pct"] <= 100
+
+
+def test_status_lookup_normalises_reference_variants(client):
+    from app.extras import add_claim
+    add_claim({"reference": None, "user_reference": "CLM-89400949",
+               "status": "Submitted"})
+    for variant in ("CLM-89400949", "clm-89400949", "clm89400949",
+                    "CLM 89400949", "89400949"):
+        resp = client.get(f"/api/claim/status/{variant}")
+        assert resp.status_code == 200, variant
+        assert resp.json()["reference"] == "CLM-89400949"
+    for variant in ("CV-2026-0002", "cv20260002", "cv-2026-0002"):
+        resp = client.get(f"/api/claim/status/{variant}")
+        assert resp.status_code == 200, variant

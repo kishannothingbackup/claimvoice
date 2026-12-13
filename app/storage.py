@@ -64,7 +64,7 @@ def _proxy() -> str | None:
 
 def save_claim(record: dict[str, Any], db_path: Path | None = None) -> dict[str, Any]:
     """Persist a completed claim record durably. Returns storage metadata."""
-    reference = record["reference"]
+    reference = str(record["reference"]).strip().upper()
     session_id = record.get("session_id", "")
     created_at = record.get("created_at") or datetime.now(timezone.utc).isoformat()
     enriched = {**record, "created_at": created_at}
@@ -99,6 +99,7 @@ def save_claim(record: dict[str, Any], db_path: Path | None = None) -> dict[str,
 
 def get_claim_record(reference: str, db_path: Path | None = None) -> dict[str, Any] | None:
     """Retrieve a persisted claim record by reference number, or None."""
+    reference = reference.strip().upper()
     kv = _kv_config()
     if kv and db_path is None:
         url, token = kv

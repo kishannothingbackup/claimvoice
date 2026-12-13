@@ -3,6 +3,7 @@
   'use strict';
 
   const STORE_KEY = 'claimvoice_session_v3';
+  const RECEIPTS_KEY = 'dhwani_claim_receipts_v1';
   const FIELD_ORDER = [
     'policy_number',
     'vehicle_number',
@@ -109,6 +110,43 @@
       sessionStorage.removeItem(STORE_KEY);
       localStorage.removeItem(STORE_KEY);
     } catch (_) {}
+  }
+
+  // --- Submitted-claim receipts (local fallback for status lookup) ----------
+  // Server demo store is in-memory/serverless and can reset, so keep the
+  // receipt on this device: status lookup falls back to it with a timeline.
+  function normaliseRef(ref) {
+    const compact = String(ref || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    let m = compact.match(/^(?:CLM)?(\d{8})$/);
+    if (m) return 'CLM-' + m[1];
+    m = compact.match(/^CV(\d{4})([A-Z0-9]{4})$/);
+    if (m) return 'CV-' + m[1] + '-' + m[2];
+    return String(ref || '').trim().toUpperCase();
+  }
+  function readReceipts() {
+    try { return JSON.parse(localStorage.getItem(RECEIPTS_KEY) || '[]'); }
+    catch (_) { return []; }
+  }
+  function saveReceipt(claim) {
+    if (!claim || !claim.reference) return;
+    try {
+      const ref = normaliseRef(claim.reference);
+      const receipts = readReceipts().filter((r) => normaliseRef(r.reference) !== ref);
+      receipts.unshift({
+        reference: ref, status: 'Submitted',
+        submitted_at: new Date().toISOString(),
+        vehicle_number: (claim.fields || {}).vehicle_number || null,
+      });
+      localStorage.setItem(RECEIPTS_KEY, JSON.stringify(receipts.slice(0, 10)));
+    } catch (_) {}
+  }
+  function findLocalReceipt(ref) {
+    const wanted = normaliseRef(ref);
+    // Also honour a completed claim still in the saved session state.
+    const saved = lastClaim && lastClaim.completed && lastClaim.reference
+      ? [{ reference: lastClaim.reference, status: 'Submitted' }] : [];
+    return readReceipts().concat(saved)
+      .find((r) => normaliseRef(r.reference) === wanted) || null;
   }
 
   // --- Navigation ------------------------------------------------------------
@@ -682,6 +720,7 @@
 
     // Screen 7: Submitted Receipt
     if (c.completed && c.reference) {
+      saveReceipt(c);
       $('submittedRef').textContent = c.reference;
       const waBtn = $('shareWhatsAppBtn');
       if (waBtn) waBtn.href = 'https://wa.me/?text=' +
@@ -1014,7 +1053,7 @@
     const input = $('welcomeStatusRef');
     const out = $('welcomeStatusResult');
     if (!input || !out) return;
-    const ref = (input.value || '').trim();
+    const ref = normaliseRef(input.value);
     if (!ref) {
       out.textContent = 'Type the reference number from your claim receipt first.';
       return;
@@ -1038,6 +1077,24 @@
         });
       }
     } catch (_) {
+      const local = findLocalReceipt(ref);
+      if (local) {
+        out.textContent =
+          'Claim ' + normaliseRef(local.reference) + ': ' + (local.status || 'Submitted') +
+          ' (receipt saved on this device; the demo server store may have reset). ' +
+          'Approval, amount and fault are decided after inspection.';
+        const tl = $('welcomeStatusTimeline');
+        if (tl) {
+          tl.innerHTML = '';
+          ['Submitted', 'Under Review', 'Surveyor Assigned', 'Settled'].forEach((stage, i) => {
+            const li = document.createElement('li');
+            li.textContent = (i === 0 ? '● ' : '○ ') + stage;
+            if (i === 0) li.setAttribute('aria-current', 'step');
+            tl.appendChild(li);
+          });
+        }
+        return;
+      }
       out.textContent =
         'We could not find a claim with reference "' + ref +
         '". Please check the reference on your claim receipt and try again.';
