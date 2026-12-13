@@ -1,4 +1,4 @@
-/* ClaimVoice — 7-Screen Stitch UI + FastAPI / Gnani Realtime Client */
+/* ClaimVoice — 7-Screen Stitch UI + FastAPI / Gnani Client */
 (function () {
   'use strict';
 
@@ -6,8 +6,7 @@
   const FIELD_ORDER = [
     'policy_number',
     'vehicle_number',
-    'accident_date',
-    'accident_time',
+    'incident_datetime',
     'location',
     'damaged_parts',
     'third_party',
@@ -17,8 +16,7 @@
   const FIELD_LABELS = {
     policy_number: 'Policy number',
     vehicle_number: 'Vehicle registration',
-    accident_date: 'Accident date',
-    accident_time: 'Accident time',
+    incident_datetime: 'Date & time of accident',
     location: 'Accident location',
     damaged_parts: 'Damaged parts',
     third_party: 'Third-party involvement',
@@ -28,8 +26,7 @@
   const MISSING_HINTS = {
     policy_number: 'Say your policy number character by character',
     vehicle_number: 'Say plate e.g. KA 05 MX 4321',
-    accident_date: 'Say today, yesterday, or the date',
-    accident_time: 'Say the approximate time',
+    incident_datetime: 'Say date and time, e.g. today around 4 pm',
     location: 'Speak nearby landmark or road',
     damaged_parts: 'Describe which parts were damaged',
     third_party: 'Say no or describe other vehicle/person',
@@ -64,14 +61,11 @@
   let prevReadyToSubmit = false;
   let currentAudio = null;
 
-  // Audio recording & WebSocket state
+  // WebAudio WAV recording state (16kHz mono PCM WAV — Gnani Prisma compatible)
   let activeMicTarget = 'voice';
   let recCtx = null;
   let recStream = null;
   let recProc = null;
-  let recWs = null;
-  let recWsReady = false;
-  let recWsFailed = false;
   let recPcmChunks = [];
   let recStopping = false;
   let recStart = 0;
@@ -153,8 +147,7 @@
       'Here is your claim. ' +
       `Policy number: ${spellOutValue(f.policy_number || '')}. ` +
       `Vehicle number: ${spellOutValue(f.vehicle_number || '')}. ` +
-      `Accident date: ${f.accident_date || ''}. ` +
-      `Accident time: ${f.accident_time || ''}. ` +
+      `Accident date and time: ${f.incident_datetime || ''}. ` +
       `Location: ${f.location || ''}. ` +
       `Damaged parts: ${parts}. ` +
       `Third party: ${f.third_party || ''}. ` +
@@ -200,7 +193,7 @@
     });
   }
 
-  // --- Voice UI State Machine (Screen 4 + synced mic targets) ----------------
+  // --- Voice UI State Machine ------------------------------------------------
   function setVoiceState(state, customSub) {
     const micBtn = $('micPrimaryBtn');
     const micIcon = $('micIcon');
@@ -332,10 +325,10 @@
   // --- Field Status Badge Helper --------------------------------------------
   function fieldStatusInfo(claim, key) {
     const val = formatFieldValue(key, claim.fields[key]);
-    const clar = claim.clarification_needed && claim.clarification_needed[key];
+    const skipped = Array.isArray(claim.skipped) && claim.skipped.includes(key);
     const unconfirmed = Array.isArray(claim.unconfirmed_ids) && claim.unconfirmed_ids.includes(key);
-    if (clar) {
-      return { state: 'clarify', label: 'Repeat clearly', val: val || clar };
+    if (val === null && skipped) {
+      return { state: 'skipped', label: 'Will revisit', val: 'Skipped for now' };
     }
     if (val === null) {
       return { state: 'missing', label: 'Missing', val: null };
@@ -350,11 +343,10 @@
     if (state === 'captured') {
       return '<span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-success-container text-on-success-container shrink-0"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span><span class="font-label text-label-sm">Captured</span></span>';
     }
-    if (state === 'confirm') {
-      return '<span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-warning-container text-on-warning-container shrink-0"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">help</span><span class="font-label text-label-sm">Needs confirmation</span></span>';
-    }
-    if (state === 'clarify') {
-      return '<span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-error-container text-on-error-container shrink-0"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">error</span><span class="font-label text-label-sm">Repeat clearly</span></span>';
+    if (state === 'confirm' || state === 'skipped') {
+      const label = state === 'skipped' ? 'Will revisit' : 'Needs confirmation';
+      const icon = state === 'skipped' ? 'schedule' : 'help';
+      return `<span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-warning-container text-on-warning-container shrink-0"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">${icon}</span><span class="font-label text-label-sm">${label}</span></span>`;
     }
     return '<span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-low text-on-surface-variant border border-outline-strong shrink-0"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">radio_button_unchecked</span><span class="font-label text-label-sm">Missing</span></span>';
   }
@@ -381,23 +373,25 @@
       if (r.agent_text) appendLog('agent', r.agent_text);
     }
 
-    // Count captured fields
     let filled = 0;
     FIELD_ORDER.forEach((k) => {
       if (formatFieldValue(k, c.fields[k]) !== null) filled += 1;
     });
     const pct = Math.round((filled / FIELD_ORDER.length) * 100);
     const missing = Array.isArray(c.missing) ? c.missing : [];
+    const skipped = Array.isArray(c.skipped) ? c.skipped : [];
     const unconfirmed = Array.isArray(c.unconfirmed_ids) ? c.unconfirmed_ids : [];
-    const clarKeys = Object.keys(c.clarification_needed || {});
 
     // Screen 4: Progress, prompt, transcript, preview
-    const nextFieldKey = clarKeys[0] || missing[0] || unconfirmed[0] || null;
+    const askableFirst = missing.find((m) => !skipped.includes(m)) || missing[0];
+    const nextFieldKey = askableFirst || unconfirmed[0] || null;
     const stepText = c.completed
       ? 'Claim submitted'
+      : c.cancelled
+      ? 'Claim cancelled — say "start over" to begin again'
       : nextFieldKey
-      ? `Step ${Math.min(filled + 1, 8)} of 8 – ${FIELD_LABELS[nextFieldKey]}`
-      : 'All 8 details captured – Ready to submit';
+      ? `Step ${Math.min(filled + 1, FIELD_ORDER.length)} of ${FIELD_ORDER.length} – ${FIELD_LABELS[nextFieldKey]}`
+      : `All ${FIELD_ORDER.length} details captured – Ready to submit`;
     $('voiceStepLabel').textContent = stepText;
     $('voiceProgressPct').textContent = `${pct}%`;
     $('voiceProgressBar').style.width = `${pct}%`;
@@ -406,14 +400,15 @@
     $('agentQuestionText').textContent = r.agent_text || '';
     $('detailsFollowUpText').textContent = r.agent_text || '';
 
+    const isSilenceNote = Array.isArray(r.notes) && r.notes.includes('intent_silence');
     if (r.transcript) {
       $('liveTranscriptText').innerHTML = `You said: "<span class="font-mono tabular-nums">${esc(r.transcript)}</span>"`;
       $('transcriptLangBadge').textContent = r.detected_language_code
         ? `Heard in ${r.detected_language_code}`
         : 'Captured';
-    } else if (Array.isArray(r.notes) && r.notes.includes('stt_empty')) {
+    } else if (isSilenceNote) {
       $('transcriptLangBadge').textContent = 'Unclear audio';
-      setVoiceState('ERROR', 'Roadside traffic noise made it hard to hear. Hold the mic closer and try again.');
+      setVoiceState('ERROR', r.agent_text || 'Roadside traffic noise made it hard to hear. Try again or type below.');
     }
 
     // Captured Context Pill on Screen 4
@@ -427,8 +422,8 @@
       $('capturedContextPill').hidden = true;
     }
 
-    // Screen 4 compact preview (key IDs + next missing)
-    const previewKeys = ['policy_number', 'vehicle_number', missing[0] || 'location'].filter(
+    // Screen 4 compact preview
+    const previewKeys = ['policy_number', 'vehicle_number', askableFirst || 'location'].filter(
       (v, idx, arr) => v && arr.indexOf(v) === idx
     );
     $('voiceDetailsPreview').innerHTML = previewKeys
@@ -451,26 +446,26 @@
     if (r.ready_to_submit || (missing.length === 0 && !c.paused_for_injury)) {
       $('voiceNextStepLabel').textContent = 'Review & confirm report';
     } else {
-      $('voiceNextStepLabel').textContent = `View all 8 claim fields (${filled}/8)`;
+      $('voiceNextStepLabel').textContent = `View all ${FIELD_ORDER.length} claim fields (${filled}/${FIELD_ORDER.length})`;
     }
 
-    // Screen 5: All 8 fields
-    const remainingCount = missing.length + unconfirmed.length + clarKeys.length;
+    // Screen 5: All 7 fields
+    const remainingCount = missing.length + unconfirmed.length;
     $('detailsRemainingBadge').textContent =
       remainingCount === 0 ? 'Ready for review' : `${remainingCount} item${remainingCount === 1 ? '' : 's'} left`;
-    $('detailsSummaryCount').textContent = `(${filled}/8 captured)`;
+    $('detailsSummaryCount').textContent = `(${filled}/${FIELD_ORDER.length} captured)`;
 
     $('summaryBody').innerHTML = FIELD_ORDER.map((k) => {
       const info = fieldStatusInfo(c, k);
       const isMono = k === 'policy_number' || k === 'vehicle_number';
-      const isHighlightMissing = info.state === 'missing' && missing[0] === k;
+      const isHighlightMissing = info.state === 'missing' && askableFirst === k;
       const rowBg = isHighlightMissing ? ' bg-error-container/30 -mx-gutter-lg px-gutter-lg' : '';
       const displayVal = info.val || MISSING_HINTS[k];
       return (
         `<div class="py-gutter-md flex items-center justify-between gap-gutter-md${rowBg}">` +
         '<div class="min-w-0">' +
         `<span class="block font-label text-label-sm text-on-surface-variant">${esc(FIELD_LABELS[k])}</span>` +
-        `<span class="${isMono && info.val ? 'font-mono text-mono-md tabular-nums' : 'font-body text-body-md'} ${info.val ? 'text-on-surface' : 'text-on-surface-variant'} break-words">${esc(displayVal)}</span>` +
+        `<span class="${isMono && info.val && info.state !== 'skipped' ? 'font-mono text-mono-md tabular-nums' : 'font-body text-body-md'} ${info.val && info.state !== 'skipped' ? 'text-on-surface' : 'text-on-surface-variant'} break-words">${esc(displayVal)}</span>` +
         '</div>' +
         '<div class="flex items-center gap-gutter-xs shrink-0">' +
         (info.state === 'confirm' && missing.length === 0
@@ -482,7 +477,6 @@
       );
     }).join('');
 
-    // Bind quick-confirm buttons on Screen 5
     $('summaryBody')
       .querySelectorAll('[data-quick-confirm]')
       .forEach((btn) => {
@@ -493,7 +487,7 @@
     $('readbackFieldsList').innerHTML = FIELD_ORDER.map((k) => {
       const info = fieldStatusInfo(c, k);
       const isMono = k === 'policy_number' || k === 'vehicle_number';
-      const needsAttn = info.state === 'confirm' || info.state === 'clarify';
+      const needsAttn = info.state === 'confirm';
       const rowCls = needsAttn
         ? 'py-gutter-md flex items-center justify-between gap-gutter-md bg-warning-container/40 -mx-gutter-lg px-gutter-lg'
         : 'py-gutter-md flex items-center justify-between gap-gutter-md';
@@ -503,23 +497,17 @@
         `<span class="font-label text-label-md text-on-surface-variant">${esc(FIELD_LABELS[k])}</span>` +
         (info.state === 'confirm'
           ? '<span class="px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container text-label-sm font-label">Confirming</span>'
-          : info.state === 'clarify'
-          ? '<span class="px-gutter-sm py-0.5 rounded-full bg-error-container text-on-error-container text-label-sm font-label">Unclear</span>'
+          : info.state === 'skipped'
+          ? '<span class="px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container text-label-sm font-label">Skipped</span>'
           : '') +
         '</div>' +
-        `<span class="${isMono && info.val ? 'font-mono text-mono-md tabular-nums' : 'font-body text-body-md'} ${info.val ? 'text-on-surface' : 'text-muted-grey'} text-right break-words">${esc(info.val || '—')}</span>` +
+        `<span class="${isMono && info.val && info.state !== 'skipped' ? 'font-mono text-mono-md tabular-nums' : 'font-body text-body-md'} ${info.val ? 'text-on-surface' : 'text-muted-grey'} text-right break-words">${esc(info.val || '—')}</span>` +
         '</div>'
       );
     }).join('');
 
-    // Screen 6 Interactive ID Confirmation / Clarification Callout
-    if (clarKeys.length > 0 && !c.completed) {
-      const ck = clarKeys[0];
-      $('correctionCallout').hidden = false;
-      $('correctionTitle').textContent = `Clarification needed for ${FIELD_LABELS[ck].toLowerCase()}`;
-      $('correctionDetail').textContent = `Heard "${c.clarification_needed[ck]}". Please repeat it slowly character by character.`;
-      $('confirmCorrectionBtn').hidden = true;
-    } else if (unconfirmed.length > 0 && missing.length === 0 && !c.completed) {
+    // Screen 6 Interactive ID Confirmation Callout
+    if (unconfirmed.length > 0 && missing.length === 0 && !c.completed) {
       const uk = unconfirmed[0];
       $('correctionCallout').hidden = false;
       $('correctionTitle').textContent = `Confirm ${FIELD_LABELS[uk].toLowerCase()}: ${spellOutValue(c.fields[uk])}`;
@@ -539,7 +527,7 @@
     } else if (missing.length > 0) {
       $('confirmClaimBtnLabel').textContent = `Complete ${missing.length} missing detail${missing.length === 1 ? '' : 's'} first`;
       $('confirmClaimBtn').disabled = false;
-    } else if (unconfirmed.length > 0 || clarKeys.length > 0) {
+    } else if (unconfirmed.length > 0) {
       $('confirmClaimBtnLabel').textContent = 'Confirm highlighted ID above first';
       $('confirmClaimBtn').disabled = false;
     }
@@ -547,12 +535,9 @@
     // Screen 7: Submitted Receipt
     if (c.completed && c.reference) {
       $('submittedRef').textContent = c.reference;
-      $('submittedTime').textContent = formatTimestamp(c.storage_info && c.storage_info.created_at);
+      $('submittedTime').textContent = formatTimestamp();
       $('submittedVehicle').textContent = c.fields.vehicle_number || '—';
-      $('submittedStorage').textContent =
-        c.storage_info && c.storage_info.persisted
-          ? `Saved durably (${c.storage_info.backend})`
-          : 'Recorded in session';
+      $('submittedStorage').textContent = 'Recorded for insurer assessment';
     }
 
     // Automatic Safety & Flow Routing
@@ -566,12 +551,11 @@
     } else if (c.completed && c.reference && !opts.stayOnReadback) {
       showScreen('submitted');
     } else if (!prevReadyToSubmit && r.ready_to_submit && (currentScreen === 'voice' || currentScreen === 'details')) {
-      // Smoothly advance to Screen 6 once all 8 fields + IDs are confirmed
       showScreen('readback');
     }
     prevReadyToSubmit = Boolean(r.ready_to_submit);
 
-    if (!busy && !(Array.isArray(r.notes) && r.notes.includes('stt_empty'))) {
+    if (!busy && !isSilenceNote) {
       setVoiceState('IDLE');
     }
 
@@ -652,13 +636,10 @@
       setVoiceState('ERROR', "Sorry, that didn't go through. Please try again.");
     } finally {
       setBusy(false);
-      if (!busy && currentScreen !== 'emergency') {
-        // Keep IDLE unless error state was explicitly set
-      }
     }
   }
 
-  // --- Audio Helpers: 16 kHz mono Int16 PCM + WAV fallback -------------------
+  // --- Audio Helpers: 16 kHz mono Int16 PCM WAV ------------------------------
   function downsampleTo16kInt16(float32, inRate) {
     if (inRate === 16000) {
       const out = new Int16Array(float32.length);
@@ -711,7 +692,7 @@
     return new Blob([buf], { type: 'audio/wav' });
   }
 
-  async function uploadWavFallback(pcmChunks) {
+  async function uploadWav(pcmChunks) {
     await ensureSession();
     const blob = encodeWav16(pcmChunks, 16000);
     const fd = new FormData();
@@ -746,7 +727,7 @@
     }
   }
 
-  // --- Push-to-Talk Recording (WebSocket /api/stt/stream + REST Fallback) ----
+  // --- Push-to-Talk Recording (16kHz WAV upload -> /api/turn/audio) ----------
   async function startRec(e, targetName) {
     e.preventDefault();
     if (demoMode || busy || recStream) return;
@@ -761,9 +742,6 @@
     } catch (_) {}
 
     recPcmChunks = [];
-    recWs = null;
-    recWsReady = false;
-    recWsFailed = false;
     recStopping = false;
 
     try {
@@ -781,80 +759,9 @@
       recProc.connect(silentGain);
       silentGain.connect(recCtx.destination);
 
-      const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
-      const wsUrl =
-        `${proto}${location.host}/api/stt/stream?session_id=${encodeURIComponent(sid)}` +
-        `&language=${encodeURIComponent(selectedLang)}&sample_rate=16000`;
-
-      try {
-        recWs = new WebSocket(wsUrl);
-        recWs.binaryType = 'arraybuffer';
-        recWs.onopen = () => {
-          try {
-            recWs.send(JSON.stringify({ type: 'init', claim_state: lastClaim || {} }));
-          } catch (_) {}
-        };
-        recWs.onmessage = (ev) => {
-          let msg = null;
-          try {
-            msg = JSON.parse(ev.data);
-          } catch (_) {
-            return;
-          }
-          if (msg.type === 'connected') {
-            recWsReady = true;
-            for (const c of recPcmChunks) {
-              try {
-                recWs.send(c.buffer);
-              } catch (_) {}
-            }
-          } else if (msg.type === 'transcript') {
-            $('liveTranscriptText').textContent = `Listening: "${msg.text}"`;
-            $('transcriptLangBadge').textContent = msg.detected_language_code || 'Live';
-          } else if (msg.type === 'turn_result') {
-            try {
-              recWs.close();
-            } catch (_) {}
-            recWs = null;
-            setBusy(false);
-            render(msg);
-          } else if (msg.type === 'error') {
-            recWsFailed = true;
-            if (recStopping) {
-              (async () => {
-                try {
-                  const res = await uploadWavFallback(recPcmChunks);
-                  setBusy(false);
-                  render(res);
-                } catch (err) {
-                  setBusy(false);
-                  setVoiceState('ERROR', 'Voice connection failed — please try again or type below.');
-                }
-              })();
-            }
-          }
-        };
-        recWs.onerror = () => {
-          recWsFailed = true;
-        };
-        recWs.onclose = () => {
-          if (!recWsReady) recWsFailed = true;
-        };
-      } catch (_) {
-        recWsFailed = true;
-      }
-
       recProc.onaudioprocess = (ev) => {
         if (recStopping) return;
-        const pcm = downsampleTo16kInt16(ev.inputBuffer.getChannelData(0), recCtx.sampleRate);
-        recPcmChunks.push(pcm);
-        if (recWs && recWs.readyState === 1 && recWsReady) {
-          try {
-            recWs.send(pcm.buffer);
-          } catch (_) {
-            recWsFailed = true;
-          }
-        }
+        recPcmChunks.push(downsampleTo16kInt16(ev.inputBuffer.getChannelData(0), recCtx.sampleRate));
       };
 
       recStart = Date.now();
@@ -873,7 +780,7 @@
 
       setVoiceState('LISTENING');
       $('voiceConnDot').className = 'inline-block w-2 h-2 rounded-full bg-secondary';
-      $('voiceConnText').textContent = 'Streaming live...';
+      $('voiceConnText').textContent = 'Listening...';
     } catch (_) {
       cleanupMic();
       setVoiceState('ERROR', 'Microphone is blocked or unavailable. Allow mic access, or type below.');
@@ -885,54 +792,18 @@
     if (!recStream || recStopping) return;
     recStopping = true;
     const chunksCopy = recPcmChunks.slice();
-    const ws = recWs;
-    const wsUsable = ws && ws.readyState === 1 && recWsReady && !recWsFailed;
     cleanupMic();
 
     let totalSamples = 0;
     for (const c of chunksCopy) totalSamples += c.length;
     if (totalSamples < 3200) {
-      if (ws) {
-        try {
-          ws.close();
-        } catch (_) {}
-      }
       setVoiceState('IDLE', 'Too short — hold the button, speak, then release.');
       return;
     }
 
-    setBusy(true, 'Finishing transcription...');
-
-    if (wsUsable) {
-      try {
-        ws.send(JSON.stringify({ type: 'stop', claim_state: lastClaim || {} }));
-        setTimeout(async () => {
-          if (busy && recWs === ws) {
-            recWs = null;
-            try {
-              ws.close();
-            } catch (_) {}
-            try {
-              const res = await uploadWavFallback(chunksCopy);
-              setBusy(false);
-              render(res);
-            } catch (_) {
-              setBusy(false);
-              setVoiceState('ERROR', "Sorry, I couldn't process that. Please try again or type below.");
-            }
-          }
-        }, 12000);
-        return;
-      } catch (_) {}
-    }
-
-    if (ws) {
-      try {
-        ws.close();
-      } catch (_) {}
-    }
+    setBusy(true, 'Transcribing & understanding...');
     try {
-      const res = await uploadWavFallback(chunksCopy);
+      const res = await uploadWav(chunksCopy);
       setBusy(false);
       render(res);
     } catch (_) {
@@ -1159,7 +1030,7 @@
     location.reload();
   });
 
-  // Settings Modal (shared across Screen 1 & Screen 4)
+  // Settings Modal
   function openSettings() {
     $('autoTtsToggle').checked = voiceOn;
     $('highContrastToggle').checked = highContrast;
@@ -1213,7 +1084,6 @@
         const ready =
           !c.missing?.length &&
           !c.unconfirmed_ids?.length &&
-          !Object.keys(c.clarification_needed || {}).length &&
           !c.paused_for_injury &&
           !c.completed;
         prevReadyToSubmit = ready;
@@ -1234,7 +1104,7 @@
         const filledCount = FIELD_ORDER.filter((k) => formatFieldValue(k, c.fields[k]) !== null).length;
         if (filledCount > 0 && !c.completed) {
           $('resumeCard').hidden = false;
-          $('resumeSummaryText').textContent = `${filledCount} of 8 claim details captured so far.`;
+          $('resumeSummaryText').textContent = `${filledCount} of ${FIELD_ORDER.length} claim details captured so far.`;
         }
 
         if (c.completed && c.reference) {
@@ -1249,7 +1119,6 @@
         return;
       }
 
-      // Fresh session: initialize backend session cleanly in background
       const r = await postJSON('/api/session', {});
       sid = r.session_id;
       render(r, { skipSpeak: true });

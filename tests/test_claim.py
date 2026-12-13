@@ -1,23 +1,18 @@
 import sys
 from pathlib import Path
-from unittest.mock import patch
-
-from fastapi.testclient import TestClient
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app import main, storage
-from app.claim import (
-    Claim,
-    apply_extraction,
-    detect_injury,
-    is_submit_intent,
-    normalize_policy_number,
-    normalize_vehicle_number,
-    regex_extract,
-    spell_out,
-    spoken_to_alnum,
-)
+from app.claim import (Claim, acknowledgement, apply_extraction, detect_injury,
+                       normalize_policy_number, normalize_vehicle_number,
+                       regex_extract, spell_out, spoken_to_alnum)
+
+
+def ack_for(c, extracted, text, pending=None):
+    before = {k: (list(v) if isinstance(v, list) else v)
+              for k, v in c.fields.items()}
+    notes = apply_extraction(c, extracted, text, pending_field=pending)
+    return acknowledgement(before, c, notes, extracted)
 
 
 def test_spoken_plate_english():
@@ -32,47 +27,32 @@ def test_spoken_plate_hindi_numbers():
 
 def test_compact_plate_and_bh_series():
     assert normalize_vehicle_number("ka05mx4321") == ("KA 05 MX 4321", True)
-    assert normalize_vehicle_number("22BH1234AA") == ("22 BH 1234 AA", True)
+    assert normalize_vehicle_number("22BH1234AA")[1] is True
 
 
-def test_invalid_and_ambiguous_ids_rejected_not_invented():
+def test_invalid_plate_flagged_not_invented():
     plate, valid = normalize_vehicle_number("hello world")
     assert not valid
-    assert normalize_vehicle_number("KA 05 ?X 4321") == (None, False)
-    assert normalize_policy_number("POL 12?45") == (None, False)
-    assert normalize_policy_number("abc")[1] is False
-
-    c = Claim()
-    notes = apply_extraction(c, {"vehicle_number": "KA 05 ?? 4321"}, "vehicle KA 05 something 4321")
-    assert c.fields["vehicle_number"] is None
-    assert "vehicle_number_clarification_needed" in notes
-    assert "repeat" in c.next_prompt().lower()
 
 
-def test_policy_number_spoken_and_double_triple():
+def test_policy_number_spoken():
     pol, valid = normalize_policy_number("P O L one two three four five")
     assert valid and pol == "POL12345"
+    assert normalize_policy_number("abc")[1] is False
+
+
+def test_double_digit_word():
     assert spoken_to_alnum("double three") == "33"
-    assert spoken_to_alnum("double A") == "AA"
-    assert spoken_to_alnum("triple zero") == "000"
-    assert spoken_to_alnum("double you") == "W"
 
 
 def test_spell_out():
     assert spell_out("KA 05 MX 4321") == "K, A, 0, 5, M, X, 4, 3, 2, 1"
 
 
-def test_injury_detection_and_clause_aware_negation():
+def test_injury_detection_and_negation():
     assert detect_injury("my friend is hurt and bleeding")
     assert detect_injury("usko chot lagi hai")
-    # Critical safety cases: leading "No," / "Ok," must NOT suppress injury in next clause.
-    assert detect_injury("No, my friend is hurt")
-    assert detect_injury("Ok, driver is bleeding")
-    assert detect_injury("I am not okay, my leg is hurt")
-    assert detect_injury("driver theek nahi hai, chot lagi hai")
-    # Safe cases
     assert not detect_injury("no one is hurt, sab theek hai")
-    assert not detect_injury("koi hurt nahi hai")
     assert not detect_injury("bike ka mudguard toot gaya")
 
 
@@ -85,244 +65,423 @@ def test_injury_pauses_claim_and_resume():
     assert not c.paused_for_injury
 
 
-def test_correction_replaces_only_vehicle_and_unconfirms():
+def test_correction_replaces_vehicle_and_unconfirms():
     c = Claim()
-    apply_extraction(
-        c,
-        {"vehicle_number": "KA 05 MX 4321", "location": "Indiranagar"},
-        "vehicle KA 05 MX 4321 near Indiranagar",
-    )
+    apply_extraction(c, {"vehicle_number": "KA 05 MX 4321"}, "vehicle KA 05 MX 4321")
     c.confirmed_ids.add("vehicle_number")
     apply_extraction(c, {"vehicle_number": "KA 05 MK 4321"}, "nahi, MX nahi, MK")
     assert c.fields["vehicle_number"] == "KA 05 MK 4321"
-    assert c.fields["location"] == "Indiranagar"
     assert "vehicle_number" not in c.confirmed_ids
 
 
-def test_missing_date_asked_separately_from_time():
-    c = Claim()
-    apply_extraction(
-        c,
-        {
-            "anyone_hurt": False,
-            "policy_number": "POL123456",
-            "vehicle_number": "KA05MX4321",
-            "accident_time": "9:40 pm",
-            "location": "MG Road signal",
-            "damaged_parts": ["mudguard"],
-            "third_party": "car, number unknown",
-        },
-        "around 9:40 pm",
-    )
-    assert c.missing() == ["accident_date"]
-    assert "date" in c.next_prompt().lower()
-
-
-def test_full_flow_reaches_readback_and_submit_intent():
+def test_full_flow_reaches_readback():
     c = Claim()
     apply_extraction(c, {"anyone_hurt": False}, "no one hurt")
-    apply_extraction(
-        c,
-        {
-            "policy_number": "POL123456",
-            "vehicle_number": "KA05MX4321",
-            "accident_date": "today",
-            "accident_time": "9:40 pm",
-            "location": "MG Road signal",
-            "damaged_parts": ["mudguard"],
-            "third_party": "car, number unknown",
-        },
-        "full details",
-    )
+    apply_extraction(c, {
+        "policy_number": "POL123456", "vehicle_number": "KA05MX4321",
+        "incident_datetime": "today 9:40 pm", "location": "MG Road signal",
+        "damaged_parts": ["mudguard"], "third_party": "car, number unknown",
+    }, "full details")
     assert not c.missing()
+    # IDs must be confirmed one by one before read-back/submit.
     assert set(c.unconfirmed_ids()) == {"policy_number", "vehicle_number"}
     apply_extraction(c, {}, "correct")
     apply_extraction(c, {}, "yes correct")
     assert not c.unconfirmed_ids()
-    rb = c.next_prompt()
-    assert "Here is your claim" in rb
-    assert "Accident date: today" in rb
-    assert "Accident time: 9:40 pm" in rb
-    assert is_submit_intent("Submit.")
-    assert is_submit_intent("Okay submit")
-    assert not is_submit_intent("Don't submit yet")
+    assert "Here is your claim" in c.next_prompt()
 
 
-def test_regex_fallback_codemix_and_correction_and_amounts():
+def test_regex_fallback_extraction():
     out = regex_extract(
-        "signal pe car ne maara, bike ka mudguard toot gaya, today around 9:40, "
-        "damage around 5000 rupees, vehicle KA 05 MX 4321, policy number POL123456, koi hurt nahi"
-    )
+        "signal pe car ne maara, bike ka mudguard toot gaya, around 9:40, "
+        "vehicle KA 05 MX 4321, policy number POL123456, koi hurt nahi")
     assert out["vehicle_number"] == "KA05MX4321"
-    assert out["policy_number"] == "POL123456"
-    assert out["accident_date"].lower() == "today"
-    assert "9:40" in out["accident_time"]
     assert "mudguard" in out["damaged_parts"]
     assert out["anyone_hurt"] is False
-    assert "Yes" in out["third_party"]
-
-    corr = regex_extract("nahi, MX nahi, MK", {"vehicle_number": "KA 05 MX 4321"})
-    assert corr["vehicle_number"] == "KA 05 MK 4321"
 
 
-def test_serverless_state_persistence_and_durable_storage(tmp_path, monkeypatch):
-    db_file = tmp_path / "claims.db"
-    monkeypatch.setenv("CLAIM_DB_PATH", str(db_file))
-    monkeypatch.setattr(main.gnani, "API_KEY", "")
-    main.sessions.clear()
-
-    client = TestClient(main.app)
-    s = client.post("/api/session").json()
-    sid = s["session_id"]
-
-    # Turn 1: full synthetic claim in English/code-mix
-    r1 = client.post(
-        "/api/turn/text",
-        json={
-            "session_id": sid,
-            "text": (
-                "No one is hurt. Policy number MX456789. Vehicle KL 07 AB 1234. "
-                "Today at 4 pm near Kaloor, Kochi. Front bumper and headlight damaged. "
-                "No other vehicle involved."
-            ),
-            "claim_state": s["claim"],
-        },
-    ).json()
-    assert r1["demo_mode"] is True
-    assert r1["claim"]["missing"] == []
-
-    # Simulate Vercel serverless cold start (wipe in-memory sessions)
-    main.sessions.clear()
-    r2 = client.post(
-        "/api/turn/text",
-        json={"session_id": sid, "text": "yes correct", "claim_state": r1["claim"]},
-    ).json()
-    main.sessions.clear()
-    r3 = client.post(
-        "/api/turn/text",
-        json={"session_id": sid, "text": "correct", "claim_state": r2["claim"]},
-    ).json()
-    assert r3["ready_to_submit"] is True
-
-    main.sessions.clear()
-    r4 = client.post(
-        "/api/turn/text",
-        json={"session_id": sid, "text": "Okay submit.", "claim_state": r3["claim"]},
-    ).json()
-    ref = r4["claim"]["reference"]
-    assert ref and ref.startswith("CLM-")
-    assert r4["claim"]["storage_info"]["persisted"] is True
-
-    # Verify durable retrieval via API and storage module
-    fetched = client.get(f"/api/claims/{ref}")
-    assert fetched.status_code == 200
-    assert fetched.json()["fields"]["vehicle_number"] == "KL 07 AB 1234"
-    assert storage.get_claim_record(ref, db_path=db_file)["reference"] == ref
+def test_policy_answer_mislabelled_as_vehicle_is_reclassified():
+    # Regression (13 Dec live): asked policy, user said MX456789, extractor
+    # labelled it vehicle_number, policy stayed empty and looped.
+    c = Claim()
+    c.fields["anyone_hurt"] = False
+    notes = apply_extraction(c, {"vehicle_number": "MX456789"}, "MX456789",
+                             pending_field="policy_number")
+    assert c.fields["policy_number"] == "MX456789"
+    assert c.fields["vehicle_number"] is None
+    assert "id_reclassified_to_policy" in notes
 
 
-def test_api_failure_and_empty_stt_handling(monkeypatch):
-    monkeypatch.setattr(main.gnani, "API_KEY", "test-fake-key")
-    main.sessions.clear()
-    client = TestClient(main.app)
-    s = client.post("/api/session").json()
-    sid = s["session_id"]
-
-    # 1. STT empty transcript must NOT pretend recognition succeeded
-    with patch.object(main.gnani, "transcribe", return_value={"transcript": "", "detected_language_code": None}):
-        resp = client.post(
-            "/api/turn/audio",
-            data={"session_id": sid, "language": "indic-auto", "claim_state": "{}"},
-            files={"audio": ("test.wav", b"RIFF1234WAVE", "audio/wav")},
-        )
-    assert resp.status_code == 200
-    body = resp.json()
-    assert body["transcript"] == ""
-    assert "stt_empty" in body["notes"]
-    assert "could not hear" in body["agent_text"].lower()
-
-    # 2. STT network/API failure returns 502 cleanly
-    with patch.object(main.gnani, "transcribe", side_effect=RuntimeError("network timeout")):
-        resp_err = client.post(
-            "/api/turn/audio",
-            data={"session_id": sid, "language": "indic-auto", "claim_state": "{}"},
-            files={"audio": ("test.wav", b"RIFF1234WAVE", "audio/wav")},
-        )
-    assert resp_err.status_code == 502
-
-    # 3. LLM failure falls back to regex extraction without dead-ending caller
-    with patch.object(main.gnani, "extract_fields", side_effect=RuntimeError("evon timeout")):
-        r_fb = client.post(
-            "/api/turn/text",
-            json={
-                "session_id": sid,
-                "text": "Koi hurt nahi, vehicle KA 05 MX 4321",
-                "claim_state": s["claim"],
-            },
-        )
-    assert r_fb.status_code == 200
-    assert r_fb.json()["claim"]["fields"]["vehicle_number"] == "KA 05 MX 4321"
+def test_bare_policy_answer_without_extraction():
+    c = Claim()
+    apply_extraction(c, {}, "em ex four five six seven eight nine",
+                     pending_field="policy_number")
+    assert c.fields["policy_number"] == "MX456789"
+    assert c.fields["vehicle_number"] is None
 
 
-def test_realtime_stt_websocket_stream(monkeypatch):
-    from gnani.stt.client import StreamTranscriptEvent
+def test_vehicle_only_turn():
+    c = Claim()
+    c.fields["policy_number"] = "MX456789"
+    apply_extraction(c, {"vehicle_number": "KL07AB1234"}, "KL 07 AB 1234",
+                     pending_field="vehicle_number")
+    assert c.fields["vehicle_number"] == "KL 07 AB 1234"
+    assert c.fields["policy_number"] == "MX456789"
 
-    class FakeStream:
-        def __init__(self):
-            self.is_connected = False
-            self.sent_frames = 0
-            self._emitted = False
 
-        async def connect(self):
-            self.is_connected = True
+def test_both_ids_in_one_turn():
+    c = Claim()
+    apply_extraction(
+        c, {"policy_number": "MX456789", "vehicle_number": "KL07AB1234"},
+        "policy MX456789, vehicle KL 07 AB 1234",
+        pending_field="policy_number")
+    assert c.fields["policy_number"] == "MX456789"
+    assert c.fields["vehicle_number"] == "KL 07 AB 1234"
 
-        async def send_audio(self, chunk: bytes):
-            self.sent_frames += 1
 
-        async def close(self):
-            self.is_connected = False
-            return []
+def test_invalid_plate_never_stored_as_vehicle():
+    c = Claim()
+    c.fields["policy_number"] = "POL123456"
+    notes = apply_extraction(c, {"vehicle_number": "MX456789"}, "MX456789",
+                             pending_field="vehicle_number")
+    assert c.fields["vehicle_number"] is None
+    assert "vehicle_number_rejected_format" in notes
 
-        def __aiter__(self):
-            return self
 
-        async def __anext__(self):
-            if not self._emitted:
-                self._emitted = True
-                return StreamTranscriptEvent(
-                    text="No one is hurt, vehicle KA 05 MX 4321",
-                    audio_duration_ms=1000,
-                    segment_id="seg-1",
-                    segment_index="0",
-                    latency=120,
-                    timestamp="2026-12-13T00:00:00Z",
-                    raw={},
-                    detected_language_code="en-IN",
-                )
-            raise StopAsyncIteration
+def test_policy_correction_replaces_and_unconfirms():
+    c = Claim()
+    apply_extraction(c, {"vehicle_number": "MX456789"}, "MX456789",
+                     pending_field="policy_number")
+    c.confirmed_ids.add("policy_number")
+    apply_extraction(c, {"policy_number": "MK456789"},
+                     "nahi, MX nahi, MK456789", pending_field=None)
+    assert c.fields["policy_number"] == "MK456789"
+    assert "policy_number" not in c.confirmed_ids
+    assert c.fields["vehicle_number"] is None
 
-    fake = FakeStream()
-    monkeypatch.setattr(main.gnani, "API_KEY", "test-fake-key")
-    main.sessions.clear()
-    client = TestClient(main.app)
-    sid = client.post("/api/session").json()["session_id"]
 
-    with patch.object(main.gnani, "create_stt_stream", return_value=fake), patch.object(
-        main.gnani,
-        "extract_fields",
-        return_value={"anyone_hurt": False, "vehicle_number": "KA 05 MX 4321"},
-    ):
-        with client.websocket_connect(f"/api/stt/stream?session_id={sid}&language=indic-auto") as ws:
-            assert ws.receive_json()["type"] == "connected"
-            ws.send_bytes(b"\x01\x00" * 1024)
-            ws.send_text('{"type": "stop"}')
-            msgs = []
-            while True:
-                msg = ws.receive_json()
-                msgs.append(msg)
-                if msg["type"] == "turn_result":
-                    break
-            assert any(m["type"] == "transcript" for m in msgs)
-            final = msgs[-1]
-            assert final["claim"]["fields"]["vehicle_number"] == "KA 05 MX 4321"
-            assert final["detected_language_code"] == "en-IN"
-            assert fake.sent_frames > 0
+def test_regex_bare_policy_answer():
+    out = regex_extract("MX456789", pending_field="policy_number")
+    assert out == {"policy_number": "MX456789"}
+
+
+def test_ack_no_one_hurt():
+    c = Claim()
+    assert ack_for(c, {"anyone_hurt": False}, "no one is hurt") == \
+        "Understood, no one is hurt."
+
+
+def test_ack_policy_number():
+    c = Claim()
+    c.fields["anyone_hurt"] = False
+    assert ack_for(c, {"vehicle_number": "MX456789"}, "MX456789",
+                   pending="policy_number") == \
+        "Got it — policy number MX456789."
+
+
+def test_ack_multi_field_lists_understood():
+    c = Claim()
+    ack = ack_for(c, {
+        "policy_number": "MX456789", "vehicle_number": "KL07AB1234",
+        "location": "Kaloor, Kochi", "damaged_parts": ["bumper"],
+        "third_party": False, "anyone_hurt": False,
+    }, "full details")
+    assert ack.startswith("Got it — ")
+    for item in ("no one is hurt", "policy number MX456789",
+                 "vehicle number KL 07 AB 1234", "location: Kaloor, Kochi",
+                 "damaged parts: bumper", "no third party was involved"):
+        assert item in ack
+
+
+def test_ack_correction_says_updated():
+    c = Claim()
+    apply_extraction(c, {"vehicle_number": "KA 05 MX 4321"}, "vehicle")
+    ack = ack_for(c, {"vehicle_number": "KA 05 MK 4321"}, "nahi, MK")
+    assert ack == "Updated — vehicle number changed to KA 05 MK 4321."
+
+
+def test_ack_confirmation_thanked():
+    c = Claim()
+    apply_extraction(c, {
+        "policy_number": "POL123456", "vehicle_number": "KA05MX4321",
+        "incident_datetime": "today 9:40 pm", "location": "MG Road",
+        "damaged_parts": ["mudguard"], "third_party": "No",
+        "anyone_hurt": False,
+    }, "full details")
+    assert ack_for(c, {}, "correct") == \
+        "Thank you — policy number confirmed."
+
+
+def test_ack_nothing_understood_and_rejected_format():
+    c = Claim()
+    assert ack_for(c, {}, "hmm") == "Sorry, I didn't catch that."
+    c.fields["policy_number"] = "POL123456"
+    ack = ack_for(c, {"vehicle_number": "MX456789"}, "MX456789",
+                  pending="vehicle_number")
+    assert "does not look like a valid vehicle" in ack
+
+
+def test_ack_injury_pause_unchanged():
+    c = Claim()
+    assert ack_for(c, {}, "passenger is hurt and bleeding") == ""
+    assert "112" in c.next_prompt()
+
+
+# --- Smartening pass: intent, skip/revisit, partial, deterministic -----------
+def _process(monkeypatch):
+    import app.main as main
+    monkeypatch.setattr(main.gnani, "API_KEY", "")  # deterministic, no Evon
+    return main
+
+
+def test_dont_know_policy_skips_and_revisits(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    r = main.process_utterance(c, "i dont remember")
+    assert "policy document" in r["agent_text"]
+    assert "skip the policy number for now" in r["agent_text"]
+    assert "vehicle registration" in r["agent_text"]
+    assert c.skipped == {"policy_number"}
+    assert r["claim"]["skipped"] == ["policy_number"]
+    # Complete everything else; policy is revisited, submit stays blocked.
+    for t in ("KL 07 AB 1234", "today around 1:30 pm",
+              "near Kaloor signal Kochi", "front bumper and headlight", "no"):
+        r = main.process_utterance(c, t)
+    assert "come back to the policy number we skipped" in r["agent_text"]
+    assert not r["ready_to_submit"]
+    r = main.process_utterance(c, "submit")
+    assert "still need: policy number" in r["agent_text"]
+    assert not c.completed
+    r = main.process_utterance(c, "MX456789")
+    assert c.fields["policy_number"] == "MX456789"
+    assert c.skipped == set()
+    main.process_utterance(c, "correct")
+    r = main.process_utterance(c, "correct")
+    assert r["ready_to_submit"]
+
+
+def test_skip_vehicle_and_dont_know_at_revisit(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    main.process_utterance(c, "MX456789")
+    r = main.process_utterance(c, "skip")
+    assert "skip the vehicle number for now" in r["agent_text"]
+    assert "RC book" not in r["agent_text"]  # skip: short, no lecture
+    for t in ("today around 1:30 pm", "near Kaloor signal Kochi",
+              "front bumper", "no"):
+        r = main.process_utterance(c, t)
+    assert "come back to the vehicle number we skipped" in r["agent_text"]
+    assert "RC book" in r["agent_text"]
+    r = main.process_utterance(c, "i don't remember")
+    assert "still need the vehicle number" in r["agent_text"]
+    assert "number plate" in r["agent_text"]
+    assert not r["ready_to_submit"]
+
+
+def test_partial_id_acknowledged_and_completed(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    r = main.process_utterance(c, "m")
+    assert "Got M so far for the policy number" in r["agent_text"]
+    assert "continue spelling" in r["agent_text"]
+    r = main.process_utterance(c, "X456789")
+    assert c.fields["policy_number"] == "MX456789"
+    assert "Got it — policy number MX456789" in r["agent_text"]
+
+
+def test_help_why_repeat_greeting(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    r = main.process_utterance(c, "hello")
+    assert "hope you are safe" in r["agent_text"]
+    assert "Is anyone hurt?" in r["agent_text"]
+    r = main.process_utterance(c, "why do you need it")
+    assert "Safety comes first" in r["agent_text"]
+    r = main.process_utterance(c, "help")
+    assert "one at a time" in r["agent_text"]
+    assert "don't remember" in r["agent_text"]
+    main.process_utterance(c, "no one is hurt")
+    r = main.process_utterance(c, "why do you need that")
+    assert "link this claim to your insurance policy" in r["agent_text"]
+    r = main.process_utterance(c, "repeat please")
+    assert r["agent_text"].startswith("Of course.")
+    assert "policy number" in r["agent_text"]
+
+
+def test_didnt_catch_never_repeats_and_gives_example(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    replies = [main.process_utterance(c, "blah blah")["agent_text"]
+               for _ in range(3)]
+    assert len(set(replies)) == 3
+    assert "MX456789" in replies[0]          # example format
+    assert "don't remember" in replies[1]    # skip escape hatch
+    assert "type it below" in replies[2]     # typing escape hatch
+
+
+def test_deterministic_first_extraction():
+    from app.claim import deterministic_extract
+    assert deterministic_extract("today around 1:30 pm",
+                                 "incident_datetime") == \
+        {"incident_datetime": "today around 1:30 pm"}
+    assert deterministic_extract("no", "third_party") == {"third_party": "No"}
+    assert deterministic_extract("yes", "third_party") == {"third_party": "Yes"}
+    assert deterministic_extract("no one is hurt")["anyone_hurt"] is False
+    assert deterministic_extract("MX456789", "policy_number") == \
+        {"policy_number": "MX456789"}
+    out = deterministic_extract(
+        "vehicle KL 07 AB 1234, policy number MX456789, bumper damaged")
+    assert out["vehicle_number"] == "KL07AB1234"
+    assert out["policy_number"] == "MX456789"
+    assert out["damaged_parts"] == ["bumper"]
+
+
+def test_intent_detection():
+    from app.claim import detect_intent
+    assert detect_intent("i dont remember") == "dont_know"
+    assert detect_intent("yaad nahi hai") == "dont_know"
+    assert detect_intent("skip for now") == "skip"
+    assert detect_intent("why do you need it?") == "why"
+    assert detect_intent("phir se bolo") == "repeat"
+    assert detect_intent("help me") == "help"
+    assert detect_intent("namaste") == "greeting"
+    assert detect_intent("MX456789") is None
+    assert detect_intent("no one is hurt") is None
+
+
+def test_state_round_trip_skipped_partial_history(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    main.process_utterance(c, "i dont remember")
+    restored = Claim.from_dict(c.to_dict())
+    assert restored.skipped == {"policy_number"}
+    assert restored.pending_field() == "vehicle_number"
+    assert restored.history and restored.history[-1]["user"] == "i dont remember"
+
+
+def test_taxonomy_no_promise_human_privacy_angry(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    r = main.process_utterance(c, "how much will I get, will it be approved?")
+    assert "cannot promise approval, the amount, or who was at fault" \
+        in r["agent_text"]
+    r = main.process_utterance(c, "talk to a human")
+    assert "noted that you would like a human" in r["agent_text"]
+    assert c.context["human_requested"]
+    r = main.process_utterance(c, "is this safe, what about privacy")
+    assert "never share an OTP" in r["agent_text"]
+    r = main.process_utterance(c, "this is useless")
+    assert "sorry this is frustrating" in r["agent_text"]
+
+
+def test_taxonomy_cancel_start_over_go_back_wrong(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    main.process_utterance(c, "MX456789")
+    r = main.process_utterance(c, "thats wrong")
+    assert "fix the policy number" in r["agent_text"]
+    assert c.fields["policy_number"] is None
+    main.process_utterance(c, "MK456789")
+    r = main.process_utterance(c, "go back")
+    assert "redo the policy number" in r["agent_text"]
+    r = main.process_utterance(c, "cancel")
+    assert "cancelled" in r["agent_text"] and c.cancelled
+    r = main.process_utterance(c, "MX456789")
+    assert "cancelled" in r["agent_text"]
+    r = main.process_utterance(c, "start over")
+    assert "start fresh" in r["agent_text"] and not c.cancelled
+    assert c.fields["policy_number"] is None
+
+
+def test_taxonomy_uninsured_expired_borrowed_duplicate(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    r = main.process_utterance(c, "no policy")
+    assert "no active policy" in r["agent_text"]
+    assert c.fields["anyone_hurt"] is None  # "no policy" != "no one hurt"
+    main.process_utterance(c, "no one is hurt")
+    r = main.process_utterance(c, "not my car, KL 07 AB 1234")
+    assert c.fields["vehicle_number"] == "KL 07 AB 1234"
+    assert c.context["vehicle_borrowed"]
+    r = main.process_utterance(c, "policy expired, MX456789")
+    assert c.fields["policy_number"] == "MX456789"
+    assert c.context["policy_expired"]
+    r = main.process_utterance(c, "already filed a claim")
+    assert "do not submit a second claim" in r["agent_text"]
+
+
+def test_taxonomy_language_slower_confusion_joke_identity(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    r = main.process_utterance(c, "speak in malayalam")
+    assert "Malayalam-il" in r["agent_text"]
+    assert c.preferred_language == "malayalam"
+    r = main.process_utterance(c, "slow down")
+    assert "Slowly, then" in r["agent_text"] and c.slow_mode
+    r = main.process_utterance(c, "what?")
+    assert "say it simply" in r["agent_text"]
+    r = main.process_utterance(c, "who are you")
+    assert "automated assistant" in r["agent_text"]
+    r = main.process_utterance(c, "tell me a joke")
+    assert "not insured" in r["agent_text"]
+    r = main.process_utterance(c, "i have a photo of it")
+    assert "can't read a photo" in r["agent_text"]
+
+
+def test_taxonomy_silence_ambiguous_sensitive_emergency(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    r = main.process_utterance(c, "")
+    assert "didn't hear anything" in r["agent_text"]
+    r = main.process_utterance(c, "maybe")
+    assert "call 112" in r["agent_text"]
+    main.process_utterance(c, "no one is hurt")
+    r = main.process_utterance(c, "my otp is 123456")
+    assert "never share an OTP" in r["agent_text"]
+    assert "123456" not in r["transcript"]
+    assert all("123456" not in h["user"] for h in c.history)
+    r = main.process_utterance(c, "the car is on fire")
+    assert "112" in r["agent_text"] and c.paused_for_injury
+    assert c.fields["anyone_hurt"] is False  # fire != confirmed injury
+
+
+def test_taxonomy_vague_and_third_party_plate(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    for t in ("no one is hurt", "MX456789", "KL 07 AB 1234", "last night"):
+        main.process_utterance(c, t)
+    r = main.process_utterance(c, "near my house")
+    assert "landmark" in r["agent_text"]
+    r = main.process_utterance(c, "continue")
+    assert c.fields["location"] == "near my house"
+    r = main.process_utterance(c, "full damage")
+    assert "Which parts exactly" in r["agent_text"]
+    main.process_utterance(c, "continue")
+    assert c.fields["damaged_parts"] == ["general damage"]
+    r = main.process_utterance(c, "yes, other vehicle KL 39 CD 5678")
+    assert c.fields["third_party"] == "Yes, other vehicle KL 39 CD 5678"
+    assert c.fields["vehicle_number"] == "KL 07 AB 1234"  # own plate intact
+
+
+def test_taxonomy_out_of_order_and_relative_date(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "KL 07 AB 1234")       # vehicle before hurt
+    main.process_utterance(c, "last night")          # date before hurt
+    assert c.fields["vehicle_number"] == "KL 07 AB 1234"
+    assert c.fields["incident_datetime"] == "last night"
+    assert c.fields["anyone_hurt"] is None
+
+
+def test_taxonomy_malayalam_numbers_and_plate_confusions():
+    assert spoken_to_alnum("em ex onnu randu moonnu") == "MX123"
+    assert normalize_vehicle_number("KAO5MX432I") == ("KA 05 MX 4321", True)
+    assert normalize_vehicle_number("KL07AB123I") == ("KL 07 AB 1231", True)

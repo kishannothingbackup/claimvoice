@@ -1,38 +1,32 @@
-"""ClaimVoice backend: FastAPI + Gnani Prisma v3.0 / Evon v3.5 / Timbre v3.0."""
+"""ClaimVoice backend: FastAPI + in-memory claim sessions (hackathon demo)."""
 from __future__ import annotations
 
-import asyncio
-import contextlib
 import json
+import os
 import secrets
 import string
 from pathlib import Path
-from typing import Any
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, Response
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 load_dotenv()
 
-from . import gnani, storage  # noqa: E402  (after load_dotenv so key is picked up)
-from .claim import (  # noqa: E402
-    Claim,
-    apply_extraction,
-    is_submit_intent,
-    regex_extract,
-)
+from . import gnani  # noqa: E402  (after load_dotenv so key is picked up)
+from .claim import (Claim, FIELD_LABELS, acknowledgement, apply_extraction,
+                    bare_id_candidate, detect_emergency, detect_injury,
+                    detect_intent, deterministic_extract, handle_intent,
+                    is_vague_damage, is_vague_location,
+                    normalize_policy_number, normalize_vehicle_number,
+                    partial_id_candidate, redact_sensitive,
+                    regex_extract)  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 app = FastAPI(title="ClaimVoice — Gnani PS2")
 sessions: dict[str, Claim] = {}
-
-EMPTY_STT_PROMPT = (
-    "I could not hear anything clearly over the noise. "
-    "Please hold the mic, speak clearly, and release."
-)
 
 
 def get_claim(session_id: str) -> Claim:
@@ -41,39 +35,13 @@ def get_claim(session_id: str) -> Claim:
     return sessions[session_id]
 
 
-def resolve_claim(session_id: str, claim_state: dict | str | None) -> Claim:
-    """Prefer explicit client-held state (serverless-safe), fallback to memory."""
-    parsed: dict | None = None
-    if isinstance(claim_state, dict) and claim_state:
-        parsed = claim_state
-    elif isinstance(claim_state, str) and claim_state.strip():
-        try:
-            obj = json.loads(claim_state)
-            if isinstance(obj, dict) and obj:
-                parsed = obj
-        except Exception:
-            parsed = None
-    if parsed:
-        claim = Claim.from_dict(parsed)
-        sessions[session_id] = claim
-        return claim
-    return get_claim(session_id)
-
-
-def turn_response(
-    claim: Claim,
-    transcript: str,
-    notes: list[str],
-    detected_language: str | None = None,
-) -> dict:
-    prompt = claim.next_prompt()
-    ready = (
-        not claim.missing()
-        and not claim.unconfirmed_ids()
-        and not claim.clarification_needed
-        and not claim.paused_for_injury
-        and not claim.completed
-    )
+def turn_response(claim: Claim, transcript: str, notes: list[str],
+                  detected_language: str | None = None,
+                  ack: str = "") -> dict:
+    # Acknowledge what was understood before asking the next question.
+    prompt = f"{ack} {claim.next_prompt()}" if ack else claim.next_prompt()
+    ready = (not claim.missing() and not claim.unconfirmed_ids()
+             and not claim.paused_for_injury and not claim.completed)
     return {
         "transcript": transcript,
         "detected_language_code": detected_language,
@@ -87,27 +55,18 @@ def turn_response(
 
 @app.get("/api/health")
 def health():
-    return {
-        "ok": True,
-        "gnani_key_configured": gnani.has_key(),
-        "demo_mode": not gnani.has_key(),
-    }
+    return {"ok": True, "gnani_key_configured": gnani.has_key(),
+            "demo_mode": not gnani.has_key()}
 
 
 @app.post("/api/session")
 def new_session():
     sid = secrets.token_urlsafe(12)
     claim = get_claim(sid)
-    return {
-        "session_id": sid,
-        **turn_response(claim, "", [])
-        | {
-            "agent_text": (
-                "Hello, I will help you file your motor insurance claim. "
-                "First, is anyone hurt?"
-            )
-        },
-    }
+    return {"session_id": sid, **turn_response(
+        claim, "", [],
+    ) | {"agent_text": "Hello, I will help you file your motor insurance "
+                       "claim. First, is anyone hurt?"}}
 
 
 class TextTurn(BaseModel):
@@ -120,265 +79,333 @@ class TextTurn(BaseModel):
 @app.post("/api/turn/text")
 def text_turn(body: TextTurn):
     """Typed fallback (demo mode / judges without a mic). Same state machine."""
-    claim = resolve_claim(body.session_id, body.claim_state)
-    return process_utterance(claim, body.text, session_id=body.session_id)
+    claim = (Claim.from_dict(body.claim_state) if body.claim_state
+             else get_claim(body.session_id))
+    sessions[body.session_id] = claim
+    return process_utterance(claim, body.text)
 
 
 @app.post("/api/turn/audio")
-async def audio_turn(
-    session_id: str = Form(...),
-    language: str = Form("indic-auto"),
-    claim_state: str = Form(""),
-    audio: UploadFile = File(...),
-):
+async def audio_turn(session_id: str = Form(...),
+                     language: str = Form("indic-auto"),
+                     claim_state: str = Form(""),
+                     audio: UploadFile = File(...)):
     if not gnani.has_key():
-        raise HTTPException(
-            503,
-            "GNANI_API_KEY not configured — demo mode: use the typed input instead.",
-        )
-    claim = resolve_claim(session_id, claim_state)
-    data = await audio.read()
-    if not data:
-        raise HTTPException(400, "Empty audio upload.")
+        raise HTTPException(503, "GNANI_API_KEY not configured — demo mode: "
+                                 "use the typed input instead.")
     try:
-        result = await asyncio.to_thread(
-            gnani.transcribe, data, audio.filename or "audio.webm", language
-        )
+        claim = Claim.from_dict(json.loads(claim_state)) if claim_state else get_claim(session_id)
+    except Exception:
+        claim = get_claim(session_id)
+    sessions[session_id] = claim
+    data = await audio.read()
+    try:
+        result = gnani.transcribe(data, audio.filename or "audio.webm", language)
     except Exception as exc:  # surface Gnani errors plainly, keep session alive
         raise HTTPException(502, f"Gnani STT failed: {exc}") from exc
-
-    transcript = (result.get("transcript") or "").strip()
-    detected_lang = result.get("detected_language_code")
-    if not transcript:
-        return empty_stt_response(claim, detected_lang)
-    return process_utterance(
-        claim,
-        transcript,
-        detected_lang,
-        session_id=session_id,
-    )
+    return process_utterance(claim, result["transcript"],
+                             result.get("detected_language_code"))
 
 
-def empty_stt_response(claim: Claim, detected_language: str | None = None) -> dict:
-    resp = turn_response(claim, "", ["stt_empty"], detected_language)
-    resp["agent_text"] = EMPTY_STT_PROMPT
+def _finalize(claim: Claim, resp: dict, user_text: str) -> dict:
+    """Record the turn in conversation history and refresh claim state."""
+    claim.history = (claim.history + [
+        {"user": user_text, "agent": resp["agent_text"]}])[-12:]
+    resp["claim"] = claim.to_dict()
     return resp
 
 
-@app.websocket("/api/stt/stream")
-async def stt_stream_ws(
-    websocket: WebSocket,
-    session_id: str = "anon",
-    language: str = "indic-auto",
-    sample_rate: int = 16000,
-):
-    """Realtime WebSocket bridge from browser PCM16 mic stream to Gnani Prisma v3.0."""
-    await websocket.accept()
-    if not gnani.has_key():
-        await websocket.send_json(
-            {
-                "type": "error",
-                "demo_mode": True,
-                "message": "GNANI_API_KEY not configured — demo mode: use typed input.",
-            }
-        )
-        await websocket.close(code=1008)
-        return
-
-    if sample_rate not in (8000, 16000, 44100, 48000):
-        sample_rate = 16000
-
-    claim = get_claim(session_id)
-    try:
-        stt = gnani.create_stt_stream(language_code=language, sample_rate=sample_rate)
-        await stt.connect()
-    except Exception as exc:
-        await websocket.send_json({"type": "error", "message": f"Gnani stream connect failed: {exc}"})
-        await websocket.close(code=1011)
-        return
-
-    await websocket.send_json({"type": "connected"})
-
-    transcripts: list[str] = []
-    detected_lang: str | None = None
-    pcm_buffer = bytearray()
-    frame_tail = bytearray()
-    stop_event = asyncio.Event()
-
-    async def forward_events() -> None:
-        nonlocal detected_lang
-        try:
-            async for event in stt:
-                cls_name = type(event).__name__
-                if cls_name == "StreamTranscriptEvent":
-                    text = (getattr(event, "text", "") or "").strip()
-                    lang = getattr(event, "detected_language_code", None)
-                    if lang:
-                        detected_lang = lang
-                    if text:
-                        transcripts.append(text)
-                        await websocket.send_json(
-                            {
-                                "type": "transcript",
-                                "text": text,
-                                "detected_language_code": detected_lang,
-                            }
-                        )
-                elif cls_name == "StreamProcessingEvent":
-                    await websocket.send_json({"type": "processing"})
-                elif cls_name == "StreamErrorEvent":
-                    await websocket.send_json(
-                        {"type": "error", "message": getattr(event, "message", "STT stream error")}
-                    )
-        except Exception:
-            pass
-
-    recv_task = asyncio.create_task(forward_events())
-
-    try:
-        while not stop_event.is_set():
-            msg = await websocket.receive()
-            if msg["type"] == "websocket.disconnect":
-                break
-            if msg.get("bytes") is not None:
-                chunk = msg["bytes"]
-                if not chunk:
-                    continue
-                pcm_buffer.extend(chunk)
-                frame_tail.extend(chunk)
-                while len(frame_tail) >= 1024:
-                    frame = bytes(frame_tail[:1024])
-                    del frame_tail[:1024]
-                    if stt.is_connected:
-                        await stt.send_audio(frame)
-            elif msg.get("text") is not None:
-                try:
-                    ctrl = json.loads(msg["text"])
-                except Exception:
-                    continue
-                ctype = ctrl.get("type")
-                if ctrl.get("claim_state"):
-                    claim = resolve_claim(session_id, ctrl["claim_state"])
-                if ctype == "stop":
-                    stop_event.set()
-                    break
-
-        # Flush tail + ~640ms of silence frames so server VAD finalizes the utterance.
-        if stt.is_connected:
-            if frame_tail:
-                padded = bytes(frame_tail) + b"\x00" * (1024 - len(frame_tail))
-                frame_tail.clear()
-                await stt.send_audio(padded)
-            silence = b"\x00" * 1024
-            for _ in range(20):
-                if not stt.is_connected:
-                    break
-                await stt.send_audio(silence)
-                await asyncio.sleep(0.025)
-            await asyncio.sleep(0.9)
-
-        with contextlib.suppress(Exception):
-            await stt.close()
-        with contextlib.suppress(asyncio.CancelledError, Exception):
-            await asyncio.wait_for(recv_task, timeout=1.5)
-
-        final_text = " ".join(t for t in transcripts if t).strip()
-        # Fallback: if streaming VAD did not emit a segment on a valid recording,
-        # transcribe the buffered PCM WAV via REST Prisma v3.0 so audio is never lost.
-        if not final_text and len(pcm_buffer) >= 3200:
-            wav_bytes = gnani.pcm16_to_wav(bytes(pcm_buffer), sample_rate=sample_rate)
-            res = await asyncio.to_thread(gnani.transcribe, wav_bytes, "stream.wav", language)
-            final_text = (res.get("transcript") or "").strip()
-            detected_lang = res.get("detected_language_code") or detected_lang
-
-        if not final_text:
-            await websocket.send_json(
-                {"type": "turn_result", **empty_stt_response(claim, detected_lang)}
-            )
-        else:
-            turn = process_utterance(
-                claim,
-                final_text,
-                detected_lang,
-                session_id=session_id,
-            )
-            await websocket.send_json({"type": "turn_result", **turn})
-    except WebSocketDisconnect:
-        pass
-    finally:
-        if not recv_task.done():
-            recv_task.cancel()
-            with contextlib.suppress(asyncio.CancelledError, Exception):
-                await recv_task
-        with contextlib.suppress(Exception):
-            await stt.close()
-        with contextlib.suppress(Exception):
-            await websocket.close()
+def _intent_response(claim: Claim, text: str, agent_text: str,
+                     notes: list[str],
+                     detected_language: str | None) -> dict:
+    resp = turn_response(claim, text, notes, detected_language)
+    resp["agent_text"] = agent_text
+    return _finalize(claim, resp, text)
 
 
-def process_utterance(
-    claim: Claim,
-    text: str,
-    detected_language: str | None = None,
-    session_id: str = "",
-) -> dict:
+def process_utterance(claim: Claim, text: str,
+                      detected_language: str | None = None) -> dict:
     text = (text or "").strip()
-    if not text:
-        return empty_stt_response(claim, detected_language)
-
+    text, sensitive = redact_sensitive(text)
     claim.transcript_log.append(text)
-    # Submit intent only when everything is present, IDs confirmed, and no ambiguity/injury pause.
-    if (
-        is_submit_intent(text)
-        and not claim.missing()
-        and not claim.unconfirmed_ids()
-        and not claim.clarification_needed
-        and not claim.paused_for_injury
-        and not claim.completed
-    ):
-        claim.completed = True
-        claim.reference = "CLM-" + "".join(secrets.choice(string.digits) for _ in range(8))
-        record = {
-            "reference": claim.reference,
-            "session_id": session_id,
-            "fields": claim.fields,
-            "confirmed_ids": sorted(claim.confirmed_ids),
-            "transcript_log": claim.transcript_log[-50:],
-            "demo_mode": not gnani.has_key(),
+    low = text.lower()
+    if sensitive:
+        return _intent_response(
+            claim, text,
+            "Please never share an OTP, password, PIN or bank details — "
+            "I have not stored that, and no insurer will ask for it. "
+            f"{claim.next_prompt()}",
+            ["sensitive_redacted"], detected_language)
+    if claim.cancelled and detect_intent(text) != "start_over":
+        return _intent_response(claim, text, claim.next_prompt(),
+                                ["cancelled"], detected_language)
+
+    # Injury/emergency safety first: no intent path may swallow it.
+    if (detect_injury(text) or detect_emergency(text)) \
+            and not claim.paused_for_injury:
+        before = {k: (list(v) if isinstance(v, list) else v)
+                  for k, v in claim.fields.items()}
+        notes = apply_extraction(claim, {}, text, claim.pending_field())
+        return _finalize(claim, turn_response(
+            claim, text, notes, detected_language,
+            acknowledgement(before, claim, notes, {})), text)
+
+    # Submit intent: complete only when nothing missing/skipped/unconfirmed.
+    if low in ("submit", "file", "submit claim", "file claim"):
+        if (not claim.missing() and not claim.unconfirmed_ids()
+                and not claim.paused_for_injury):
+            claim.completed = True
+            claim.reference = "CLM-" + "".join(
+                secrets.choice(string.digits) for _ in range(8))
+            resp = turn_response(claim, text, ["submitted"], detected_language)
+            resp["agent_text"] = (
+                f"Your claim has been recorded with reference {claim.reference}. "
+                "Our team will contact you for the next steps. I cannot confirm "
+                "approval, amount, or fault — that is decided after inspection. "
+                "Please keep photos of the damage and the other vehicle.")
+            return _finalize(claim, resp, text)
+        missing = claim.missing()
+        if missing:
+            names = ", ".join(FIELD_LABELS[f].lower() for f in missing)
+            return _intent_response(
+                claim, text,
+                f"We are almost there — I still need: {names}. "
+                f"{claim.next_prompt()}",
+                ["submit_blocked_missing"], detected_language)
+        return _intent_response(
+            claim, text,
+            f"Almost done — please confirm the ID numbers first. "
+            f"{claim.next_prompt()}",
+            ["submit_blocked_unconfirmed"], detected_language)
+
+    pending_field = claim.pending_field()
+
+    # 1) Conversational intent before extraction ("i dont remember", help,
+    #    why, repeat, greeting, skip). While paused for injury, only the
+    #    resume path in apply_extraction may proceed.
+    intent = detect_intent(text)
+    extra_ack = ""
+    # Provisional vague answer: "continue/skip" accepts it as-is.
+    if claim.provisional and not claim.paused_for_injury and (
+            intent in ("skip", "dont_know")
+            or low in ("continue", "ok", "okay", "that's all", "thats all")):
+        for f, value in list(claim.provisional.items()):
+            claim.fields[f] = value
+            claim.skipped.discard(f)
+            claim.field_history.append(f)
+            claim.last_updated_field = f
+        claim.provisional = {}
+        return _intent_response(
+            claim, text,
+            f"Okay, I have noted that. {claim.next_prompt()}",
+            ["provisional_accepted"], detected_language)
+    if claim.provisional and intent is None:
+        claim.provisional = {}  # refined answer replaces the vague one
+    if intent and not claim.paused_for_injury:
+        # Intent + claim details in one breath ("not my car, KL 07 AB
+        # 1234"): note the context, still extract the details.
+        det_probe = deterministic_extract(text, pending_field)
+        contextual = {
+            "borrowed": ("vehicle_borrowed",
+                         "That's fine, I have noted the vehicle is borrowed."),
+            "expired": ("policy_expired",
+                        "I have noted the policy may be expired; the insurer "
+                        "will verify, and I cannot promise the outcome."),
+            "duplicate": ("duplicate_claim",
+                          "I have noted a claim may already be filed for this."),
+            "uninsured": ("uninsured",
+                          "I have noted there may be no active policy."),
+            "human": ("human_requested",
+                      "I have noted you would like a human to follow up."),
+            "angry": (None, "I'm sorry this is frustrating."),
+            "privacy": (None, "I only ask for claim details, never OTPs or "
+                              "passwords."),
+            "document": (None, "I can't read the document, but thank you."),
+            "wrong": (None, ""),
+            "greeting": (None, "Hello! I hope you are safe."),
+            "help": (None, ""),
         }
-        try:
-            claim.storage_info = storage.save_claim(record)
-            notes = ["submitted", f"persisted:{claim.storage_info['backend']}"]
-        except Exception as exc:
-            claim.storage_info = {"persisted": False, "error": str(exc)}
-            notes = ["submitted", "persist_failed"]
-        resp = turn_response(claim, text, notes, detected_language)
-        resp["agent_text"] = (
-            f"Your claim has been recorded with reference {claim.reference}. "
-            "Our team will contact you for the next steps. I cannot confirm "
-            "approval, amount, or fault — that is decided after inspection. "
-            "Please keep photos of the damage and the other vehicle."
-        )
-        return resp
+        if det_probe and intent in ("dont_know", "skip") \
+                and pending_field not in (None, "anyone_hurt"):
+            claim.skipped.add(pending_field)
+            extra_ack = (f"No problem, we'll skip the "
+                         f"{FIELD_LABELS[pending_field].lower()} for now.")
+            return _extract_and_reply(claim, text, text, pending_field,
+                                      detected_language, extra_ack=extra_ack)
+        substantive_probe = {k: v for k, v in det_probe.items()
+                             if k not in ("anyone_hurt", "third_party")}
+        if substantive_probe and intent in contextual:
+            flag, extra_ack = contextual[intent]
+            if flag:
+                claim.context[flag] = True
+            return _extract_and_reply(claim, text, text, pending_field,
+                                      detected_language, extra_ack=extra_ack)
+        agent_text, notes = handle_intent(claim, intent, pending_field)
+        return _intent_response(claim, text, agent_text, notes,
+                                detected_language)
 
-    extracted: dict[str, Any] = {}
-    if gnani.has_key() and text:
+    # 2) Half-spelled ID: acknowledge the fragment, ask to continue; a
+    #    following fragment completes it ("m" -> "X456789" = MX456789).
+    if not claim.paused_for_injury and pending_field in (
+            "policy_number", "vehicle_number"):
+        fragment = partial_id_candidate(text, pending_field)
+        prior = claim.partial_id if claim.partial_id and \
+            claim.partial_id.get("field") == pending_field else None
+        if fragment:
+            combined = (prior["value"] if prior else "") + fragment
+            valid = (normalize_policy_number(combined)[1]
+                     if pending_field == "policy_number"
+                     else normalize_vehicle_number(combined)[1])
+            if not valid:
+                claim.partial_id = {"field": pending_field, "value": combined}
+                claim.miss_streak = 0
+                label = FIELD_LABELS[pending_field].lower()
+                return _intent_response(
+                    claim, text,
+                    f"Got {', '.join(combined)} so far for the {label}. "
+                    f"Please continue spelling the rest, slowly.",
+                    ["partial_id"], detected_language)
+            # Combined fragment is now a complete ID: fall through with it.
+            text_for_extract = combined
+            claim.partial_id = None
+            return _extract_and_reply(claim, text, text_for_extract,
+                                      pending_field, detected_language,
+                                      forced={pending_field: combined})
+        if prior:
+            # User answered with a fresh complete ID or something else.
+            candidate = bare_id_candidate(text)
+            if candidate:
+                combined = prior["value"] + candidate
+                valid_combined = (
+                    normalize_policy_number(combined)[1]
+                    if pending_field == "policy_number"
+                    else normalize_vehicle_number(combined)[1])
+                valid_alone = (
+                    normalize_policy_number(candidate)[1]
+                    if pending_field == "policy_number"
+                    else normalize_vehicle_number(candidate)[1])
+                claim.partial_id = None
+                if valid_combined and len(combined) <= 20 and (
+                        not valid_alone
+                        or not candidate.startswith(prior["value"])):
+                    return _extract_and_reply(
+                        claim, text, combined, pending_field,
+                        detected_language, forced={pending_field: combined})
+            else:
+                claim.partial_id = None
+
+    return _extract_and_reply(claim, text, text, pending_field,
+                              detected_language)
+
+
+def _extract_and_reply(claim: Claim, text: str, extract_text: str,
+                       pending_field: str | None,
+                       detected_language: str | None,
+                       forced: dict | None = None,
+                       extra_ack: str = "") -> dict:
+    # Vague location/damage: ask once for specifics, accept as-is after.
+    if not claim.paused_for_injury and not claim.fields.get("location") \
+            and is_vague_location(extract_text):
+        claim.provisional = {"location": extract_text.strip()}
+        return _intent_response(
+            claim, text,
+            "Got it. Could you add a nearby landmark, junction or shop? "
+            "Or say 'continue' and I will note it as you said. "
+            + ("" if pending_field == "location"
+               else claim.next_prompt()),
+            ["vague_location"], detected_language)
+    if not claim.paused_for_injury and not claim.fields.get("damaged_parts") \
+            and is_vague_damage(extract_text):
+        claim.provisional = {"damaged_parts": ["general damage"]}
+        return _intent_response(
+            claim, text,
+            "Understood. Which parts exactly — for example bumper, "
+            "headlight, mirror or door? Or say 'continue' and I will "
+            "note general damage. "
+            + ("" if pending_field == "damaged_parts"
+               else claim.next_prompt()),
+            ["vague_damage"], detected_language)
+    # 3) Deterministic-first: IDs, dates, yes/no, injury by rules.
+    extracted = deterministic_extract(extract_text, pending_field)
+    if forced:
+        extracted.update(forced)
+    # Date without a time: ask for the time instead of moving on.
+    if pending_field == "incident_datetime" and not claim.paused_for_injury:
+        dt = extracted.get("incident_datetime")
+        if dt and not any(c.isdigit() for c in dt):
+            claim.partial_datetime = dt
+            extracted.pop("incident_datetime", None)
+            return _intent_response(
+                claim, text,
+                f"Got it — {dt}. Around what time did it happen?",
+                ["partial_datetime"], detected_language)
+        if claim.partial_datetime and dt and not any(
+                w in dt.lower() for w in ("today", "yesterday", "tomorrow")):
+            extracted["incident_datetime"] = f"{claim.partial_datetime} {dt}"
+            claim.partial_datetime = None
+    # 4) Evon only for free-text, and only on substantive utterances.
+    free_missing = [f for f in ("location", "damaged_parts", "third_party")
+                    if claim.fields.get(f) in (None, "", [])]
+    substantive = len(extract_text.split()) >= 4
+    if gnani.has_key() and substantive and free_missing \
+            and not claim.paused_for_injury:
         try:
-            extracted = gnani.extract_fields(text, claim.fields)
+            evon = gnani.extract_fields(extract_text, claim.fields,
+                                        pending_field,
+                                        history=claim.history[-6:])
         except Exception:
-            extracted = regex_extract(text, claim.fields)  # never dead-end the caller
+            evon = regex_extract(extract_text, pending_field)
+        for key, value in (evon or {}).items():
+            if key not in ("location", "damaged_parts", "third_party"):
+                continue
+            if key == "damaged_parts":
+                merged = list(dict.fromkeys(
+                    (extracted.get(key) or []) +
+                    [str(x) for x in (value if isinstance(value, list)
+                                      else [value])]))
+                extracted[key] = merged
+            elif key not in extracted:
+                extracted[key] = value
+    elif not gnani.has_key():
+        for key, value in regex_extract(extract_text, pending_field).items():
+            extracted.setdefault(key, value)
+
+    # A plate given while answering third-party is the OTHER vehicle,
+    # never overwrite the caller's own vehicle number with it.
+    if extracted.get("vehicle_number") and (
+            pending_field == "third_party"
+            or any(w in extract_text.lower() for w in
+                   ("other vehicle", "another car", "third party",
+                    "his car", "her car", "their car"))):
+        other = extracted.pop("vehicle_number")
+        formatted, valid = normalize_vehicle_number(str(other))
+        extracted["third_party"] = (
+            f"Yes, other vehicle {formatted}" if valid else "Yes")
+    before = {k: (list(v) if isinstance(v, list) else v)
+              for k, v in claim.fields.items()}
+    miss_before = claim.miss_streak if claim.last_miss_field == pending_field else 0
+    notes = apply_extraction(claim, extracted, extract_text, pending_field)
+    progressed = before != claim.fields or any(
+        n.endswith("_confirmed") or n in ("resumed", "injury_detected")
+        for n in notes)
+    if progressed:
+        claim.miss_streak = 0
+        claim.last_miss_field = None
     else:
-        extracted = regex_extract(text, claim.fields)
-    notes = apply_extraction(claim, extracted, text)
-    return turn_response(claim, text, notes, detected_language)
-
-
-@app.get("/api/claims/{reference}")
-def read_claim_record(reference: str):
-    record = storage.get_claim_record(reference)
-    if not record:
-        raise HTTPException(404, "Claim reference not found.")
-    return record
+        claim.miss_streak = miss_before + 1
+        claim.last_miss_field = pending_field
+    for f, old in before.items():
+        if claim.fields.get(f) != old and claim.fields.get(f) not in (
+                None, "", []):
+            claim.field_history.append(f)
+            claim.last_updated_field = f
+    ack = acknowledgement(before, claim, notes, extracted,
+                          pending_field=pending_field,
+                          miss_streak=miss_before)
+    if extra_ack:
+        ack = f"{extra_ack} {ack}"
+    resp = turn_response(claim, text, notes, detected_language, ack)
+    return _finalize(claim, resp, text)
 
 
 class TTSRequest(BaseModel):

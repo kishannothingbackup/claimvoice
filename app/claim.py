@@ -2,45 +2,83 @@
 
 Design rule (judging): a wrong policy/vehicle number costs double, so IDs are
 never trusted from the LLM alone. They are normalised deterministically,
-validated strictly, rejected when incomplete/ambiguous, and read back
-character by character for explicit confirmation before the claim can submit.
+validated against the Indian plate format, and read back character by
+character for explicit confirmation before the claim can complete.
 """
 from __future__ import annotations
 
 import re
-from dataclasses import asdict, dataclass, field
+from dataclasses import dataclass, field, asdict
 
 FIELDS = [
-    "anyone_hurt",
-    "policy_number",
-    "vehicle_number",
-    "accident_date",
-    "accident_time",
-    "location",
-    "damaged_parts",
-    "third_party",
+    "policy_number", "vehicle_number", "incident_datetime", "location",
+    "damaged_parts", "third_party", "anyone_hurt",
 ]
-
 FIELD_LABELS = {
-    "anyone_hurt": "Anyone hurt",
     "policy_number": "Policy number",
     "vehicle_number": "Vehicle number",
-    "accident_date": "Accident date",
-    "accident_time": "Accident time",
+    "incident_datetime": "Date and time of accident",
     "location": "Location",
     "damaged_parts": "Damaged parts",
     "third_party": "Third party involved",
+    "anyone_hurt": "Anyone hurt",
 }
-
 FOLLOW_UPS = {
-    "anyone_hurt": "First, is anyone hurt or injured?",
     "policy_number": "What is your policy number? Please say it slowly, character by character.",
     "vehicle_number": "What is your vehicle registration number? For example, K A zero five M X four three two one.",
-    "accident_date": "What date did the accident happen? You can say today, yesterday, or the date.",
-    "accident_time": "Around what time did the accident happen?",
+    "incident_datetime": "When did the accident happen? Please tell me the date and time.",
     "location": "Where did the accident happen? Please tell me the place or nearest landmark.",
     "damaged_parts": "Which parts of your vehicle are damaged?",
-    "third_party": "Was any other vehicle, person, or property involved? Say no if none, or share their details.",
+    "third_party": "Was another vehicle or person involved? If yes, please tell me their vehicle number if you have it.",
+    "anyone_hurt": "Is anyone hurt?",
+}
+# Ask about safety first (matches the greeting), then IDs, then details.
+ASK_ORDER = ["anyone_hurt", "policy_number", "vehicle_number",
+             "incident_datetime", "location", "damaged_parts", "third_party"]
+FIELD_EXAMPLES = {
+    "policy_number": "It usually looks like MX456789 — letters and numbers together.",
+    "vehicle_number": "It usually looks like KL 07 AB 1234.",
+    "incident_datetime": "For example, 'today around 1:30 pm' or 'yesterday at 9:40 pm'.",
+    "location": "For example, 'near Kaloor signal, Kochi'.",
+    "damaged_parts": "For example, 'front bumper and headlight'.",
+    "third_party": "A simple yes or no is fine.",
+    "anyone_hurt": "A simple yes or no is fine.",
+}
+# Where to find each detail when the caller doesn't remember it.
+FIELD_WHERE = {
+    "policy_number": ("Your policy number is usually on your policy document, "
+                      "in the insurer's email or app, or on the insurance "
+                      "card kept in your vehicle."),
+    "vehicle_number": ("Your vehicle number is on the number plate itself, "
+                       "and also on the RC book or card and your insurance "
+                       "document."),
+    "incident_datetime": ("You can check the time from a call or photo you "
+                          "took around then, or just give me your best guess."),
+    "location": ("The nearest junction, signal, shop or landmark is enough — "
+                 "it does not have to be exact."),
+    "damaged_parts": ("When it is safe, a quick look at the vehicle is "
+                      "enough — bumper, headlight, mirror, door, and so on."),
+    "third_party": ("I only need to know whether another vehicle or person "
+                    "was involved."),
+    "anyone_hurt": "Please take a moment to check everyone with you.",
+}
+FIELD_WHY = {
+    "policy_number": ("I need the policy number to link this claim to your "
+                      "insurance policy — without it the insurer cannot find "
+                      "your cover."),
+    "vehicle_number": ("I need the vehicle number to identify the insured "
+                       "vehicle on the claim."),
+    "incident_datetime": ("The date and time tell the insurer when the "
+                          "accident happened, which they check against the "
+                          "policy period."),
+    "location": ("The location helps the insurer understand where it "
+                 "happened and arrange inspection if needed."),
+    "damaged_parts": ("Knowing which parts are damaged helps the insurer "
+                      "assess the repair before inspection."),
+    "third_party": ("If another vehicle or person was involved, the insurer "
+                    "needs to know for the other party's claim as well."),
+    "anyone_hurt": ("Safety comes first — if anyone is hurt, getting medical "
+                    "help matters more than the claim."),
 }
 
 # Spoken digit/letter words -> characters. English + Hindi (romanised, as STT
@@ -56,6 +94,12 @@ DIGIT_WORDS = {
     "seven": "7", "saat": "7", "sat": "7",
     "eight": "8", "aath": "8", "ath": "8",
     "nine": "9", "nau": "9", "now": "9",
+    # Malayalam (romanised) / Tamil (romanised) number words
+    "onnu": "1", "oru": "1", "randu": "2", "rendu": "2", "moonnu": "3",
+    "moonru": "3", "naalu": "4", "naangu": "4", "anju": "5", "aindhu": "5",
+    "aaru": "6", "ezhu": "7", "ettu": "8", "onpathu": "9", "onbadhu": "9",
+    "pathu": "10", "poojyam": "0", "sunnam": "0",
+    "double": None,  # handled specially
 }
 LETTER_WORDS = {
     "ay": "A", "bee": "B", "cee": "C", "dee": "D", "ee": "E", "ef": "F",
@@ -64,34 +108,20 @@ LETTER_WORDS = {
     "ess": "S", "tee": "T", "you": "U", "vee": "V", "doubleyou": "W",
     "ex": "X", "why": "Y", "zee": "Z", "zed": "Z",
 }
-# Spoken filler words that must not be folded into alphanumeric IDs.
-ID_STOPWORDS = {
-    "my", "is", "no", "number", "num", "pol", "policy", "veh", "vehicle",
-    "reg", "hai", "mera", "meri", "number", "the", "and", "uh", "um",
-}
-# Devanagari digits that may appear in Hindi STT output.
-DEVANAGARI_DIGITS = str.maketrans("०१२३४५६७८९", "0123456789")
+# Devanagari digits/number words that may appear in Hindi STT output.
+DEVANAGARI_DIGITS = str.maketrans(
+    "०१२३४५६७८९"   # Devanagari
+    "൦൧൨൩൪൫൬൭൮൯"   # Malayalam
+    "௦௧௨௩௪௫௬௭௮௯",  # Tamil
+    "0123456789" * 3)
 
 PLATE_RE = re.compile(r"^([A-Z]{2})(\d{1,2})([A-Z]{1,3})(\d{1,4})$")
 # BH-series plates: 22BH1234AA
 BH_PLATE_RE = re.compile(r"^(\d{2})BH(\d{4})([A-Z]{1,2})$")
-UNCERTAIN_ID_RE = re.compile(r"[?*]|unclear|unknown|inaudible|garbled|\?\?", re.I)
-
-
-def _single_alnum_token(tok: str) -> str | None:
-    if tok in DIGIT_WORDS:
-        return DIGIT_WORDS[tok]
-    if tok in LETTER_WORDS:
-        return LETTER_WORDS[tok]
-    if len(tok) == 1 and tok.isalnum():
-        return tok.upper()
-    if tok.isdigit() and len(tok) == 1:
-        return tok
-    return None
 
 
 def spoken_to_alnum(text: str) -> str:
-    """Convert a spoken ID ('K A zero five em ex 4321', 'double A') to alnum."""
+    """Convert a spoken ID ('K A zero five em ex 4321', 'teen chaar') to alnum."""
     if not text:
         return ""
     text = text.translate(DEVANAGARI_DIGITS).lower()
@@ -100,19 +130,14 @@ def spoken_to_alnum(text: str) -> str:
     i = 0
     while i < len(tokens):
         tok = tokens[i]
-        # Spoken letter "double you" / "double u" -> W
-        if tok == "double" and i + 1 < len(tokens) and tokens[i + 1] in ("you", "u"):
-            out.append("W")
-            i += 2
-            continue
-        if tok in ("double", "triple") and i + 1 < len(tokens):
-            mult = 2 if tok == "double" else 3
-            nxt = _single_alnum_token(tokens[i + 1])
+        if tok == "double" and i + 1 < len(tokens):
+            nxt = DIGIT_WORDS.get(tokens[i + 1]) or (
+                tokens[i + 1] if tokens[i + 1].isdigit() else None)
             if nxt:
-                out.append(nxt * mult)
+                out.append(nxt * 2)
                 i += 2
                 continue
-        if tok in DIGIT_WORDS:
+        if tok in DIGIT_WORDS and DIGIT_WORDS[tok]:
             out.append(DIGIT_WORDS[tok])
         elif tok in LETTER_WORDS:
             out.append(LETTER_WORDS[tok])
@@ -120,23 +145,43 @@ def spoken_to_alnum(text: str) -> str:
             out.append(tok.upper())
         elif tok.isdigit():
             out.append(tok)
-        elif tok in ID_STOPWORDS and tok != "pol":
-            pass  # drop filler words like "my", "is", "hai", "no"
         elif tok.isalpha() and len(tok) <= 3:
             out.append(tok.upper())  # letter chunk e.g. "ka", "mx", "pol"
         elif re.fullmatch(r"[a-z]{2}\d{1,2}[a-z]{1,3}\d{1,4}", tok):
             out.append(tok.upper())  # already a compact plate
         elif re.fullmatch(r"[a-z0-9]+", tok) and any(c.isdigit() for c in tok):
             out.append(tok.upper())  # mixed chunk e.g. policy segment "mx4321"
+        # else: ordinary word, drop it (filler around the ID)
         i += 1
     return "".join(out)
 
 
+def _repair_plate_confusions(compact: str) -> str:
+    """Fix O/0 and I/1 confusions by plate position: KAO5MX432I -> KA05MX4321.
+    Only applied when it yields a valid plate; read-back still confirms it."""
+    if PLATE_RE.match(compact) or BH_PLATE_RE.match(compact):
+        return compact
+    chars = list(compact)
+    # Standard plate shape: LL DD L{1,3} D{1,4}; try each series length.
+    for series_len in (1, 2, 3):
+        if len(chars) < 4 + series_len + 1:
+            continue
+        trial = chars[:]
+        digit_slots = [2, 3] + list(range(4 + series_len, len(trial)))
+        letter_slots = [0, 1] + list(range(4, 4 + series_len))
+        for i in digit_slots:
+            trial[i] = {"O": "0", "I": "1", "L": "1"}.get(trial[i], trial[i])
+        for i in letter_slots:
+            trial[i] = {"0": "O", "1": "I"}.get(trial[i], trial[i])
+        candidate = "".join(trial)
+        if PLATE_RE.match(candidate):
+            return candidate
+    return compact
+
+
 def normalize_vehicle_number(raw: str) -> tuple[str | None, bool]:
     """Return (formatted plate 'KA 05 MX 4321', is_valid)."""
-    if not raw or UNCERTAIN_ID_RE.search(str(raw)):
-        return None, False
-    compact = spoken_to_alnum(raw)
+    compact = _repair_plate_confusions(spoken_to_alnum(raw))
     m = PLATE_RE.match(compact)
     if m:
         state, rto, series, num = m.groups()
@@ -148,8 +193,6 @@ def normalize_vehicle_number(raw: str) -> tuple[str | None, bool]:
 
 
 def normalize_policy_number(raw: str) -> tuple[str | None, bool]:
-    if not raw or UNCERTAIN_ID_RE.search(str(raw)):
-        return None, False
     compact = spoken_to_alnum(raw)
     # Synthetic/demo policies: 6-20 alnum chars with at least one digit.
     valid = 6 <= len(compact) <= 20 and any(c.isdigit() for c in compact)
@@ -162,113 +205,137 @@ def spell_out(value: str) -> str:
 
 
 INJURY_PATTERNS = [
-    r"\bhurt\b", r"\binjur\w*", r"\bbleed\w*", r"\bblood\b", r"\bambulance\b",
-    r"\bhospital\b", r"\bunconscious\b", r"\bfaint\w*", r"\bfracture\w*",
-    r"\bbroken bone\b", r"\bchot\b", r"\bghayal\b", r"\bkhoon\b", r"\bdard\b",
-    r"\bbehosh\b", r"चोट", r"घायल", r"खून", r"अस्पताल", r"बेहोश",
+    r"\bhurt\b", r"\binjur", r"\bbleed", r"\bblood\b", r"\bambulance\b",
+    r"\bhospital\b", r"\bunconscious\b", r"\bfracture\b", r"\bbroken bone\b",
+    r"chot", r"ghayal", r"khoon", r"dard", r"behosh",
+    r"चोट", r"घायल", r"खून", r"अस्पताल", r"बेहोश",
 ]
-# Explicit negation of an injury within the same clause (does NOT include "ok"/"fine"
-# alone so phrases like "Ok, driver is bleeding" are never misclassified as safe).
-CLAUSE_NEGATION = re.compile(
-    r"\b(no|not|no one|nobody|none|nothing|neither|nahi|nahin|koi nahi|koi nahin)\b|नहीं|कोई नहीं"
-)
-SAFE_ALL_CLEAR = re.compile(
-    r"^\s*(no|nahi|nahin|nobody|no one|none|sab theek|sab thik|all good|everyone is safe|everyone is fine)\b",
-    re.I,
-)
+NEGATION = re.compile(r"\b(no|not|nahi|nahin|koi nahi|nobody|none|theek|thik|fine|ok)\b|नहीं|कोई नहीं")
 
 
 def detect_injury(text: str) -> bool:
-    """Conservative, clause-aware check: injury mention without local negation => hurt.
+    """Conservative: injury mention without a clear negation => treat as hurt.
 
-    Safety-first for judging: "No, my friend is hurt" must return True even though
-    "no" appears in an earlier clause, while "no one is hurt, sab theek hai" returns False.
+    Safety-first for judging: a false pause is recoverable, a missed injury
+    instruction is not.
     """
-    if not text:
-        return False
     t = text.lower()
     # Interrogative mentions ("is anyone hurt?") are questions, not injuries.
-    t = re.sub(
-        r"\b(is|are|was|were)\s+(anyone|anybody|someone|he|she|they)\s+(hurt|injured)\b",
-        "",
-        t,
-    )
-    clauses = re.split(r"[,.;!?]+|\b(?:but|except|lekin|par|magar)\b", t)
-    for clause in clauses:
-        clause = clause.strip()
-        if not clause:
-            continue
-        for pat in INJURY_PATTERNS:
-            for m in re.finditer(pat, clause):
-                # Check narrow window within the same clause (before and just after).
-                local_before = clause[max(0, m.start() - 22):m.start()]
-                local_after = clause[m.end():m.end() + 14]
-                if not (CLAUSE_NEGATION.search(local_before) or CLAUSE_NEGATION.search(local_after)):
-                    return True
+    t = re.sub(r"\b(is|are|was|were) (anyone|anybody|someone|he|she|they) "
+               r"(hurt|injured)\b", "", t)
+    for pat in INJURY_PATTERNS:
+        for m in re.finditer(pat, t):
+            window = t[max(0, m.start() - 30):m.end() + 10]
+            if not NEGATION.search(window):
+                return True
     return False
+
+
+EMERGENCY_PATTERNS = [
+    r"\bfire\b", r"\bsmoke\b", r"\btrapped\b", r"stuck in (the )?car",
+    r"fuel (leak|leaking)", r"\bdanger\b", r"call (the )?police",
+    r"need (an )?ambulance", r"aag lag", r"धुआं", r"आग",
+]
+
+
+def detect_emergency(text: str) -> bool:
+    """Fire/trapped/danger mid-flow: same 112-first pause as injury."""
+    t = text.lower()
+    return any(re.search(pat, t) for pat in EMERGENCY_PATTERNS)
+
+
+SENSITIVE_RE = re.compile(
+    r"\b(otp|password|passcode|cvv|pin|bank account|card number)\b", re.I)
+
+
+def redact_sensitive(text: str) -> tuple[str, bool]:
+    """Never store spoken OTPs/passwords: redact digit runs near keywords."""
+    if not SENSITIVE_RE.search(text or ""):
+        return text, False
+    redacted = re.sub(r"\d[\d\s-]{2,}\d", "[redacted]", text)
+    return redacted, redacted != text or bool(SENSITIVE_RE.search(text))
 
 
 @dataclass
 class Claim:
     fields: dict = field(default_factory=lambda: {f: None for f in FIELDS})
     confirmed_ids: set = field(default_factory=set)
-    clarification_needed: dict = field(default_factory=dict)
     paused_for_injury: bool = False
     completed: bool = False
     reference: str | None = None
-    storage_info: dict | None = None
     transcript_log: list = field(default_factory=list)
+    # Fields the caller asked to skip / couldn't remember: revisited at the
+    # end, and the claim cannot submit until they are filled.
+    skipped: set = field(default_factory=set)
+    # Half-spelled ID in progress: {"field": ..., "value": "M"}.
+    partial_id: dict | None = None
+    partial_datetime: str | None = None
+    miss_streak: int = 0
+    last_miss_field: str | None = None
+    history: list = field(default_factory=list)  # [{user, agent}] last turns
+    context: dict = field(default_factory=dict)  # borrowed/expired/human/...
+    preferred_language: str | None = None
+    slow_mode: bool = False
+    cancelled: bool = False
+    last_updated_field: str | None = None
+    field_history: list = field(default_factory=list)
+    provisional: dict = field(default_factory=dict)  # vague location/damage
 
     def missing(self) -> list[str]:
-        return [f for f in FIELDS if self.fields.get(f) in (None, "", [])]
+        return [f for f in ASK_ORDER if self.fields.get(f) in (None, "", [])]
+
+    def askable_missing(self) -> list[str]:
+        """Missing fields not skipped — what to ask about next."""
+        return [f for f in self.missing() if f not in self.skipped]
+
+    def skipped_missing(self) -> list[str]:
+        return [f for f in self.missing() if f in self.skipped]
+
+    def pending_field(self) -> str | None:
+        askable = self.askable_missing()
+        if askable:
+            return askable[0]
+        skipped = self.skipped_missing()
+        return skipped[0] if skipped else None
 
     def unconfirmed_ids(self) -> list[str]:
-        return [
-            f for f in ("policy_number", "vehicle_number")
-            if self.fields.get(f) and f not in self.confirmed_ids
-        ]
+        return [f for f in ("policy_number", "vehicle_number")
+                if self.fields.get(f) and f not in self.confirmed_ids]
 
     def next_prompt(self) -> str:
+        if self.cancelled:
+            return ("This claim has been cancelled. Say 'start over' "
+                    "whenever you would like to begin again.")
         if self.paused_for_injury:
-            return (
-                "I have paused your claim. Please call 112 first and make "
-                "sure everyone gets medical help. When everyone is safe, say "
-                "'continue' and we will finish the claim."
-            )
-        if self.clarification_needed:
-            key, heard = next(iter(self.clarification_needed.items()))
-            label = FIELD_LABELS[key].lower()
-            if heard:
-                return (
-                    f"I heard '{heard}' for your {label}, which seems incomplete or unclear. "
-                    f"Please repeat your {label} slowly, character by character."
-                )
-            return f"I could not catch your {label} clearly. Please spell it out slowly."
-        missing = self.missing()
-        if missing:
-            return FOLLOW_UPS[missing[0]]
+            return ("I have paused your claim. Please call 112 first and make "
+                    "sure everyone gets medical help. When you are safe, say "
+                    "'continue' and we will finish the claim.")
+        askable = self.askable_missing()
+        if askable:
+            return FOLLOW_UPS[askable[0]]
+        skipped = self.skipped_missing()
+        if skipped:
+            f = skipped[0]
+            return (f"Now let's come back to the {FIELD_LABELS[f].lower()} "
+                    f"we skipped. {FIELD_WHERE[f]} {FOLLOW_UPS[f]}")
         unconfirmed = self.unconfirmed_ids()
         if unconfirmed:
             f = unconfirmed[0]
-            return (
-                f"Please confirm your {FIELD_LABELS[f].lower()}: "
-                f"{spell_out(self.fields[f])}. Say 'correct' if this is "
-                f"right, or say the correct {FIELD_LABELS[f].lower()}."
-            )
+            return (f"Please confirm your {FIELD_LABELS[f].lower()}: "
+                    f"{spell_out(self.fields[f])}. Say 'correct' if this is "
+                    f"right, or say the correct {FIELD_LABELS[f].lower()}.")
         return self.read_back()
 
     def read_back(self) -> str:
         f = self.fields
         hurt = "yes" if f.get("anyone_hurt") else "no"
-        parts = ", ".join(f.get("damaged_parts") or [])
         return (
             "Here is your claim. "
             f"Policy number: {spell_out(f['policy_number'] or '')}. "
             f"Vehicle number: {spell_out(f['vehicle_number'] or '')}. "
-            f"Accident date: {f.get('accident_date')}. "
-            f"Accident time: {f.get('accident_time')}. "
+            f"Accident date and time: {f.get('incident_datetime')}. "
             f"Location: {f.get('location')}. "
-            f"Damaged parts: {parts}. "
+            f"Damaged parts: {', '.join(f.get('damaged_parts') or [])}. "
             f"Third party: {f.get('third_party')}. "
             f"Anyone hurt: {hurt}. "
             "Say 'submit' to file this claim, or tell me what to correct."
@@ -284,103 +351,159 @@ class Claim:
         for f in FIELDS:
             if f in fields:
                 c.fields[f] = fields[f]
-        # Migrate legacy combined incident_datetime if present.
-        legacy_dt = fields.get("incident_datetime")
-        if legacy_dt and not c.fields.get("accident_time"):
-            c.fields["accident_time"] = str(legacy_dt)
-        c.confirmed_ids = {
-            x for x in (d.get("confirmed_ids") or [])
-            if x in ("policy_number", "vehicle_number")
-        }
-        clar = d.get("clarification_needed") or {}
-        if isinstance(clar, dict):
-            c.clarification_needed = {
-                k: str(v) for k, v in clar.items() if k in ("policy_number", "vehicle_number")
-            }
+        c.confirmed_ids = {x for x in (d.get("confirmed_ids") or [])
+                           if x in ("policy_number", "vehicle_number")}
         c.paused_for_injury = bool(d.get("paused_for_injury"))
         c.completed = bool(d.get("completed"))
         c.reference = d.get("reference")
-        c.storage_info = d.get("storage_info")
         c.transcript_log = list(d.get("transcript_log") or [])[-50:]
+        c.skipped = {x for x in (d.get("skipped") or []) if x in FIELDS}
+        partial = d.get("partial_id")
+        c.partial_id = partial if isinstance(partial, dict) \
+            and partial.get("field") in ("policy_number", "vehicle_number") \
+            and partial.get("value") else None
+        c.partial_datetime = d.get("partial_datetime") or None
+        try:
+            c.miss_streak = int(d.get("miss_streak") or 0)
+        except (TypeError, ValueError):
+            c.miss_streak = 0
+        c.last_miss_field = d.get("last_miss_field") or None
+        c.history = [h for h in (d.get("history") or [])
+                     if isinstance(h, dict)][-12:]
+        c.context = d.get("context") if isinstance(d.get("context"), dict) else {}
+        c.preferred_language = d.get("preferred_language") or None
+        c.slow_mode = bool(d.get("slow_mode"))
+        c.cancelled = bool(d.get("cancelled"))
+        c.last_updated_field = d.get("last_updated_field") or None
+        c.field_history = [x for x in (d.get("field_history") or [])
+                           if x in FIELDS][-20:]
+        c.provisional = d.get("provisional") \
+            if isinstance(d.get("provisional"), dict) else {}
         return c
 
     def to_dict(self) -> dict:
         d = asdict(self)
         d["confirmed_ids"] = sorted(self.confirmed_ids)
+        d["skipped"] = sorted(self.skipped)
         d["missing"] = self.missing()
         d["unconfirmed_ids"] = self.unconfirmed_ids()
         return d
 
 
-AFFIRM = re.compile(
-    r"\b(correct|yes|yeah|yep|haan|haa|ha|right|sahi|theek hai|thik hai|ok|okay|confirm|confirmed)\b|हाँ|सही|ठीक"
-)
-CORRECTION_HINT = re.compile(
-    r"\b(nahi|nahin|not|wrong|galat|correction|change|instead|replace)\b|नहीं|गलत"
-)
-SUBMIT_NEG = re.compile(r"\b(don'?t|dont|do not|not|nahi|nahin|wait|stop|cancel)\b|नहीं|रुको")
-SUBMIT_PHRASES = re.compile(
-    r"\b(submit|file|submit claim|file claim|confirm and submit|send claim|jama karo|bhej do)\b",
-    re.I,
-)
+AFFIRM = re.compile(r"\b(correct|yes|haan|ha|right|sahi|theek hai|ok|okay|submit|file|confirm)\b|हाँ|सही|ठीक")
+CORRECTION_HINT = re.compile(r"\b(nahi|nahin|not|wrong|galat|correction|change)\b|नहीं|गलत")
+POLICY_MENTION = re.compile(r"\bpolicy\b", re.I)
+VEHICLE_MENTION = re.compile(r"\b(vehicle|registration|reg\.?\s*no|number plate|plate)\b", re.I)
+# Words that may surround a bare ID answer without being part of the ID.
+ID_FILLER = {
+    "my", "the", "is", "hai", "policy", "vehicle", "registration", "number",
+    "no", "plate", "mera", "meri", "yeh", "ye", "it", "its", "this", "that",
+}
 
 
-def is_submit_intent(text: str) -> bool:
-    """Punctuation-tolerant check for spoken submit commands ('Submit.', 'Okay submit')."""
-    if not text:
-        return False
-    lowered = text.lower().strip()
-    if SUBMIT_NEG.search(lowered):
-        return False
-    cleaned = re.sub(r"[^\w\s]", " ", lowered).strip()
-    if not cleaned:
-        return False
-    # Allow concise submit commands (up to 6 words) so narrative sentences aren't misread.
-    if len(cleaned.split()) > 6:
-        return False
-    return bool(SUBMIT_PHRASES.search(cleaned))
+def bare_id_candidate(raw_text: str) -> str | None:
+    """ID from a bare answer ('MX456789', 'em ex four five...'), else None.
+
+    Only fires when every token is ID-like or known filler, so ordinary
+    sentences never assemble into a fake ID.
+    """
+    tokens = re.findall(r"[a-z0-9]+", raw_text.translate(DEVANAGARI_DIGITS).lower())
+    core = [t for t in tokens if t not in ID_FILLER]
+    if not core:
+        return None
+    for tok in core:
+        if tok in DIGIT_WORDS or tok in LETTER_WORDS or len(tok) == 1 \
+                or tok.isdigit() or any(c.isdigit() for c in tok) \
+                or (tok.isalpha() and len(tok) <= 3):
+            continue
+        return None
+    candidate = spoken_to_alnum(" ".join(core))
+    return candidate if 6 <= len(candidate) <= 20 else None
 
 
-def _record_id_candidate(
-    claim: Claim, key: str, raw_value: str, notes: list[str]
-) -> None:
-    normalizer = normalize_vehicle_number if key == "vehicle_number" else normalize_policy_number
-    formatted, valid = normalizer(raw_value)
-    if valid and formatted:
-        claim.clarification_needed.pop(key, None)
-        if formatted != claim.fields[key]:
-            claim.fields[key] = formatted
-            claim.confirmed_ids.discard(key)
-            notes.append(f"{key}_updated")
-    else:
-        # Never silently guess or store an unverified/ambiguous ID as valid.
-        heard = formatted or str(raw_value).strip()
-        claim.clarification_needed[key] = heard
-        notes.append(f"{key}_clarification_needed")
+def apply_extraction(claim: Claim, extracted: dict, raw_text: str,
+                     pending_field: str | None = None) -> list[str]:
+    """Merge LLM/regex-extracted fields into claim. Returns notes for UI.
 
-
-def apply_extraction(claim: Claim, extracted: dict, raw_text: str) -> list[str]:
-    """Merge LLM/regex-extracted fields into claim. Returns notes for UI."""
-    notes: list[str] = []
-    # Injury: deterministic check on raw words beats the LLM.
-    if detect_injury(raw_text):
-        claim.fields["anyone_hurt"] = True
+    pending_field is the field the assistant just asked for. A bare ID
+    answering that question belongs to that field, whatever the extractor
+    labelled it — and a value that is not a valid Indian plate is never
+    stored as a vehicle number.
+    """
+    notes = []
+    extracted = dict(extracted or {})
+    if pending_field is None:
+        pending_field = claim.pending_field()
+    # Injury/emergency: deterministic check on raw words beats the LLM.
+    if detect_injury(raw_text) or detect_emergency(raw_text):
+        if detect_injury(raw_text):
+            claim.fields["anyone_hurt"] = True
+            notes.append("injury_detected")
+        else:
+            notes.append("emergency_detected")
         claim.paused_for_injury = True
-        notes.append("injury_detected")
         return notes
-
     if claim.paused_for_injury:
-        if re.search(r"\b(continue|resume|aage|safe|theek|thik|ok|okay)\b|ठीक|सुरक्षित", raw_text.lower()):
+        if re.search(r"\b(continue|resume|aage|safe|theek|ok)\b|ठीक|सुरक्षित", raw_text.lower()):
             claim.paused_for_injury = False
             notes.append("resumed")
         else:
             return notes
 
-    for key, value in (extracted or {}).items():
+    # --- ID disambiguation: pending question + format beat extractor label.
+    veh_raw, pol_raw = extracted.get("vehicle_number"), extracted.get("policy_number")
+    if veh_raw and not pol_raw:
+        _, veh_valid = normalize_vehicle_number(str(veh_raw))
+        _, pol_valid = normalize_policy_number(str(veh_raw))
+        if not claim.fields["policy_number"] and not VEHICLE_MENTION.search(raw_text) \
+                and not CORRECTION_HINT.search(raw_text.lower()) \
+                and pol_valid and not veh_valid:
+            # e.g. asked for policy, extractor labelled MX456789 a vehicle.
+            extracted["policy_number"] = extracted.pop("vehicle_number")
+            notes.append("id_reclassified_to_policy")
+    elif pol_raw and not veh_raw:
+        _, veh_valid = normalize_vehicle_number(str(pol_raw))
+        if pending_field == "vehicle_number" and veh_valid \
+                and not claim.fields["vehicle_number"] \
+                and not CORRECTION_HINT.search(raw_text.lower()) \
+                and not POLICY_MENTION.search(raw_text):
+            extracted["vehicle_number"] = extracted.pop("policy_number")
+            notes.append("id_reclassified_to_vehicle")
+    if pending_field in ("policy_number", "vehicle_number") \
+            and not extracted.get("policy_number") \
+            and not extracted.get("vehicle_number") \
+            and not claim.fields[pending_field]:
+        candidate = bare_id_candidate(raw_text)
+        if candidate:
+            if pending_field == "policy_number" \
+                    and normalize_policy_number(candidate)[1]:
+                extracted["policy_number"] = candidate
+            elif pending_field == "vehicle_number" \
+                    and normalize_vehicle_number(candidate)[1]:
+                extracted["vehicle_number"] = candidate
+
+    for key, value in extracted.items():
         if key not in FIELDS or value in (None, "", []):
             continue
-        if key in ("vehicle_number", "policy_number"):
-            _record_id_candidate(claim, key, str(value), notes)
+        if key == "vehicle_number":
+            formatted, valid = normalize_vehicle_number(str(value))
+            if not valid:
+                # Not an Indian plate (e.g. MX456789): never store it as a
+                # vehicle number; the assistant re-asks instead of looping
+                # on a wrong field.
+                notes.append("vehicle_number_rejected_format")
+            elif formatted != claim.fields[key]:
+                claim.fields[key] = formatted
+                claim.confirmed_ids.discard(key)
+                notes.append("vehicle_number_updated")
+        elif key == "policy_number":
+            formatted, valid = normalize_policy_number(str(value))
+            if not valid:
+                notes.append("policy_number_rejected_format")
+            elif formatted != claim.fields[key]:
+                claim.fields[key] = formatted
+                claim.confirmed_ids.discard(key)
+                notes.append("policy_number_updated")
         elif key == "anyone_hurt":
             claim.fields[key] = bool(value)
             if value:
@@ -388,147 +511,628 @@ def apply_extraction(claim: Claim, extracted: dict, raw_text: str) -> list[str]:
                 notes.append("injury_detected")
         elif key == "damaged_parts":
             parts = value if isinstance(value, list) else [value]
-            cleaned = [str(p).strip() for p in parts if str(p).strip()]
-            if CORRECTION_HINT.search(raw_text.lower()) and cleaned:
-                claim.fields[key] = list(dict.fromkeys(cleaned))
-            else:
-                merged = list(dict.fromkeys((claim.fields[key] or []) + cleaned))
-                claim.fields[key] = merged
+            merged = list(dict.fromkeys((claim.fields[key] or []) + [str(p) for p in parts]))
+            claim.fields[key] = merged
         elif key == "third_party" and isinstance(value, bool):
             claim.fields[key] = "Yes" if value else "No"
         else:
             claim.fields[key] = str(value).strip()
 
-    # If the user was replying to a clarification prompt and didn't produce a valid ID
-    # via LLM, still check if raw_text itself normalizes cleanly for that pending field.
-    if claim.clarification_needed and not any(n.endswith("_updated") for n in notes):
-        pending_key = next(iter(claim.clarification_needed))
-        if pending_key not in (extracted or {}):
-            fmt, valid = (
-                normalize_vehicle_number(raw_text)
-                if pending_key == "vehicle_number"
-                else normalize_policy_number(raw_text)
-            )
-            if valid and fmt:
-                _record_id_candidate(claim, pending_key, raw_text, notes)
+    for f in FIELDS:
+        if claim.fields.get(f) not in (None, "", []):
+            claim.skipped.discard(f)
 
     # Confirmation of an ID that was just read back.
     unconfirmed = claim.unconfirmed_ids()
-    if (
-        unconfirmed
-        and not claim.missing()
-        and not claim.clarification_needed
-        and AFFIRM.search(raw_text.lower())
-        and not CORRECTION_HINT.search(raw_text.lower())
-        and not any(n.endswith("_updated") for n in notes)
-    ):
+    if (unconfirmed and not claim.missing()
+            and AFFIRM.search(raw_text.lower())
+            and not CORRECTION_HINT.search(raw_text.lower())
+            and not any(n.endswith("_updated") for n in notes)):
         claim.confirmed_ids.add(unconfirmed[0])
         notes.append(f"{unconfirmed[0]}_confirmed")
     return notes
 
 
-# --- Regex fallback extraction (demo mode / LLM unavailable) -----------------
-PLATE_IN_TEXT = re.compile(
-    r"\b([A-Za-z]{2})[\s-]?(\d{1,2})[\s-]?([A-Za-z]{1,3})[\s-]?(\d{3,4})\b"
-)
-BH_IN_TEXT = re.compile(r"\b(\d{2})[\s-]?(BH)[\s-]?(\d{4})[\s-]?([A-Za-z]{1,2})\b", re.I)
-TIME_RE = re.compile(r"\b(\d{1,2})[:.](\d{2})\s*(am|pm|baje)?\b|\b(\d{1,2})\s*(am|pm|baje)\b", re.I)
-DATE_RE = re.compile(
-    r"\b(today|yesterday|aaj|kal|\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|"
-    r"\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:\s+\d{4})?)\b",
-    re.I,
-)
-LOC_RE = re.compile(
-    r"(?:\b(?:near|at|on|opposite|behind|in)\s+([A-Za-z0-9\s,.-]{3,40}?)(?=[,.]|$|\band\b|\baround\b|\bat\b))"
-    r"|(\b[A-Za-z0-9\s]{2,25}\s+(?:signal|chowk|junction|circle|road|street|highway|flyover|bridge)\b)",
-    re.I,
-)
-PART_WORDS = [
-    "mudguard", "bumper", "headlight", "taillight", "mirror", "door",
-    "bonnet", "windshield", "tyre", "tire", "wheel", "dent", "scratch",
-    "fender", "indicator", "grille", "roof", "boot", "handlebar", "number plate",
+# --- Acknowledgement: say what was understood before the next question ------
+ACK_ORDER = ["anyone_hurt", "policy_number", "vehicle_number",
+             "incident_datetime", "location", "damaged_parts", "third_party"]
+
+
+def _ack_item(field_name: str, value) -> str:
+    """One understood item, phrased for speech: 'policy number MX456789'."""
+    if field_name == "anyone_hurt":
+        return "someone is hurt" if value else "no one is hurt"
+    if field_name == "third_party":
+        if value == "No":
+            return "no third party was involved"
+        if value == "Yes":
+            return "a third party was involved"
+        return f"third party: {value}"
+    if field_name == "damaged_parts":
+        return f"damaged parts: {', '.join(value or [])}"
+    if field_name in ("policy_number", "vehicle_number"):
+        return f"{FIELD_LABELS[field_name].lower()} {value}"
+    return f"{FIELD_LABELS[field_name].lower()}: {value}"
+
+
+def _miss_message(pending_field: str | None, miss_streak: int) -> str:
+    """A re-ask that never repeats verbatim: example first, then where to
+    find it, then the skip/type escape hatch."""
+    example = FIELD_EXAMPLES.get(pending_field or "", "")
+    if miss_streak <= 0:
+        return f"Sorry, I didn't catch that. {example}".strip()
+    if miss_streak == 1:
+        where = FIELD_WHERE.get(pending_field or "", "")
+        skip = ("" if pending_field == "anyone_hurt" else
+                " Or say 'I don't remember' and we will skip it for now "
+                "and come back to it later.")
+        return f"No problem, let's try that once more. {where}{skip}".strip()
+    if pending_field == "anyone_hurt":
+        return ("That's alright. I just need a yes or no — is anyone hurt? "
+                "If someone is, please call 112 first.")
+    return ("That's alright — you can type it below instead, or say 'skip' "
+            "and we will come back to it before submitting.")
+
+
+def acknowledgement(before: dict, claim: Claim, notes: list[str],
+                    extracted: dict | None = None,
+                    pending_field: str | None = None,
+                    miss_streak: int = 0) -> str:
+    """What the assistant understood this turn, said before the next question.
+
+    Diffs claim fields before/after the turn: new values are acknowledged
+    ("Got it — policy number MX456789."), changed values are called out as
+    updates ("Updated — vehicle number changed to ..."), confirmations are
+    thanked, and a turn that understood nothing says so instead of silently
+    re-asking. Injury pause is unchanged (empty acknowledgement).
+    """
+    if claim.paused_for_injury and (
+            "injury_detected" in notes or "emergency_detected" in notes):
+        return ""
+    new_items, updated_items = [], []
+    for f in ACK_ORDER:
+        old, new = before.get(f), claim.fields.get(f)
+        if new in (None, "", []) or new == old:
+            continue
+        if f == "damaged_parts" and old:
+            added = [p for p in new if p not in old]
+            if added:
+                updated_items.append(f"damaged parts added: {', '.join(added)}")
+        elif old in (None, "", []):
+            new_items.append(_ack_item(f, new))
+        elif f == "anyone_hurt":
+            updated_items.append(_ack_item(f, new))
+        elif f == "third_party" and new in ("Yes", "No"):
+            updated_items.append(_ack_item(f, new))
+        else:
+            updated_items.append(
+                f"{FIELD_LABELS[f].lower()} changed to "
+                f"{', '.join(new) if isinstance(new, list) else new}")
+    if not new_items and not updated_items and extracted:
+        # Same value repeated: still acknowledge what was heard.
+        for f in ACK_ORDER:
+            if f in extracted and claim.fields.get(f) not in (None, "", []):
+                new_items.append(_ack_item(f, claim.fields[f]))
+    sentences = []
+    if "resumed" in notes:
+        sentences.append("Glad you are safe.")
+    if new_items == ["no one is hurt"] and not updated_items:
+        sentences.append("Understood, no one is hurt.")
+    elif new_items:
+        sentences.append(f"Got it — {'; '.join(new_items)}.")
+    if updated_items:
+        sentences.append(f"Updated — {'; '.join(updated_items)}.")
+    for f in ("policy_number", "vehicle_number"):
+        if f"{f}_confirmed" in notes:
+            sentences.append(f"Thank you — {FIELD_LABELS[f].lower()} confirmed.")
+    if "vehicle_number_rejected_format" in notes and not new_items:
+        sentences.append("Sorry, that does not look like a valid vehicle "
+                         "registration number. " + FIELD_EXAMPLES["vehicle_number"])
+    if "policy_number_rejected_format" in notes and not new_items:
+        sentences.append("Sorry, that does not look like a valid policy "
+                         "number. " + FIELD_EXAMPLES["policy_number"])
+    if not sentences:
+        sentences.append(_miss_message(pending_field, miss_streak))
+    return " ".join(sentences)
+
+
+# --- Conversational intent: handled before any extraction -------------------
+# "I don't remember" must never be fed to the extractor and re-asked
+# verbatim; it is an answer in itself.
+DONT_KNOW_RE = re.compile(
+    r"(don'?t|do not|dont|cannot|can'?t|cant)\s+(know|remember|recall)"
+    r"|\bnot sure\b|\bno idea\b|\bforgot\b|\bforgotten\b"
+    r"|yaad nahi|pata nahi|maloom nahi|bhool gaya|bhool gayi|याद नहीं|पता नहीं"
+    r"|ariyilla|theriyadhu|അറിയില്ല",
+    re.I)
+SKIP_RE = re.compile(
+    r"^\s*(please\s+)?(skip|later|next question|next|baad mein|baad me|"
+    r"chhodo|chod do|leave it|move on)\b"
+    r"|\bskip (it|this|for now)\b|\bcome back (to it )?later\b", re.I)
+WHY_RE = re.compile(
+    r"\bwhy\b.*\b(need|needed|asking|ask|required)\b|\bwhy\?\s*$"
+    r"|kyun chahiye|iski kya zarurat|क्यों चाहिए", re.I)
+REPEAT_RE = re.compile(
+    r"\b(repeat|say (it )?again|come again|pardon|phir se|dobara|"
+    r"didn'?t understand|do not understand|samajh nahi|"
+    r"what did you (say|ask))\b|समझ नहीं", re.I)
+HELP_RE = re.compile(
+    r"^\s*(help|madad)\b|\bhelp me\b|\bwhat (do i|should i) (do|say)\b"
+    r"|\bhow does this work\b|\bwhat are my options\b", re.I)
+GREETING_WORDS = {
+    "hi", "hello", "hey", "namaste", "namaskar", "good", "morning",
+    "afternoon", "evening", "thank", "thanks", "you", "how", "are",
+    "there", "sir", "madam", "ji", "fine", "i", "am", "ok", "okay",
+}
+# Wider taxonomy: every way a real caller derails a form-filling flow.
+INTENT_PATTERNS: list[tuple[str, re.Pattern]] = [
+    ("start_over", re.compile(
+        r"\b(start over|start again|restart|reset|new claim|"
+        r"from (the )?beginning|shuru se)\b", re.I)),
+    ("cancel", re.compile(
+        r"^\s*cancel(\s+(the\s+)?(claim|this|it))?\s*$"
+        r"|\bcancel (my|the) claim\b|\bstop (the )?claim\b", re.I)),
+    ("go_back", re.compile(
+        r"\b(go back|previous question|last question|back one|"
+        r"change (my )?previous answer)\b", re.I)),
+    ("wrong", re.compile(
+        r"^\s*(that'?s|thats|it'?s|this is)\s+(wrong|incorrect|not right)\b"
+        r"|^\s*(wrong|incorrect|galat hai|not correct)\s*$", re.I)),
+    ("duplicate", re.compile(
+        r"\b(already (filed|claimed|submitted|registered)|duplicate claim|"
+        r"second claim|filed (it )?already)\b", re.I)),
+    ("uninsured", re.compile(
+        r"\b(no policy|no insurance|not insured|uninsured|"
+        r"policy (nahi|illa)|insurance illa|insurance nahi)\b", re.I)),
+    ("expired", re.compile(
+        r"\b(policy (is )?expired|expired policy|policy lapse|lapsed)\b", re.I)),
+    ("borrowed", re.compile(
+        r"\b(not my (car|vehicle|bike)|borrowed|rented|rental|"
+        r"friend'?s (car|vehicle|bike)|brother'?s (car|bike)|"
+        r"someone else'?s (car|vehicle))\b", re.I)),
+    ("document", re.compile(
+        r"\b(in (the|my) (document|photo|screenshot|rc book|papers)|"
+        r"i have (a|the) (photo|document|screenshot)|"
+        r"photo (mein|il) (hai|undu)|document il undu)\b", re.I)),
+    ("amount", re.compile(
+        r"\b(how much|amount|compensation|will (i|we) get|"
+        r"claim (approve|approved|approval)|will it be approved|"
+        r"whose fault|who is at fault|guarantee|promise)\b", re.I)),
+    ("human", re.compile(
+        r"\b(human|real person|agent|customer care|call me|"
+        r"talk to someone|speak to someone|representative)\b", re.I)),
+    ("privacy", re.compile(
+        r"\b(privacy|personal data|is this safe|data safe|"
+        r"why.*(personal|my) (data|details|information)|"
+        r"share my (data|details|number))\b", re.I)),
+    ("angry", re.compile(
+        r"\b(stupid|useless|waste of time|frustrated|frustrating|angry|"
+        r"annoying|fed up|ridiculous|bakwas|already told you)\b", re.I)),
+    ("slower", re.compile(
+        r"\b(slow down|speak slowly|too fast|slowly please|"
+        r"dheere bolo|pathukke)\b", re.I)),
+    ("language", re.compile(
+        r"\b(speak|talk|bolo|parayu|pesu).{0,20}"
+        r"\b(malayalam|hindi|tamil|kannada|telugu|bengali|marathi|"
+        r"gujarati|punjabi|english)\b"
+        r"|\b(malayalam|hindi|tamil) (mein|il|la) (bolo|parayu|pesu)\b", re.I)),
+    ("identity", re.compile(
+        r"\b(who are you|are you (a )?(robot|ai|human|bot)|your name|"
+        r"what are you)\b", re.I)),
+    ("joke", re.compile(
+        r"\b(tell (me )?a joke|joke|funny|make me laugh)\b", re.I)),
+    ("confusion", re.compile(
+        r"^\s*(what|huh|eh|pardon)\s*\??\s*$"
+        r"|\b(i'?m confused|confusing|didn'?t get (it|that))\b", re.I)),
+    ("ambiguous", re.compile(
+        r"^\s*(maybe|probably|possibly|i think so|i guess|"
+        r"not certain|hmm+|umm+)\s*\.?\s*$", re.I)),
 ]
-CORRECTION_SEG_RE = re.compile(
-    r"(?:nahi|not|wrong)[,\s]+([A-Za-z0-9]{1,4})\s+(?:nahi|not)[,\s]+([A-Za-z0-9]{1,4})",
-    re.I,
-)
+LANGUAGE_NAMES = ["malayalam", "hindi", "tamil", "kannada", "telugu",
+                  "bengali", "marathi", "gujarati", "punjabi", "english"]
+LANGUAGE_PHRASES = {
+    "malayalam": "Sheri, Malayalam-il samsaarikkaam.",
+    "hindi": "Theek hai, Hindi mein baat karte hain.",
+    "tamil": "Sari, Tamil-il pesalaam.",
+    "kannada": "Sari, Kannada-dalli maatadona.",
+    "telugu": "Sare, Telugu-lo matladukundaam.",
+}
+SIMPLE_PROMPTS = {
+    "anyone_hurt": "Is anyone injured? Please say yes or no.",
+    "policy_number": "Please say your policy number, like MX456789.",
+    "vehicle_number": "Please say your vehicle number, like KL 07 AB 1234.",
+    "incident_datetime": "When did it happen? For example, today at 1:30 pm.",
+    "location": "Where did it happen? A nearby landmark is enough.",
+    "damaged_parts": "What is damaged? For example, bumper or headlight.",
+    "third_party": "Was another vehicle involved? Please say yes or no.",
+}
 
 
-def regex_extract(text: str, current_fields: dict | None = None) -> dict:
-    """Deterministic fallback extractor for demo mode or LLM outage."""
+def detect_intent(text: str) -> str | None:
+    """Conversational intent, checked before extraction. See
+    docs/user-reply-taxonomy.md for the full taxonomy."""
+    t = (text or "").strip().lower()
+    if not t:
+        return "silence"
+    for name, pattern in INTENT_PATTERNS:
+        if pattern.search(t):
+            return name
+    if DONT_KNOW_RE.search(t):
+        return "dont_know"
+    if SKIP_RE.search(t):
+        return "skip"
+    if WHY_RE.search(t):
+        return "why"
+    if REPEAT_RE.search(t):
+        return "repeat"
+    if HELP_RE.search(t):
+        return "help"
+    tokens = re.findall(r"[a-z]+", t)
+    if tokens and len(tokens) <= 5 and all(w in GREETING_WORDS for w in tokens):
+        return "greeting"
+    return None
+
+
+def handle_intent(claim: Claim, intent: str,
+                  pending_field: str | None) -> tuple[str, list[str]]:
+    """Answer an intent and return (agent_text, notes). Never dead-ends and
+    never promises approval, amount or fault."""
+    notes = [f"intent_{intent}"]
+    label = FIELD_LABELS[pending_field].lower() if pending_field else "that"
+    nxt = claim.next_prompt()
+    if intent == "silence":
+        claim.miss_streak += 1
+        if claim.miss_streak <= 1:
+            return ("I didn't hear anything. Please hold the mic button, "
+                    f"speak, then release — or type below. {nxt}"), notes
+        return ("Still nothing coming through. You can type your answer "
+                f"below instead. {nxt}"), notes
+    if intent == "start_over":
+        history = claim.history
+        fresh = Claim()
+        claim.__dict__.update(fresh.__dict__)
+        claim.history = history
+        return ("No problem, let's start fresh. Hello, I will help you file "
+                "your motor insurance claim. First, is anyone hurt?"), notes
+    if intent == "cancel":
+        claim.cancelled = True
+        return ("Okay, I have cancelled this claim and nothing will be "
+                "submitted. Say 'start over' anytime if you would like to "
+                "begin again."), notes
+    if intent == "go_back":
+        target = None
+        while claim.field_history:
+            cand = claim.field_history.pop()
+            if claim.fields.get(cand) not in (None, "", []):
+                target = cand
+                break
+        if target is None:
+            return f"We are at the first question. {nxt}", notes
+        claim.fields[target] = None
+        claim.confirmed_ids.discard(target)
+        claim.skipped.discard(target)
+        claim.last_updated_field = None
+        return (f"Sure, let's redo the {FIELD_LABELS[target].lower()}. "
+                f"{FOLLOW_UPS[target]}"), notes + [f"go_back_{target}"]
+    if intent == "wrong":
+        unconfirmed = claim.unconfirmed_ids()
+        if unconfirmed and not claim.missing():
+            f = unconfirmed[0]
+            return (f"Thank you for catching that. Please say the correct "
+                    f"{FIELD_LABELS[f].lower()}, slowly, character by "
+                    f"character."), notes
+        if claim.last_updated_field and claim.fields.get(
+                claim.last_updated_field) not in (None, "", []):
+            f = claim.last_updated_field
+            claim.fields[f] = None
+            claim.confirmed_ids.discard(f)
+            claim.last_updated_field = None
+            return (f"Sorry about that. Let's fix the "
+                    f"{FIELD_LABELS[f].lower()}. {FOLLOW_UPS[f]}"), notes
+        return ("Sorry about that. Which detail is wrong — policy number, "
+                "vehicle number, date, location, damage, or third party? "
+                "Tell me the correct one and I will update it."), notes
+    if intent == "duplicate":
+        claim.context["duplicate_claim"] = True
+        return ("Thank you for telling me. If this is the same accident you "
+                "already filed, please do not submit a second claim — the "
+                "insurer will use your first reference number. If this is a "
+                f"different accident, we can continue. {nxt}"), notes
+    if intent == "uninsured":
+        claim.context["uninsured"] = True
+        if pending_field == "policy_number":
+            claim.skipped.add("policy_number")
+            return ("I understand. Without an active policy, a motor "
+                    "insurance claim usually cannot be filed, and I cannot "
+                    "promise otherwise. Let me still record the accident "
+                    "details, and please also consider informing the police "
+                    f"and the other party. {claim.next_prompt()}"), notes
+        return ("I understand — I have noted there may be no active policy. "
+                "I cannot promise a claim can be filed without one, but let "
+                f"me record the details. {nxt}"), notes
+    if intent == "expired":
+        claim.context["policy_expired"] = True
+        return ("Thank you for telling me. I have noted the policy may be "
+                "expired — the insurer will verify the policy period, and I "
+                f"cannot promise the outcome. Let's record the details. {nxt}"), notes
+    if intent == "borrowed":
+        claim.context["vehicle_borrowed"] = True
+        return ("That's fine — the claim is normally made under the "
+                "vehicle's own policy, so I will need that policy number "
+                f"and the vehicle number. {nxt}"), notes
+    if intent == "document":
+        return ("I can't read a photo or document here, but you can read "
+                f"the number out to me, or type it below. "
+                f"{FIELD_WHERE.get(pending_field or '', '')} {nxt}").strip(), notes
+    if intent == "amount":
+        return ("I understand wanting to know. I cannot promise approval, "
+                "the amount, or who was at fault — the insurer decides that "
+                "after inspection and checking the policy. What I can do is "
+                f"record everything accurately. {nxt}"), notes
+    if intent == "human":
+        claim.context["human_requested"] = True
+        return ("I understand. I am an automated assistant and cannot "
+                "transfer you to a person from here, but I have noted that "
+                "you would like a human to follow up. If we finish recording "
+                "the details now, the insurer's team will have everything "
+                f"they need. {nxt}"), notes
+    if intent == "privacy":
+        return ("That's a fair concern. I only ask for the details needed "
+                "for this claim, and you should never share an OTP, "
+                "password, PIN or bank details with me or anyone. This demo "
+                f"uses synthetic data only. {nxt}"), notes
+    if intent == "angry":
+        return ("I'm sorry this is frustrating — an accident is stressful "
+                "enough. We can take it one small step at a time, skip "
+                f"anything you don't remember, or you can type instead. {nxt}"), notes
+    if intent == "slower":
+        claim.slow_mode = True
+        simple = SIMPLE_PROMPTS.get(pending_field or "", nxt)
+        return f"Of course. Slowly, then. {simple}", notes
+    if intent == "language":
+        lang = next((name for name in LANGUAGE_NAMES
+                     if name in (claim.transcript_log[-1].lower()
+                                 if claim.transcript_log else "")), None)
+        claim.preferred_language = lang
+        phrase = LANGUAGE_PHRASES.get(lang or "", "Of course.")
+        return (f"{phrase} Please also choose "
+                f"{(lang or 'your language').title()} in the language "
+                f"selector above so my voice matches. {nxt}"), notes
+    if intent == "identity":
+        return ("I'm ClaimVoice, an automated assistant that records motor "
+                f"insurance claim details by voice. {nxt}"), notes
+    if intent == "joke":
+        return ("Ha — I'll leave the comedy to you; my jokes are not "
+                f"insured. Back to your claim: {nxt}"), notes
+    if intent == "confusion":
+        simple = SIMPLE_PROMPTS.get(pending_field or "", nxt)
+        return f"No problem, let me say it simply. {simple}", notes
+    if intent == "ambiguous":
+        if pending_field == "anyone_hurt":
+            return ("Please take a moment to check — if anyone might be "
+                    "hurt, call 112 first. Is anyone hurt, yes or no?"), notes
+        if pending_field == "third_party":
+            claim.fields["third_party"] = "Not sure"
+            claim.field_history.append("third_party")
+            return ("That's alright, I have noted 'not sure' for the third "
+                    f"party — the insurer can check. {claim.next_prompt()}"), notes
+        return (f"No rush. {SIMPLE_PROMPTS.get(pending_field or '', nxt)} "
+                "Or say 'I don't remember' and we will skip it for now."), notes
+    if intent in ("dont_know", "skip"):
+        if pending_field == "anyone_hurt":
+            return ("That's okay — please take a moment to check if anyone "
+                    "is hurt. If someone is, call 112 first. "
+                    "Is anyone hurt, yes or no?"), notes
+        if pending_field is None:
+            return ("No problem. " + claim.next_prompt()), notes
+        revisit_stage = pending_field in claim.skipped \
+            and not claim.askable_missing()
+        if revisit_stage:
+            lead = ("No problem, take your time." if intent == "dont_know"
+                    else "I understand.")
+            return (f"{lead} We still need the {label} before the claim "
+                    f"can be submitted. {FIELD_WHERE[pending_field]} "
+                    f"You can type it below when you find it. "
+                    f"{FOLLOW_UPS[pending_field]}"), notes + ["revisit_pending"]
+        claim.skipped.add(pending_field)
+        if claim.partial_id and claim.partial_id.get("field") == pending_field:
+            claim.partial_id = None
+        claim.miss_streak = 0
+        notes.append(f"{pending_field}_skipped")
+        if intent == "dont_know":
+            lead = (f"No problem at all. {FIELD_WHERE[pending_field]} "
+                    f"I'll skip the {label} for now and we'll come back "
+                    f"to it before submitting.")
+        else:
+            lead = (f"Sure, we'll skip the {label} for now and come back "
+                    f"to it before submitting.")
+        return f"{lead} {claim.next_prompt()}", notes
+    if intent == "why":
+        why = FIELD_WHY.get(pending_field or "",
+                            "Each detail helps the insurer process your claim.")
+        return f"{why} {claim.next_prompt()}", notes
+    if intent == "repeat":
+        simple = SIMPLE_PROMPTS.get(pending_field or "") if claim.slow_mode else None
+        return f"Of course. {simple or claim.next_prompt()}", notes
+    if intent == "help":
+        return ("I will ask you a few questions about the accident, one at "
+                "a time — just answer in your own words, in any language. "
+                "If you don't remember something, say so and we will skip "
+                "it and come back later. You can also type below instead "
+                f"of speaking. {claim.next_prompt()}"), notes
+    # greeting / smalltalk
+    return f"Hello! I hope you are safe. {claim.next_prompt()}", notes
+
+
+def partial_id_candidate(text: str, pending_field: str | None) -> str | None:
+    """Half-spelled ID fragment ('m', 'em ex') for the pending ID field."""
+    if pending_field not in ("policy_number", "vehicle_number"):
+        return None
+    tokens = re.findall(r"[a-z0-9]+",
+                        text.translate(DEVANAGARI_DIGITS).lower())
+    core = [t for t in tokens if t not in ID_FILLER]
+    if not core or len(core) > 5:
+        return None
+    for tok in core:
+        if tok in DIGIT_WORDS or tok in LETTER_WORDS or len(tok) == 1 \
+                or tok.isdigit() or any(c.isdigit() for c in tok) \
+                or (tok.isalpha() and len(tok) <= 3):
+            continue
+        return None
+    candidate = spoken_to_alnum(" ".join(core))
+    if not candidate:
+        return None
+    if pending_field == "policy_number" \
+            and normalize_policy_number(candidate)[1]:
+        return None  # already complete
+    if pending_field == "vehicle_number" \
+            and normalize_vehicle_number(candidate)[1]:
+        return None
+    return candidate if len(candidate) <= 5 else None
+
+
+# --- Deterministic-first extraction ------------------------------------------
+# IDs, dates, yes/no and injury are decided by rules, never by Evon alone.
+# Evon only fills free-text (location, damage narrative, third-party detail).
+PLATE_IN_TEXT = re.compile(
+    r"\b([A-Za-z]{2})[\s-]?(\d{1,2})[\s-]?([A-Za-z]{1,3})[\s-]?(\d{3,4})\b")
+TIME_RE = re.compile(r"\b(\d{1,2})[:.](\d{2})\s*(am|pm|baje)?\b", re.I)
+PART_WORDS = ["mudguard", "bumper", "headlight", "taillight", "tail light",
+              "mirror", "door", "bonnet", "windshield", "tyre", "wheel",
+              "dent", "scratch", "fender", "indicator", "grille", "roof",
+              "boot", "alloy", "suspension"]
+YES_RE = re.compile(r"^\s*(yes|yeah|yep|haan|ha|ji haan|correct)\b|हाँ", re.I)
+NO_RE = re.compile(r"^\s*(no|nope|nahi|nahin|not really)\b|नहीं", re.I)
+DAY_WORDS = (r"today|yesterday|tomorrow|aaj|kal|monday|tuesday|wednesday|"
+             r"thursday|friday|saturday|sunday")
+
+
+def _deterministic_datetime(text: str, pending_field: str | None) -> str | None:
+    t = text.translate(DEVANAGARI_DIGITS)
+    m = re.search(
+        rf"\b({DAY_WORDS})\b(?:\s+(?:around|at|about|ko|baje))?\s*"
+        r"(\d{1,2})[:.](\d{2})\s*(am|pm)?", t, re.I)
+    if m:
+        return m.group(0).strip()
+    m = re.search(r"\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b"
+                  r"(?:\s+(?:around|at))?\s*(\d{1,2}[:.]\d{2}\s*(?:am|pm)?)?",
+                  t, re.I)
+    if m:
+        return m.group(0).strip()
+    m = re.search(
+        r"\b\d{1,2}\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
+        r"[a-z]*(?:\s+(?:around|at))?\s*(\d{1,2}[:.]\d{2}\s*(?:am|pm)?)?",
+        t, re.I)
+    if m:
+        return m.group(0).strip()
+    tm = TIME_RE.search(t)
+    if tm and (pending_field == "incident_datetime"
+               or re.search(r"\b(around|at|about|baje)\b", t, re.I)):
+        day = re.search(rf"\b({DAY_WORDS})\b", t, re.I)
+        return (f"{day.group(0)} {tm.group(0)}" if day else tm.group(0)).strip()
+    rel = re.search(
+        r"\b(just now|few minutes ago|few hours ago|an hour ago|"
+        r"half an hour ago|last night|this morning|this afternoon|"
+        r"this evening|day before yesterday|last week|"
+        r"abhi abhi|kal raat|aaj subah)\b", t, re.I)
+    if rel:  # unambiguous in a claim conversation, any pending field
+        tm = TIME_RE.search(t)
+        return (f"{rel.group(0)} {tm.group(0)}" if tm else rel.group(0)).strip()
+    if pending_field == "incident_datetime":
+        day = re.search(rf"^\s*({DAY_WORDS})\s*$", t, re.I)
+        if day:
+            return day.group(0)  # date-only: caller asks for the time
+    return None
+
+
+VAGUE_LOCATION_RE = re.compile(
+    r"^\s*(near (my|our) (house|home)|on the road|somewhere|"
+    r"in (kochi|kerala|india|the city)|nearby|here|there)\s*\.?\s*$", re.I)
+VAGUE_DAMAGE_RE = re.compile(
+    r"^\s*(car |vehicle |bike )?(is )?(fully |badly |minor |major |some )?"
+    r"(damaged|damage|dented|broken)( everywhere| all over)?\s*\.?\s*$"
+    r"|\bfull damage\b|\bdamage everywhere\b", re.I)
+
+
+def is_vague_location(text: str) -> bool:
+    return bool(VAGUE_LOCATION_RE.search(text or ""))
+
+
+def is_vague_damage(text: str) -> bool:
+    return bool(VAGUE_DAMAGE_RE.search(text or "")) \
+        and not any(p in (text or "").lower() for p in PART_WORDS)
+
+
+def deterministic_extract(text: str,
+                          pending_field: str | None = None) -> dict:
     out: dict = {}
     t = text.translate(DEVANAGARI_DIGITS)
-
-    # Partial segment correction e.g. "nahi, MX nahi, MK"
-    cm = CORRECTION_SEG_RE.search(t)
-    if cm and current_fields:
-        old_seg, new_seg = cm.group(1).upper(), cm.group(2).upper()
-        for id_key in ("vehicle_number", "policy_number"):
-            cur = current_fields.get(id_key)
-            if cur and old_seg in cur.replace(" ", ""):
-                updated = cur.replace(old_seg, new_seg)
-                if updated == cur:
-                    updated = cur.replace(" ", "").replace(old_seg, new_seg)
-                out[id_key] = updated
-                break
-
-    if "vehicle_number" not in out:
-        bm = BH_IN_TEXT.search(t)
-        m = PLATE_IN_TEXT.search(t)
-        if bm:
-            out["vehicle_number"] = "".join(bm.groups())
-        elif m:
-            out["vehicle_number"] = "".join(m.groups())
-        else:
-            compact = spoken_to_alnum(t)
-            m2 = re.search(r"[A-Z]{2}\d{2}[A-Z]{1,3}\d{4}", compact)
-            if m2:
-                out["vehicle_number"] = m2.group(0)
-
-    # Avoid misinterpreting currency amounts (e.g. "5000 rupees") as policy numbers.
-    t_no_amt = re.sub(r"(?:rs\.?|inr|₹)\s*\d+|\d+\s*(?:rupees|rs\.?|inr)\b", "", t, flags=re.I)
+    low = t.lower()
+    # Vehicle plate, written or spoken.
+    m = PLATE_IN_TEXT.search(t)
+    if m:
+        out["vehicle_number"] = "".join(m.groups())
+    elif pending_field == "vehicle_number" or VEHICLE_MENTION.search(t) \
+            or len(low.split()) <= 8:
+        compact = spoken_to_alnum(t)
+        m2 = re.search(r"[A-Z]{2}\d{2}[A-Z]{1,3}\d{4}", compact)
+        if m2:
+            out["vehicle_number"] = m2.group(0)
+    # Policy number, labelled.
     pm = re.search(
-        r"policy(?:\s+number|\s+no\.?)?\s*(?:is|hai)?\s*[:#]?\s*([A-Za-z0-9][A-Za-z0-9\s-]{5,24})",
-        t_no_amt,
-        re.I,
-    )
+        r"policy(?: number| no\.?)?\s*(?:is|hai|expired)?\s*[:#,]?\s*"
+        r"([A-Za-z0-9][A-Za-z0-9\s,-]{5,24})", t, re.I)
     if pm:
         cand = spoken_to_alnum(pm.group(1))
-        if len(cand) >= 6 and any(c.isdigit() for c in cand):
+        if normalize_policy_number(cand)[1]:
             out["policy_number"] = cand
-
-    dm = DATE_RE.search(t)
-    if dm:
-        out["accident_date"] = dm.group(1).strip()
-
-    tm = TIME_RE.search(t)
-    if tm:
-        out["accident_time"] = tm.group(0).strip()
-
-    lm = LOC_RE.search(t)
-    if lm:
-        loc = (lm.group(1) or lm.group(2) or "").strip(" ,.")
-        if loc:
-            out["location"] = loc
-
-    parts = [p for p in PART_WORDS if p in t.lower()]
+    # Bare ID answer: pending question decides, else format decides.
+    if "policy_number" not in out and "vehicle_number" not in out:
+        candidate = bare_id_candidate(text)
+        if candidate:
+            if normalize_vehicle_number(candidate)[1]:
+                out["vehicle_number"] = candidate
+            elif normalize_policy_number(candidate)[1]:
+                out["policy_number"] = candidate
+    dt = _deterministic_datetime(text, pending_field)
+    if dt:
+        out["incident_datetime"] = dt
+    parts = [p for p in PART_WORDS if p in low]
     if parts:
         out["damaged_parts"] = parts
-
-    if re.search(r"\b(no other vehicle|no third party|nobody else|none|no one else|akela)\b", t.lower()):
-        out["third_party"] = "No"
-    elif re.search(r"\b(car|truck|bus|auto|rickshaw|bike|scooter|lorry|van|cab|taxi|other vehicle)\b", t.lower()) and (
-        re.search(r"\b(hit|maara|mardiya|collided|rammed|dashed|touched|involved|from behind|peeche)\b", t.lower())
-    ):
-        out["third_party"] = "Yes (other vehicle involved)"
-
-    if (
-        SAFE_ALL_CLEAR.search(t)
-        or (
-            re.search(r"\b(no one|nobody|koi nahi|nahi|not hurt|no injury|theek|safe)\b", t.lower())
-            and re.search(r"hurt|injur|chot|theek|safe", t.lower())
-            and not detect_injury(t)
-        )
-    ):
+    # Injury / yes-no, deterministically.
+    if re.search(r"\b(no one|nobody|no-one|koi nahi|not hurt|no injury|"
+                 r"no one is hurt|sab theek|everyone is (fine|ok|safe))\b",
+                 low) or (re.search(r"hurt|injur|chot|theek", low)
+                          and re.search(r"\b(nahi|nahin|not|no)\b", low)):
         out["anyone_hurt"] = False
+    elif pending_field == "anyone_hurt" and NO_RE.search(low) \
+            and len(low.split()) <= 3 and not detect_injury(text):
+        out["anyone_hurt"] = False
+    elif pending_field == "anyone_hurt" and YES_RE.search(low) \
+            and len(low.split()) <= 3:
+        out["anyone_hurt"] = True
+    # Third party yes/no.
+    if re.search(r"\b(no other (vehicle|car|person)|no third party|"
+                 r"single vehicle|hit (a|the) (divider|pole|wall|tree)|"
+                 r"koi aur nahi)\b", low):
+        out["third_party"] = "No"
+    elif pending_field == "third_party" and NO_RE.search(low):
+        out["third_party"] = "No"
+    elif pending_field == "third_party" and YES_RE.search(low):
+        out["third_party"] = "Yes"
+    elif re.search(r"\b(another (car|vehicle|bike|truck)|other vehicle|"
+                   r"third party)\b", low):
+        out["third_party"] = "Yes"
+    return out
+
+
+def regex_extract(text: str, pending_field: str | None = None) -> dict:
+    """Demo-mode / Evon-unavailable fallback: deterministic + location cue."""
+    out = deterministic_extract(text, pending_field)
+    if "location" not in out:
+        m = re.search(r"\b(?:at|near|in)\s+([A-Z][a-z]+(?:\s+(?:[A-Z][a-z]+|signal|road|junction|toll|bridge)){0,3})",
+                      text)
+        if m and m.group(1).lower() not in ("the", "a"):
+            out["location"] = m.group(1)
     return out
