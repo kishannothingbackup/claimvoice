@@ -1,8 +1,8 @@
-/* ClaimVoice — 7-Screen Stitch UI + FastAPI / Gnani Client */
+/* ClaimVoice — 7-Screen Unified Emerald & Ivory UI + FastAPI / Gnani Client */
 (function () {
   'use strict';
 
-  const STORE_KEY = 'claimvoice_session_v2';
+  const STORE_KEY = 'claimvoice_session_v3';
   const FIELD_ORDER = [
     'policy_number',
     'vehicle_number',
@@ -26,7 +26,7 @@
   const MISSING_HINTS = {
     policy_number: 'Say your policy number character by character',
     vehicle_number: 'Say plate e.g. KA 05 MX 4321',
-    incident_datetime: 'Say date and time, e.g. today around 4 pm',
+    incident_datetime: 'Say date and time, e.g. today around 4:00 pm',
     location: 'Speak nearby landmark or road',
     damaged_parts: 'Describe which parts were damaged',
     third_party: 'Say no or describe other vehicle/person',
@@ -34,7 +34,7 @@
   };
 
   const LANG_META = {
-    'indic-auto': { name: 'Auto-detect', short: 'AUTO', tts: 'en-IN' },
+    'indic-auto': { name: 'Auto-detect', short: 'AUTO (EN/HI)', tts: 'en-IN' },
     'en-IN': { name: 'English', short: 'EN', tts: 'en-IN' },
     'hi-IN': { name: 'हिंदी (Hindi)', short: 'HI', tts: 'hi-IN' },
     'kn-IN': { name: 'ಕನ್ನಡ (Kannada)', short: 'KN', tts: 'kn-IN' },
@@ -60,6 +60,7 @@
   let langReturnScreen = 'welcome';
   let prevReadyToSubmit = false;
   let currentAudio = null;
+  let typedFallbackVisible = true;
 
   // WebAudio WAV recording state (16kHz mono PCM WAV — Gnani Prisma compatible)
   let activeMicTarget = 'voice';
@@ -179,15 +180,6 @@
     document.querySelectorAll('.lang-card').forEach((card) => {
       const active = card.getAttribute('data-lang-code') === selectedLang;
       card.setAttribute('aria-pressed', String(active));
-      card.classList.toggle('border-2', active);
-      card.classList.toggle('border-primary', active);
-      card.classList.toggle('border', !active);
-      card.classList.toggle('border-outline', !active);
-      const title = card.querySelector('.lang-title');
-      if (title) {
-        title.classList.toggle('text-primary', active);
-        title.classList.toggle('text-on-surface', !active);
-      }
       const chk = card.querySelector('.lang-check');
       if (chk) chk.hidden = !active;
     });
@@ -216,11 +208,11 @@
     detailsWaveform.hidden = true;
 
     micBtn.className =
-      'ptt-btn w-20 h-20 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-md transition-colors duration-state-change ease-state-change hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary';
+      'ptt-btn w-20 h-20 rounded-full bg-forest text-white flex items-center justify-center shadow-[0_8px_24px_rgba(15,61,46,0.24)] transition-all hover:bg-forest-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest';
     detailsMicBtn.className =
-      'ptt-btn w-20 h-20 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-md hover:bg-secondary transition-colors duration-state-change ease-state-change';
+      'ptt-btn w-[72px] h-[72px] rounded-full bg-forest text-white flex items-center justify-center shadow-[0_8px_22px_rgba(15,61,46,0.22)] hover:bg-forest-hover transition-all';
     readbackMicBtn.className =
-      'ptt-btn w-16 h-16 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-md hover:bg-secondary';
+      'ptt-btn w-14 h-14 rounded-full bg-forest text-white flex items-center justify-center shadow-md hover:bg-forest-hover';
 
     if (state === 'IDLE') {
       micIcon.textContent = 'mic';
@@ -232,48 +224,48 @@
       readbackMicStatus.textContent = demoMode ? 'Use typed correction below' : 'Hold mic to speak correction';
     } else if (state === 'LISTENING') {
       micBtn.className =
-        'ptt-btn mic-listening-ring w-20 h-20 rounded-full bg-secondary text-on-secondary ring-4 ring-primary-container flex items-center justify-center shadow-md';
+        'ptt-btn mic-listening-ring w-20 h-20 rounded-full bg-emerald text-white ring-4 ring-sage-soft flex items-center justify-center shadow-lg';
       micIcon.textContent = 'mic';
       waveform.hidden = false;
       micTitle.textContent = 'Listening...';
       micSub.textContent = customSub || 'Speak clearly. Release when finished.';
 
       detailsMicBtn.className =
-        'ptt-btn mic-listening-ring w-20 h-20 rounded-full bg-secondary text-on-secondary ring-4 ring-primary-container flex items-center justify-center shadow-md';
+        'ptt-btn mic-listening-ring w-[72px] h-[72px] rounded-full bg-emerald text-white ring-4 ring-sage-soft flex items-center justify-center shadow-lg';
       detailsMicIcon.textContent = 'mic';
       detailsWaveform.hidden = false;
       detailsMicTitle.textContent = 'Listening... release to send';
 
       readbackMicBtn.className =
-        'ptt-btn mic-listening-ring w-16 h-16 rounded-full bg-secondary text-on-secondary ring-4 ring-primary-container flex items-center justify-center shadow-md';
+        'ptt-btn mic-listening-ring w-14 h-14 rounded-full bg-emerald text-white ring-4 ring-sage-soft flex items-center justify-center shadow-lg';
       readbackMicIcon.textContent = 'mic';
       readbackMicStatus.textContent = 'Listening... release when finished';
     } else if (state === 'PROCESSING') {
       micBtn.className =
-        'ptt-btn w-20 h-20 rounded-full bg-surface-container text-primary border-2 border-primary flex items-center justify-center';
+        'ptt-btn w-20 h-20 rounded-full bg-sage-soft text-forest border-2 border-emerald flex items-center justify-center';
       micIcon.textContent = 'hourglass_top';
       micTitle.textContent = 'Understanding your response...';
       micSub.textContent = customSub || 'Extracting claim details';
 
       detailsMicBtn.className =
-        'ptt-btn w-20 h-20 rounded-full bg-surface-container text-primary border-2 border-primary flex items-center justify-center';
+        'ptt-btn w-[72px] h-[72px] rounded-full bg-sage-soft text-forest border-2 border-emerald flex items-center justify-center';
       detailsMicIcon.textContent = 'hourglass_top';
       detailsMicTitle.textContent = 'Understanding your response...';
 
       readbackMicBtn.className =
-        'ptt-btn w-16 h-16 rounded-full bg-surface-container text-primary border-2 border-primary flex items-center justify-center';
+        'ptt-btn w-14 h-14 rounded-full bg-sage-soft text-forest border-2 border-emerald flex items-center justify-center';
       readbackMicIcon.textContent = 'hourglass_top';
       readbackMicStatus.textContent = 'Applying correction...';
     } else if (state === 'SPEAKING') {
       micBtn.className =
-        'ptt-btn w-20 h-20 rounded-full bg-primary-container text-on-primary-container border-2 border-secondary flex items-center justify-center';
+        'ptt-btn w-20 h-20 rounded-full bg-sage-soft text-forest border-2 border-emerald flex items-center justify-center';
       micIcon.textContent = 'volume_up';
       waveform.hidden = false;
       micTitle.textContent = 'ClaimVoice is speaking...';
       micSub.textContent = 'Hold mic anytime to reply';
     } else if (state === 'ERROR') {
       micBtn.className =
-        'ptt-btn w-20 h-20 rounded-full bg-error text-on-error flex items-center justify-center shadow-md';
+        'ptt-btn w-20 h-20 rounded-full bg-err-red text-white flex items-center justify-center shadow-md';
       micIcon.textContent = 'mic_off';
       errorBanner.hidden = false;
       if (customSub) $('voiceErrorDetail').textContent = customSub;
@@ -298,11 +290,11 @@
     $('readbackTypedInput').disabled = b;
 
     if (b) {
-      $('voiceConnDot').className = 'inline-block w-2 h-2 rounded-full bg-warning';
-      $('voiceConnText').textContent = label || 'Processing...';
+      $('voiceConnDot').className = 'inline-block w-2 h-2 rounded-full bg-[#D99A32]';
+      $('voiceConnText').textContent = label || 'Transcribing...';
       setVoiceState('PROCESSING', label);
     } else {
-      $('voiceConnDot').className = 'inline-block w-2 h-2 rounded-full ' + (demoMode ? 'bg-warning' : 'bg-success');
+      $('voiceConnDot').className = 'inline-block w-2 h-2 rounded-full ' + (demoMode ? 'bg-[#D99A32]' : 'bg-emerald');
       $('voiceConnText').textContent = demoMode ? 'Demo mode' : 'Connected';
     }
   }
@@ -313,10 +305,10 @@
     const d = document.createElement('div');
     d.className =
       who === 'you'
-        ? 'self-end max-w-[88%] rounded-xl rounded-br-sm bg-primary text-on-primary px-gutter-md py-gutter-sm text-body-sm'
-        : 'self-start max-w-[88%] rounded-xl rounded-bl-sm bg-surface-container-low border border-outline text-on-surface px-gutter-md py-gutter-sm text-body-sm';
+        ? 'self-end max-w-[88%] rounded-2xl rounded-br-sm bg-forest text-white px-3.5 py-2 text-[13px]'
+        : 'self-start max-w-[88%] rounded-2xl rounded-bl-sm bg-sage-tint border border-hairline text-charcoal px-3.5 py-2 text-[13px]';
     d.innerHTML =
-      `<span class="block text-[11px] font-label uppercase tracking-wider opacity-75 mb-0.5">${who === 'you' ? 'You' : 'ClaimVoice'}</span>` +
+      `<span class="block text-[10.5px] font-semibold uppercase tracking-wider opacity-75 mb-0.5">${who === 'you' ? 'You' : 'ClaimVoice'}</span>` +
       esc(text);
     $('conversationLog').appendChild(d);
     $('conversationLog').scrollTop = $('conversationLog').scrollHeight;
@@ -328,7 +320,7 @@
     const skipped = Array.isArray(claim.skipped) && claim.skipped.includes(key);
     const unconfirmed = Array.isArray(claim.unconfirmed_ids) && claim.unconfirmed_ids.includes(key);
     if (val === null && skipped) {
-      return { state: 'skipped', label: 'Will revisit', val: 'Skipped for now' };
+      return { state: 'skipped', label: 'Skipped — Tap to Revisit', val: 'Skipped for now' };
     }
     if (val === null) {
       return { state: 'missing', label: 'Missing', val: null };
@@ -336,20 +328,20 @@
     if ((key === 'policy_number' || key === 'vehicle_number') && unconfirmed) {
       return { state: 'confirm', label: 'Needs confirmation', val };
     }
-    return { state: 'captured', label: 'Captured', val };
+    return { state: 'verified', label: 'Verified', val };
   }
 
-  function renderBadgeHtml(state) {
-    if (state === 'captured') {
-      return '<span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-success-container text-on-success-container shrink-0"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span><span class="font-label text-label-sm">Captured</span></span>';
+  function renderBadgeHtml(state, fieldKey) {
+    if (state === 'verified') {
+      return '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sage-soft text-forest shrink-0"><span class="material-symbols-outlined filled text-[14px] text-emerald" aria-hidden="true">check_circle</span><span class="text-[11.5px] font-semibold">Verified</span></span>';
     }
     if (state === 'skipped') {
-      return '<button type="button" data-revisit-field="1" title="Click to revisit this skipped field" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-warning-container text-on-warning-container shrink-0 hover:bg-warning/30 cursor-pointer transition-colors"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span><span class="font-label text-label-sm">Will revisit</span></button>';
+      return `<button type="button" data-revisit-field="${esc(fieldKey || '')}" title="Tap to revisit this skipped field" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-warn-bg border border-[#E8C57B] text-warn-ink shrink-0 hover:bg-[#FCE8C3] cursor-pointer transition-colors"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span><span class="text-[11.5px] font-semibold">Skipped — Tap to Revisit</span></button>`;
     }
     if (state === 'confirm') {
-      return '<span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-warning-container text-on-warning-container shrink-0"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">help</span><span class="font-label text-label-sm">Needs confirmation</span></span>';
+      return '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-warn-bg border border-[#E8C57B] text-warn-ink shrink-0"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">help</span><span class="text-[11.5px] font-semibold">Confirm ID</span></span>';
     }
-    return '<span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-low text-on-surface-variant border border-outline-strong shrink-0"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">radio_button_unchecked</span><span class="font-label text-label-sm">Missing</span></span>';
+    return '<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-warn-bg/70 text-warn-ink shrink-0"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">radio_button_unchecked</span><span class="text-[11.5px] font-semibold">Missing</span></span>';
   }
 
   // --- Main Render Across All Screens ----------------------------------------
@@ -366,7 +358,13 @@
     $('detailsMicBtn').disabled = demoMode || busy;
     $('readbackMicBtn').disabled = demoMode || busy;
 
-    $('voiceConnDot').className = 'inline-block w-2 h-2 rounded-full ' + (demoMode ? 'bg-warning' : 'bg-success');
+    if (demoMode) {
+      typedFallbackVisible = true;
+      $('voiceTypedRow').hidden = false;
+      $('toggleTypedFallbackBtn').textContent = 'Hide keyboard';
+    }
+
+    $('voiceConnDot').className = 'inline-block w-2 h-2 rounded-full ' + (demoMode ? 'bg-[#D99A32]' : 'bg-emerald');
     $('voiceConnText').textContent = demoMode ? 'Demo mode' : 'Connected';
 
     if (!opts.skipLog) {
@@ -382,6 +380,7 @@
     const missing = Array.isArray(c.missing) ? c.missing : [];
     const skipped = Array.isArray(c.skipped) ? c.skipped : [];
     const unconfirmed = Array.isArray(c.unconfirmed_ids) ? c.unconfirmed_ids : [];
+    const notes = Array.isArray(r.notes) ? r.notes : [];
 
     // Screen 4: Progress, prompt, transcript, preview
     const askableFirst = missing.find((m) => !skipped.includes(m)) || missing[0];
@@ -401,7 +400,19 @@
     $('agentQuestionText').textContent = r.agent_text || '';
     $('detailsFollowUpText').textContent = r.agent_text || '';
 
-    const isSilenceNote = Array.isArray(r.notes) && r.notes.includes('intent_silence');
+    // Inline validation feedback on Screen 5 when format rejected
+    const validationHint = $('detailsValidationHint');
+    if (notes.includes('vehicle_number_rejected_format')) {
+      validationHint.textContent = 'Vehicle registration did not match an Indian plate format (e.g. KA 05 MX 4321). Please repeat or type it clearly.';
+      validationHint.hidden = false;
+    } else if (notes.includes('policy_number_rejected_format')) {
+      validationHint.textContent = 'Policy number needs 6–20 letters and numbers (e.g. MX456789). Please repeat slowly.';
+      validationHint.hidden = false;
+    } else {
+      validationHint.hidden = true;
+    }
+
+    const isSilenceNote = notes.includes('intent_silence');
     if (r.transcript) {
       $('liveTranscriptText').innerHTML = `You said: "<span class="font-mono tabular-nums">${esc(r.transcript)}</span>"`;
       $('transcriptLangBadge').textContent = r.detected_language_code
@@ -432,12 +443,12 @@
         const info = fieldStatusInfo(c, k);
         const isMono = k === 'policy_number' || k === 'vehicle_number';
         return (
-          '<div class="flex items-center justify-between gap-gutter-md py-gutter-xs border-b border-outline last:border-b-0">' +
+          '<div class="flex items-center justify-between gap-3 py-1.5 border-b border-hairline last:border-b-0">' +
           '<div class="min-w-0">' +
-          `<span class="block font-label text-label-sm text-on-surface-variant">${esc(FIELD_LABELS[k])}</span>` +
-          `<span class="${isMono ? 'font-mono text-mono-md tabular-nums' : 'font-body text-body-sm'} ${info.val ? 'text-on-surface' : 'text-on-surface-variant'}">${esc(info.val || 'Not yet captured')}</span>` +
+          `<span class="block text-[11.5px] font-medium text-slate-muted">${esc(FIELD_LABELS[k])}</span>` +
+          `<span class="${isMono ? 'font-mono text-[13.5px] tabular-nums' : 'text-[13.5px]'} ${info.val ? 'font-semibold text-charcoal' : 'text-slate-muted'}">${esc(info.val || 'Not yet captured')}</span>` +
           '</div>' +
-          renderBadgeHtml(info.state) +
+          renderBadgeHtml(info.state, k) +
           '</div>'
         );
       })
@@ -447,7 +458,7 @@
     if (r.ready_to_submit || (missing.length === 0 && !c.paused_for_injury)) {
       $('voiceNextStepLabel').textContent = 'Review & confirm report';
     } else {
-      $('voiceNextStepLabel').textContent = `View all ${FIELD_ORDER.length} claim fields (${filled}/${FIELD_ORDER.length})`;
+      $('voiceNextStepLabel').textContent = `View all ${FIELD_ORDER.length} claim details (${filled}/${FIELD_ORDER.length})`;
     }
 
     // Screen 5: All 7 fields
@@ -460,19 +471,19 @@
       const info = fieldStatusInfo(c, k);
       const isMono = k === 'policy_number' || k === 'vehicle_number';
       const isHighlightMissing = info.state === 'missing' && askableFirst === k;
-      const rowBg = isHighlightMissing ? ' bg-error-container/30 -mx-gutter-lg px-gutter-lg' : '';
+      const rowBg = isHighlightMissing ? ' bg-warn-bg/45 -mx-4 px-4' : '';
       const displayVal = info.val || MISSING_HINTS[k];
       return (
-        `<div class="py-gutter-md flex items-center justify-between gap-gutter-md${rowBg}" data-detail-row="${k}">` +
+        `<div class="py-3.5 flex items-center justify-between gap-3${rowBg}" data-detail-row="${k}">` +
         '<div class="min-w-0">' +
-        `<span class="block font-label text-label-sm text-on-surface-variant">${esc(FIELD_LABELS[k])}</span>` +
-        `<span class="${isMono && info.val && info.state !== 'skipped' ? 'font-mono text-mono-md tabular-nums' : 'font-body text-body-md'} ${info.val && info.state !== 'skipped' ? 'text-on-surface' : 'text-on-surface-variant'} break-words">${esc(displayVal)}</span>` +
+        `<span class="block text-[12px] font-medium text-slate-muted">${esc(FIELD_LABELS[k])}</span>` +
+        `<span class="${isMono && info.val && info.state !== 'skipped' ? 'font-mono text-[14.5px] tabular-nums' : 'text-[14.5px]'} ${info.val && info.state !== 'skipped' ? 'font-semibold text-charcoal' : 'text-slate-muted'} break-words">${esc(displayVal)}</span>` +
         '</div>' +
-        '<div class="flex items-center gap-gutter-xs shrink-0">' +
+        '<div class="flex items-center gap-1.5 shrink-0">' +
         (info.state === 'confirm' && missing.length === 0
-          ? `<button type="button" data-quick-confirm="${k}" class="min-h-[32px] px-gutter-md rounded-full bg-primary text-on-primary font-label text-label-sm hover:bg-secondary">Confirm</button>`
+          ? `<button type="button" data-quick-confirm="${k}" class="cv-btn-primary h-8 px-3 text-[12px] font-semibold">Confirm</button>`
           : '') +
-        renderBadgeHtml(info.state).replace('data-revisit-field="1"', `data-revisit-field="${k}"`) +
+        renderBadgeHtml(info.state, k) +
         '</div>' +
         '</div>'
       );
@@ -484,22 +495,22 @@
         btn.addEventListener('click', () => sendText('yes, correct'));
       });
 
-    $('summaryBody')
-      .querySelectorAll('[data-revisit-field]')
-      .forEach((btn) => {
-        btn.addEventListener('click', () => {
-          const fk = btn.getAttribute('data-revisit-field');
-          if (!fk) return;
-          const prompt = `Revisit ${FIELD_LABELS[fk]}: ${MISSING_HINTS[fk]}.`;
-          $('detailsFollowUpText').textContent = prompt;
-          $('detailsTypedInput').placeholder = MISSING_HINTS[fk];
-          $('detailsTypedInput').focus();
-          $('summaryBody').querySelectorAll('[data-detail-row]').forEach((row) => {
-            row.classList.toggle('bg-warning-container/30', row.getAttribute('data-detail-row') === fk);
-          });
-          speak(prompt, true);
+    // Make Skipped badges clickable on both Screen 4 preview and Screen 5
+    document.querySelectorAll('[data-revisit-field]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const fk = btn.getAttribute('data-revisit-field');
+        if (!fk) return;
+        const prompt = `Revisit ${FIELD_LABELS[fk]}: ${MISSING_HINTS[fk]}.`;
+        $('detailsFollowUpText').textContent = prompt;
+        $('detailsTypedInput').placeholder = MISSING_HINTS[fk];
+        if (currentScreen !== 'details') showScreen('details');
+        $('detailsTypedInput').focus();
+        $('summaryBody').querySelectorAll('[data-detail-row]').forEach((row) => {
+          row.classList.toggle('bg-warn-bg/55', row.getAttribute('data-detail-row') === fk);
         });
+        speak(prompt, true);
       });
+    });
 
     // Screen 6: Read-back & Correction
     $('readbackFieldsList').innerHTML = FIELD_ORDER.map((k) => {
@@ -507,19 +518,19 @@
       const isMono = k === 'policy_number' || k === 'vehicle_number';
       const needsAttn = info.state === 'confirm';
       const rowCls = needsAttn
-        ? 'py-gutter-md flex items-center justify-between gap-gutter-md bg-warning-container/40 -mx-gutter-lg px-gutter-lg'
-        : 'py-gutter-md flex items-center justify-between gap-gutter-md';
+        ? 'py-3.5 flex items-center justify-between gap-3 bg-warn-bg/45 -mx-4 px-4'
+        : 'py-3.5 flex items-center justify-between gap-3';
       return (
         `<div class="${rowCls}">` +
-        '<div class="flex items-center gap-gutter-xs shrink-0">' +
-        `<span class="font-label text-label-md text-on-surface-variant">${esc(FIELD_LABELS[k])}</span>` +
+        '<div class="flex items-center gap-2 shrink-0">' +
+        `<span class="text-[13.5px] font-medium text-slate-muted">${esc(FIELD_LABELS[k])}</span>` +
         (info.state === 'confirm'
-          ? '<span class="px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container text-label-sm font-label">Confirming</span>'
+          ? '<span class="px-2 py-0.5 rounded-full bg-warn-bg border border-[#E8C57B] text-warn-ink text-[11px] font-semibold">Confirming</span>'
           : info.state === 'skipped'
-          ? '<span class="px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container text-label-sm font-label">Skipped</span>'
+          ? '<span class="px-2 py-0.5 rounded-full bg-warn-bg border border-[#E8C57B] text-warn-ink text-[11px] font-semibold">Skipped</span>'
           : '') +
         '</div>' +
-        `<span class="${isMono && info.val && info.state !== 'skipped' ? 'font-mono text-mono-md tabular-nums' : 'font-body text-body-md'} ${info.val ? 'text-on-surface' : 'text-muted-grey'} text-right break-words">${esc(info.val || '—')}</span>` +
+        `<span class="${isMono && info.val && info.state !== 'skipped' ? 'font-mono text-[14.5px] tabular-nums' : 'text-[14.5px]'} ${info.val ? 'font-semibold text-charcoal' : 'text-slate-muted'} text-right break-words">${esc(info.val || '—')}</span>` +
         '</div>'
       );
     }).join('');
@@ -539,8 +550,11 @@
     $('confirmClaimBtn').hidden = Boolean(c.completed);
     $('makeCorrectionFooterBtn').hidden = Boolean(c.completed);
     $('backToReceiptBtn').hidden = !Boolean(c.completed);
-    if (r.ready_to_submit) {
-      $('confirmClaimBtnLabel').textContent = 'Confirm my claim';
+    if (c.cancelled) {
+      $('confirmClaimBtnLabel').textContent = 'Start over';
+      $('confirmClaimBtn').disabled = false;
+    } else if (r.ready_to_submit) {
+      $('confirmClaimBtnLabel').textContent = 'Confirm & Submit Claim';
       $('confirmClaimBtn').disabled = false;
     } else if (missing.length > 0) {
       $('confirmClaimBtnLabel').textContent = `Complete ${missing.length} missing detail${missing.length === 1 ? '' : 's'} first`;
@@ -797,7 +811,7 @@
       }, 250);
 
       setVoiceState('LISTENING');
-      $('voiceConnDot').className = 'inline-block w-2 h-2 rounded-full bg-secondary';
+      $('voiceConnDot').className = 'inline-block w-2 h-2 rounded-full bg-emerald';
       $('voiceConnText').textContent = 'Listening...';
     } catch (_) {
       cleanupMic();
@@ -819,7 +833,7 @@
       return;
     }
 
-    setBusy(true, 'Transcribing & understanding...');
+    setBusy(true, 'Transcribing...');
     try {
       const res = await uploadWav(chunksCopy);
       setBusy(false);
@@ -838,6 +852,7 @@
     btn.addEventListener('pointercancel', stopRec);
   }
 
+  // --- Shared Helpers --------------------------------------------------------
   async function resetForNewClaim() {
     clearLocalState();
     sid = null;
@@ -847,6 +862,7 @@
     $('conversationLog').innerHTML = '';
     $('resumeCard').hidden = true;
     $('readbackInputDrawer').hidden = true;
+    $('detailsValidationHint').hidden = true;
     $('liveTranscriptText').textContent = 'Hold the microphone button below and speak naturally.';
     $('transcriptLangBadge').textContent = 'Ready';
     await ensureSession();
@@ -877,7 +893,7 @@
     container.innerHTML = editableFields
       .map(
         (k) =>
-          `<button type="button" data-corr-field="${k}" class="min-h-[34px] px-gutter-md rounded-full bg-surface border border-outline-strong text-on-surface font-label text-label-sm hover:bg-secondary-container">${esc(FIELD_LABELS[k])}</button>`
+          `<button type="button" data-corr-field="${k}" class="h-8 px-3 rounded-full bg-white border border-hairline-strong text-charcoal text-[12px] font-semibold hover:bg-sage-soft">${esc(FIELD_LABELS[k])}</button>`
       )
       .join('');
     container.querySelectorAll('[data-corr-field]').forEach((btn) => {
@@ -885,10 +901,11 @@
         const fk = btn.getAttribute('data-corr-field');
         container.querySelectorAll('[data-corr-field]').forEach((b) => {
           const active = b === btn;
-          b.classList.toggle('bg-primary', active);
-          b.classList.toggle('text-on-primary', active);
-          b.classList.toggle('bg-surface', !active);
-          b.classList.toggle('text-on-surface', !active);
+          b.classList.toggle('bg-forest', active);
+          b.classList.toggle('text-white', active);
+          b.classList.toggle('border-forest', active);
+          b.classList.toggle('bg-white', !active);
+          b.classList.toggle('text-charcoal', !active);
         });
         const label = FIELD_LABELS[fk] || fk;
         $('readbackCorrectionPrompt').textContent = `Speak or type the corrected ${label.toLowerCase()}`;
@@ -896,6 +913,13 @@
         $('readbackTypedInput').focus();
       });
     });
+  }
+
+  function openCorrectionDrawer() {
+    populateCorrectionChips();
+    $('readbackCorrectionPrompt').textContent = 'Select a field or speak/type your correction (e.g. "nahi, MX nahi, MK")';
+    $('readbackInputDrawer').hidden = false;
+    $('readbackInputDrawer').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
   // --- Wire UI Event Listeners -----------------------------------------------
@@ -1024,6 +1048,12 @@
     }
   });
   $('retryMicBtn').addEventListener('click', () => setVoiceState('IDLE'));
+  $('toggleTypedFallbackBtn').addEventListener('click', () => {
+    typedFallbackVisible = !typedFallbackVisible;
+    $('voiceTypedRow').hidden = !typedFallbackVisible;
+    $('toggleTypedFallbackBtn').textContent = typedFallbackVisible ? 'Hide keyboard' : 'Show keyboard';
+    if (typedFallbackVisible) $('voiceTypedInput').focus();
+  });
   $('voiceTypedSend').addEventListener('click', () => {
     const v = $('voiceTypedInput').value;
     $('voiceTypedInput').value = '';
@@ -1072,12 +1102,6 @@
     $('playbackStatus').textContent = demoMode ? 'Demo mode — text summary shown below' : 'Replaying summary from the beginning...';
     speak(text, true);
   });
-  function openCorrectionDrawer() {
-    populateCorrectionChips();
-    $('readbackCorrectionPrompt').textContent = 'Select a field or speak/type your correction (e.g. "nahi, MX nahi, MK")';
-    $('readbackInputDrawer').hidden = false;
-    $('readbackInputDrawer').scrollIntoView({ behavior: 'smooth', block: 'center' });
-  }
   $('speakCorrectionBtn').addEventListener('click', openCorrectionDrawer);
   $('makeCorrectionFooterBtn').addEventListener('click', openCorrectionDrawer);
   $('speakCorrectionCalloutBtn').addEventListener('click', openCorrectionDrawer);
@@ -1104,7 +1128,7 @@
       $('correctionCallout').hidden = false;
       $('correctionCallout').scrollIntoView({ behavior: 'smooth', block: 'center' });
     } else {
-      $('readbackInputDrawer').hidden = false;
+      openCorrectionDrawer();
     }
   });
   $('backToReceiptBtn').addEventListener('click', () => showScreen('submitted'));
@@ -1136,7 +1160,7 @@
     }
     $('copySummaryLabel').textContent = 'Copied!';
     setTimeout(() => {
-      $('copySummaryLabel').textContent = 'Copy summary';
+      $('copySummaryLabel').textContent = 'Copy report';
     }, 2000);
   });
   $('downloadSummaryBtn').addEventListener('click', () => {
@@ -1252,7 +1276,7 @@
       showScreen('welcome');
     } catch (_) {
       $('agentQuestionText').textContent = 'Could not reach the server. Please refresh.';
-      $('voiceConnDot').className = 'inline-block w-2 h-2 rounded-full bg-error';
+      $('voiceConnDot').className = 'inline-block w-2 h-2 rounded-full bg-err-red';
       $('voiceConnText').textContent = 'Offline';
     }
   })();

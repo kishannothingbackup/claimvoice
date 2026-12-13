@@ -3,231 +3,163 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#123C32">
-  <title>ClaimVoice — Voice Motor Insurance Claim</title>
+  <meta name="theme-color" content="#0F3D2E">
+  <title>ClaimVoice — Motor Insurance Assistance</title>
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config">
     globalThis.tailwind = globalThis.tailwind || {};
     globalThis.tailwind.config = {
-      darkMode: 'class',
       theme: {
         extend: {
           colors: {
-            'deep-forest': '#123C32',
-            'emerald': '#16856B',
-            'soft-off-white': '#F7F9F7',
-            'pure-white': '#FFFFFF',
-            'dark-charcoal': '#17211E',
-            'muted-grey': '#718078',
-            'neutral-border': '#E3EAE5',
-            'primary': '#123C32',
-            'on-primary': '#FFFFFF',
-            'primary-container': '#CEFAEB',
-            'on-primary-container': '#0B372D',
-            'secondary': '#16856B',
-            'on-secondary': '#FFFFFF',
-            'secondary-container': '#EBF3EE',
-            'on-secondary-container': '#00382B',
-            'background': '#F7F9F7',
-            'on-background': '#17211E',
-            'surface': '#FFFFFF',
-            'on-surface': '#17211E',
-            'surface-container-low': '#F0F4F1',
-            'surface-container': '#EBF3EE',
-            'on-surface-variant': '#58605D',
-            'outline': '#E3EAE5',
-            'outline-strong': '#C0C8C4',
-            'error': '#D93636',
-            'on-error': '#FFFFFF',
-            'error-container': '#FFEDEA',
-            'on-error-container': '#93000A',
-            'success': '#168653',
-            'on-success': '#FFFFFF',
-            'success-container': '#E6F4EC',
-            'on-success-container': '#0B372D',
-            'warning': '#D99A32',
-            'on-warning': '#17211E',
-            'warning-container': '#FDF3E1',
-            'on-warning-container': '#4A2E00',
-          },
-          borderRadius: {
-            'sm': '6px',
-            'DEFAULT': '12px',
-            'md': '12px',
-            'lg': '16px',
-            'xl': '24px',
-            'full': '9999px',
-          },
-          spacing: {
-            'gutter-xs': '4px',
-            'gutter-sm': '8px',
-            'gutter-md': '12px',
-            'gutter-lg': '16px',
-            'gutter-xl': '24px',
-            'section': '32px',
-            'page-margin': '20px',
+            'ivory': '#F8F9F7',
+            'forest': '#0F3D2E',
+            'forest-hover': '#16523E',
+            'emerald': '#1E7E5C',
+            'sage-soft': '#EAF2EE',
+            'sage-tint': '#F1F5F2',
+            'charcoal': '#141A17',
+            'slate-muted': '#5A6560',
+            'hairline': '#E2E8E4',
+            'hairline-strong': '#CED8D2',
+            'warn-bg': '#FDF4E3',
+            'warn-ink': '#8A5600',
+            'err-red': '#D93636',
+            'err-bg': '#FFF1F0',
           },
           fontFamily: {
-            'display': ['"Manrope"', 'sans-serif'],
-            'headline': ['"Manrope"', 'sans-serif'],
-            'title': ['"Instrument Sans"', 'sans-serif'],
-            'body': ['"Instrument Sans"', 'sans-serif'],
-            'label': ['"Instrument Sans"', 'sans-serif'],
+            'display': ['"Plus Jakarta Sans"', '"Inter"', 'sans-serif'],
+            'body': ['"Inter"', 'system-ui', 'sans-serif'],
             'mono': ['"Source Code Pro"', 'monospace'],
-          },
-          fontSize: {
-            'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
-            'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.3px', fontWeight: '700' }],
-            'headline-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.3px', fontWeight: '700' }],
-            'headline-md': ['24px', { lineHeight: '32px', letterSpacing: '-0.2px', fontWeight: '600' }],
-            'headline-sm': ['20px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '600' }],
-            'title-lg': ['18px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '600' }],
-            'title-md': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
-            'body-lg': ['17px', { lineHeight: '26px', letterSpacing: '0px', fontWeight: '400' }],
-            'body-md': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
-            'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
-            'label-lg': ['16px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
-            'label-md': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '500' }],
-            'label-sm': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '500' }],
-            'mono-md': ['15px', { lineHeight: '22px', letterSpacing: '0.3px', fontWeight: '600' }],
-          },
-          transitionDuration: {
-            'state-change': '120ms',
-            'surface-enter': '220ms',
-            'surface-exit': '160ms',
-          },
-          transitionTimingFunction: {
-            'state-change': 'ease-out',
-            'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
-            'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
           },
         },
       },
     };
   </script>
-  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700&family=Instrument+Sans:wght@400;500;600&family=Source+Code+Pro:wght@500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700&family=Source+Code+Pro:wght@500;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
-  <link rel="stylesheet" href="/static/styles.css?v=2">
+  <link rel="stylesheet" href="/static/styles.css?v=3">
 </head>
-<body class="bg-background text-on-background font-body antialiased">
+<body class="bg-ivory text-charcoal font-body antialiased selection:bg-sage-soft selection:text-forest">
 
   <!-- =================================================================== -->
   <!-- SCREEN 1: WELCOME / HOME                                            -->
   <!-- =================================================================== -->
-  <div id="screen-welcome" class="app-screen min-h-screen flex flex-col max-w-md md:max-w-2xl mx-auto px-page-margin py-gutter-lg">
-    <header class="flex items-center justify-between gap-gutter-md pb-gutter-lg border-b border-outline">
-      <div class="flex items-center gap-gutter-md">
-        <div class="w-10 h-10 rounded-md bg-primary flex items-center justify-center shrink-0" aria-hidden="true">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <div id="screen-welcome" class="app-screen min-h-screen flex flex-col max-w-[460px] md:max-w-[540px] mx-auto px-5 py-4">
+    <header class="flex items-center justify-between gap-3 pb-3.5">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-[10px] bg-forest flex items-center justify-center shrink-0 shadow-sm" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-            <path d="M9 12v-1a3 3 0 0 1 6 0v1"></path>
-            <path d="M12 15v2"></path>
+            <path d="M9 12.2l2 2 4.2-4.2"></path>
           </svg>
         </div>
         <div class="min-w-0">
-          <span class="block font-headline text-title-md text-on-surface leading-tight">ClaimVoice</span>
-          <span class="block font-label text-label-sm text-on-surface-variant">Motor Insurance Assistance</span>
+          <span class="block font-display text-[17px] font-bold tracking-[-0.02em] text-charcoal leading-tight">ClaimVoice</span>
+          <span class="block text-[11px] font-medium text-slate-muted leading-tight">Motor Insurance Assistance</span>
         </div>
       </div>
 
-      <div class="flex items-center gap-gutter-xs shrink-0">
-        <button id="welcomeLangBtn" type="button" class="inline-flex items-center gap-gutter-xs min-h-[48px] px-gutter-md rounded-full bg-surface border border-outline text-on-surface font-label text-label-md hover:bg-surface-container-low transition-colors duration-state-change ease-state-change" aria-label="Change language">
-          <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">language</span>
-          <span id="welcomeLangLabel">AUTO</span>
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="welcomeLangBtn" type="button" class="cv-icon-btn inline-flex items-center gap-1.5 h-9 px-3 text-[12px] font-semibold text-charcoal" aria-label="Change language">
+          <span class="material-symbols-outlined text-[16px] text-forest" aria-hidden="true">language</span>
+          <span id="welcomeLangLabel">AUTO (EN/HI)</span>
         </button>
 
-        <button id="settingsBtn" type="button" aria-label="Audio and accessibility settings" class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-surface text-on-surface border border-outline transition-colors duration-state-change ease-state-change hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">settings</span>
+        <button id="settingsBtn" type="button" aria-label="Audio and accessibility settings" class="cv-icon-btn inline-flex items-center justify-center w-9 h-9 text-charcoal">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
         </button>
       </div>
     </header>
 
-    <main class="flex-1 flex flex-col justify-between gap-gutter-xl py-gutter-xl">
-      <!-- Demo Mode Banner (when GNANI_API_KEY is not configured) -->
-      <div id="demoBannerWelcome" hidden role="status" class="flex items-center gap-gutter-sm px-gutter-lg py-gutter-md rounded-lg bg-warning-container border border-warning text-on-warning-container">
+    <main class="flex-1 flex flex-col justify-between gap-5 pt-2 pb-4">
+      <!-- Demo Mode Banner -->
+      <div id="demoBannerWelcome" hidden role="status" class="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-warn-bg border border-[#E8C57B] text-warn-ink">
         <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">info</span>
-        <span class="font-body text-body-sm">Demo mode — no Gnani API key on the server. Typed input drives the full claim flow.</span>
+        <span class="text-[12.5px] font-medium">Demo mode — no Gnani API key on server. Typed input drives the full claim flow.</span>
       </div>
 
-      <!-- Subtle Roadside Illustration -->
-      <div class="rounded-lg overflow-hidden border border-outline bg-surface">
-        <img src="/static/hero-roadside.jpg" alt="Calm roadside assistance illustration showing a parked sedan and protective shield" class="w-full h-44 sm:h-52 object-cover">
+      <!-- Hero Illustration Card -->
+      <div class="relative rounded-2xl overflow-hidden border border-hairline bg-[#EAF0EC] shadow-[0_2px_12px_rgba(15,61,46,0.05)]">
+        <img src="/static/hero-roadside.jpg" alt="Dark green sedan protected by a glowing emerald shield at the roadside" class="w-full h-44 sm:h-48 object-cover">
       </div>
 
       <!-- Hero Copy -->
-      <section class="flex flex-col gap-gutter-md">
-        <p class="font-label text-label-md text-primary">
+      <section class="flex flex-col gap-2">
+        <p class="text-[11px] font-semibold uppercase tracking-[0.09em] text-[#456B5B]">
           Your voice. Your claim. We're listening.
         </p>
-        <h1 class="font-headline text-display-lg-mobile sm:text-display-lg text-on-surface text-balance">Had an accident? We're here to help.</h1>
-        <p class="font-body text-body-lg text-on-surface-variant text-pretty max-w-prose">Report your accident using your voice. We'll guide you through your insurance claim, one step at a time.</p>
+        <h1 class="font-display text-[29px] sm:text-[32px] font-extrabold leading-[1.15] tracking-[-0.025em] text-charcoal text-balance">
+          Had an accident? We're here to help.
+        </h1>
+        <p class="text-[15px] leading-[1.5] text-slate-muted text-pretty">
+          Report your accident using your voice. We'll guide you through your insurance claim, one step at a time.
+        </p>
       </section>
 
-      <!-- Trust Section -->
-      <section aria-label="Service assurances" class="bg-surface border border-outline rounded-lg p-gutter-lg flex flex-col gap-gutter-md">
-        <div class="flex items-center gap-gutter-md">
-          <div class="w-9 h-9 rounded-full bg-secondary-container flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">record_voice_over</span>
+      <!-- Frosted Reassurance Card -->
+      <section aria-label="Service assurances" class="cv-card-frosted p-4 flex flex-col gap-3.5">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-full bg-sage-soft flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[17px] text-forest" aria-hidden="true">record_voice_over</span>
           </div>
-          <span class="font-body text-body-md text-on-surface">Voice-guided assistance</span>
+          <span class="text-[14.5px] font-medium text-charcoal">Voice-guided assistance</span>
         </div>
-        <div class="flex items-center gap-gutter-md">
-          <div class="w-9 h-9 rounded-full bg-secondary-container flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">verified_user</span>
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-full bg-sage-soft flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[17px] text-forest" aria-hidden="true">verified_user</span>
           </div>
-          <span class="font-body text-body-md text-on-surface">Secure claim information</span>
+          <span class="text-[14.5px] font-medium text-charcoal">Secure claim information</span>
         </div>
-        <div class="flex items-center gap-gutter-md">
-          <div class="w-9 h-9 rounded-full bg-secondary-container flex items-center justify-center shrink-0">
-            <span class="material-symbols-outlined text-[18px] text-primary" aria-hidden="true">keyboard_off</span>
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-full bg-sage-soft flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[17px] text-forest" aria-hidden="true">keyboard_off</span>
           </div>
-          <span class="font-body text-body-md text-on-surface">No typing required</span>
+          <span class="text-[14.5px] font-medium text-charcoal">No typing required</span>
         </div>
       </section>
 
-      <!-- Existing Session Resume Banner -->
-      <section id="resumeCard" hidden class="bg-secondary-container border border-outline-strong rounded-lg p-gutter-lg flex flex-col gap-gutter-sm">
-        <div class="flex items-center justify-between gap-gutter-md">
-          <div>
-            <p class="font-headline text-title-md text-on-surface">In-progress claim found</p>
-            <p id="resumeSummaryText" class="font-body text-body-sm text-on-surface-variant">You can continue right where you left off.</p>
-          </div>
+      <!-- Resume In-Progress Claim Card -->
+      <section id="resumeCard" hidden class="cv-card p-4 border-[#1E7E5C]/50 bg-sage-soft/50 flex flex-col gap-3">
+        <div>
+          <p class="font-display text-[15px] font-bold text-charcoal">In-progress claim found</p>
+          <p id="resumeSummaryText" class="text-[13px] text-slate-muted">You can continue right where you left off.</p>
         </div>
-        <div class="flex flex-wrap gap-gutter-sm">
-          <button id="resumeExistingBtn" type="button" class="min-h-[44px] px-gutter-lg rounded-full bg-primary text-on-primary font-label text-label-sm hover:bg-secondary">Resume claim</button>
-          <button id="discardExistingBtn" type="button" class="min-h-[44px] px-gutter-lg rounded-full bg-surface border border-outline-strong text-on-surface font-label text-label-sm hover:bg-surface-container-low">Start fresh</button>
+        <div class="flex flex-wrap gap-2">
+          <button id="resumeExistingBtn" type="button" class="cv-btn-primary h-10 px-4 text-[13px] font-semibold">Resume claim</button>
+          <button id="discardExistingBtn" type="button" class="cv-btn-secondary h-10 px-4 text-[13px] font-semibold">Start fresh</button>
         </div>
       </section>
 
       <!-- How It Works Expandable Panel -->
-      <section id="howItWorksPanel" hidden class="bg-surface-container-low border border-outline rounded-lg p-gutter-lg flex flex-col gap-gutter-sm">
+      <section id="howItWorksPanel" hidden class="cv-card p-4 flex flex-col gap-2.5">
         <div class="flex items-center justify-between">
-          <h2 class="font-headline text-title-md text-on-surface">How ClaimVoice works</h2>
-          <button id="closeHowItWorks" type="button" aria-label="Close how it works" class="w-9 h-9 rounded-full flex items-center justify-center text-on-surface-variant hover:bg-surface">
+          <h2 class="font-display text-[15px] font-bold text-charcoal">How ClaimVoice works</h2>
+          <button id="closeHowItWorks" type="button" aria-label="Close how it works" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-muted hover:bg-sage-tint">
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
           </button>
         </div>
-        <ol class="flex flex-col gap-gutter-sm text-body-sm text-on-surface-variant">
+        <ol class="flex flex-col gap-1.5 text-[13.5px] text-slate-muted leading-relaxed">
           <li>1. Confirm everyone at the scene is safe.</li>
-          <li>2. Speak naturally in your preferred language—no forms to type.</li>
+          <li>2. Speak naturally in your preferred language — no forms to type.</li>
           <li>3. Listen to your report read back and confirm before submitting.</li>
         </ol>
       </section>
 
       <!-- Primary & Secondary Actions -->
-      <div class="flex flex-col gap-gutter-md pt-gutter-sm">
-        <button id="startClaimBtn" type="button" class="inline-flex items-center justify-center gap-gutter-sm w-full min-h-[56px] px-gutter-xl py-gutter-md rounded-full bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary">
+      <div class="flex flex-col gap-2.5 pt-1">
+        <button id="startClaimBtn" type="button" class="cv-btn-primary inline-flex items-center justify-center gap-2 w-full min-h-[54px] px-6 text-[16px] font-semibold">
           <span class="material-symbols-outlined text-[20px]" aria-hidden="true">mic</span>
           <span>Start a Claim</span>
         </button>
 
-        <button id="howItWorksBtn" type="button" class="inline-flex items-center justify-center gap-gutter-sm w-full min-h-[52px] px-gutter-xl py-gutter-md rounded-full bg-surface text-primary border border-outline-strong font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-surface-container-low focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+        <button id="howItWorksBtn" type="button" class="cv-btn-secondary inline-flex items-center justify-center gap-2 w-full min-h-[52px] px-6 text-[15.5px] font-semibold">
           <span>How it works</span>
         </button>
       </div>
     </main>
 
-    <footer class="pt-gutter-sm text-center font-body text-body-sm text-muted-grey">
+    <footer class="pt-1 pb-2 text-center text-[11px] font-medium text-[#7B8680]">
       Gnani Prisma STT · Evon LLM · Timbre TTS · Synthetic demo data only
     </footer>
   </div>
@@ -235,142 +167,141 @@
   <!-- =================================================================== -->
   <!-- SCREEN 2: LANGUAGE SELECTION                                        -->
   <!-- =================================================================== -->
-  <div id="screen-language" hidden class="app-screen min-h-screen flex flex-col max-w-md md:max-w-2xl mx-auto px-page-margin py-gutter-lg">
-    <header class="flex items-center justify-between gap-gutter-md pb-gutter-lg border-b border-outline">
-      <button id="langBackBtn" type="button" aria-label="Back to welcome" class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-surface text-on-surface border border-outline transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+  <div id="screen-language" hidden class="app-screen min-h-screen flex flex-col max-w-[460px] md:max-w-[540px] mx-auto px-5 py-4">
+    <header class="flex items-center justify-between gap-3 pb-4">
+      <button id="langBackBtn" type="button" aria-label="Back" class="cv-icon-btn inline-flex items-center justify-center w-10 h-10 shrink-0">
         <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
       </button>
 
-      <div class="flex items-center gap-gutter-sm">
-        <div class="w-8 h-8 rounded-md bg-primary flex items-center justify-center" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-[9px] bg-forest flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-            <path d="M9 12v-1a3 3 0 0 1 6 0v1"></path>
-            <path d="M12 15v2"></path>
+            <path d="M9 12.2l2 2 4.2-4.2"></path>
           </svg>
         </div>
-        <span class="font-headline text-title-md text-on-surface">ClaimVoice</span>
+        <span class="font-display text-[16px] font-bold tracking-[-0.02em] text-charcoal">ClaimVoice</span>
       </div>
 
-      <span class="font-label text-label-sm text-on-surface-variant">Step 1 of 3</span>
+      <span class="cv-step-pill px-3 py-1 text-[12px] font-semibold">Step 1 of 3</span>
     </header>
 
-    <main class="flex-1 flex flex-col gap-gutter-xl py-gutter-xl">
-      <section class="flex flex-col gap-gutter-sm">
-        <h1 class="font-headline text-headline-lg text-on-surface text-balance">Choose your language</h1>
-        <p class="font-body text-body-md text-on-surface-variant text-pretty">
+    <main class="flex-1 flex flex-col gap-5 py-2">
+      <section class="flex flex-col gap-1.5">
+        <h1 class="font-display text-[26px] sm:text-[28px] font-extrabold leading-[1.2] tracking-[-0.025em] text-charcoal">Choose your language</h1>
+        <p class="text-[14.5px] leading-[1.5] text-slate-muted">
           You can speak naturally, even mixing your language with English.
         </p>
       </section>
 
-      <!-- Auto-detect Full-Width Card -->
-      <section aria-label="Auto-detect language" class="flex flex-col gap-gutter-md">
-        <button type="button" data-lang-code="indic-auto" data-lang="Auto-detect" data-short="AUTO" aria-pressed="true" class="lang-card flex items-center justify-between gap-gutter-sm min-h-[64px] px-gutter-lg py-gutter-md rounded-lg bg-surface border-2 border-primary text-left transition-colors duration-state-change ease-state-change">
-          <div class="flex items-center gap-gutter-md">
-            <span class="material-symbols-outlined text-[22px] text-primary" aria-hidden="true">translate</span>
+      <!-- Auto-detect Full-Width Elevated Card -->
+      <section aria-label="Auto-detect language">
+        <button type="button" data-lang-code="indic-auto" data-lang="Auto-detect" data-short="AUTO (EN/HI)" aria-pressed="true" class="lang-card w-full flex items-center justify-between gap-3 min-h-[68px] px-4 py-3.5 text-left">
+          <div class="flex items-center gap-3">
+            <span class="material-symbols-outlined text-[22px] text-forest shrink-0" aria-hidden="true">translate</span>
             <div>
-              <span class="lang-title block font-headline text-title-md text-primary">Auto-detect language</span>
-              <span class="block font-label text-label-sm text-on-surface-variant">Recommended · Speak any Indian language or English code-mix</span>
+              <span class="lang-title block font-display text-[15.5px] font-bold text-charcoal leading-snug">Auto-detect language</span>
+              <span class="block text-[12px] text-slate-muted leading-snug">Recommended · Speak any Indian language or English code-mix</span>
             </div>
           </div>
-          <span class="lang-check material-symbols-outlined text-[20px] text-primary" aria-hidden="true">check_circle</span>
+          <span class="lang-check material-symbols-outlined filled text-[22px] text-emerald shrink-0" aria-hidden="true">check_circle</span>
         </button>
       </section>
 
-      <!-- 10-Language Grid -->
-      <section aria-label="Available languages" class="grid grid-cols-2 gap-gutter-md" id="languageGrid">
-        <button type="button" data-lang-code="en-IN" data-lang="English" data-short="EN" aria-pressed="false" class="lang-card flex items-center justify-between gap-gutter-sm min-h-[60px] px-gutter-lg py-gutter-md rounded-lg bg-surface border border-outline text-left transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+      <!-- 2-Column Grid of 10 Languages -->
+      <section aria-label="Available languages" class="grid grid-cols-2 gap-3" id="languageGrid">
+        <button type="button" data-lang-code="en-IN" data-lang="English" data-short="EN" aria-pressed="false" class="lang-card flex items-center justify-between gap-2 min-h-[60px] px-4 py-3 text-left">
           <div>
-            <span class="lang-title block font-headline text-title-md text-on-surface">English</span>
-            <span class="block font-label text-label-sm text-on-surface-variant">English (India)</span>
+            <span class="lang-title block font-display text-[15px] font-bold text-charcoal leading-snug">English</span>
+            <span class="block text-[12px] text-slate-muted">English (India)</span>
           </div>
-          <span class="lang-check material-symbols-outlined text-[20px] text-primary" hidden aria-hidden="true">check_circle</span>
+          <span class="lang-check material-symbols-outlined filled text-[20px] text-emerald shrink-0" hidden aria-hidden="true">check_circle</span>
         </button>
 
-        <button type="button" data-lang-code="hi-IN" data-lang="हिंदी (Hindi)" data-short="HI" aria-pressed="false" class="lang-card flex items-center justify-between gap-gutter-sm min-h-[60px] px-gutter-lg py-gutter-md rounded-lg bg-surface border border-outline text-left transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+        <button type="button" data-lang-code="hi-IN" data-lang="हिंदी (Hindi)" data-short="HI" aria-pressed="false" class="lang-card flex items-center justify-between gap-2 min-h-[60px] px-4 py-3 text-left">
           <div>
-            <span class="lang-title block font-headline text-title-md text-on-surface">हिंदी</span>
-            <span class="block font-label text-label-sm text-on-surface-variant">Hindi</span>
+            <span class="lang-title block font-display text-[15px] font-bold text-charcoal leading-snug">हिंदी</span>
+            <span class="block text-[12px] text-slate-muted">Hindi</span>
           </div>
-          <span class="lang-check material-symbols-outlined text-[20px] text-primary" hidden aria-hidden="true">check_circle</span>
+          <span class="lang-check material-symbols-outlined filled text-[20px] text-emerald shrink-0" hidden aria-hidden="true">check_circle</span>
         </button>
 
-        <button type="button" data-lang-code="kn-IN" data-lang="ಕನ್ನಡ (Kannada)" data-short="KN" aria-pressed="false" class="lang-card flex items-center justify-between gap-gutter-sm min-h-[60px] px-gutter-lg py-gutter-md rounded-lg bg-surface border border-outline text-left transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+        <button type="button" data-lang-code="kn-IN" data-lang="ಕನ್ನಡ (Kannada)" data-short="KN" aria-pressed="false" class="lang-card flex items-center justify-between gap-2 min-h-[60px] px-4 py-3 text-left">
           <div>
-            <span class="lang-title block font-headline text-title-md text-on-surface">ಕನ್ನಡ</span>
-            <span class="block font-label text-label-sm text-on-surface-variant">Kannada</span>
+            <span class="lang-title block font-display text-[15px] font-bold text-charcoal leading-snug">ಕನ್ನಡ</span>
+            <span class="block text-[12px] text-slate-muted">Kannada</span>
           </div>
-          <span class="lang-check material-symbols-outlined text-[20px] text-primary" hidden aria-hidden="true">check_circle</span>
+          <span class="lang-check material-symbols-outlined filled text-[20px] text-emerald shrink-0" hidden aria-hidden="true">check_circle</span>
         </button>
 
-        <button type="button" data-lang-code="ml-IN" data-lang="മലയാളം (Malayalam)" data-short="ML" aria-pressed="false" class="lang-card flex items-center justify-between gap-gutter-sm min-h-[60px] px-gutter-lg py-gutter-md rounded-lg bg-surface border border-outline text-left transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+        <button type="button" data-lang-code="ml-IN" data-lang="മലയാളം (Malayalam)" data-short="ML" aria-pressed="false" class="lang-card flex items-center justify-between gap-2 min-h-[60px] px-4 py-3 text-left">
           <div>
-            <span class="lang-title block font-headline text-title-md text-on-surface">മലയാളം</span>
-            <span class="block font-label text-label-sm text-on-surface-variant">Malayalam</span>
+            <span class="lang-title block font-display text-[15px] font-bold text-charcoal leading-snug">മലയാളം</span>
+            <span class="block text-[12px] text-slate-muted">Malayalam</span>
           </div>
-          <span class="lang-check material-symbols-outlined text-[20px] text-primary" hidden aria-hidden="true">check_circle</span>
+          <span class="lang-check material-symbols-outlined filled text-[20px] text-emerald shrink-0" hidden aria-hidden="true">check_circle</span>
         </button>
 
-        <button type="button" data-lang-code="ta-IN" data-lang="தமிழ் (Tamil)" data-short="TA" aria-pressed="false" class="lang-card flex items-center justify-between gap-gutter-sm min-h-[60px] px-gutter-lg py-gutter-md rounded-lg bg-surface border border-outline text-left transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+        <button type="button" data-lang-code="ta-IN" data-lang="தமிழ் (Tamil)" data-short="TA" aria-pressed="false" class="lang-card flex items-center justify-between gap-2 min-h-[60px] px-4 py-3 text-left">
           <div>
-            <span class="lang-title block font-headline text-title-md text-on-surface">தமிழ்</span>
-            <span class="block font-label text-label-sm text-on-surface-variant">Tamil</span>
+            <span class="lang-title block font-display text-[15px] font-bold text-charcoal leading-snug">தமிழ்</span>
+            <span class="block text-[12px] text-slate-muted">Tamil</span>
           </div>
-          <span class="lang-check material-symbols-outlined text-[20px] text-primary" hidden aria-hidden="true">check_circle</span>
+          <span class="lang-check material-symbols-outlined filled text-[20px] text-emerald shrink-0" hidden aria-hidden="true">check_circle</span>
         </button>
 
-        <button type="button" data-lang-code="te-IN" data-lang="తెలుగు (Telugu)" data-short="TE" aria-pressed="false" class="lang-card flex items-center justify-between gap-gutter-sm min-h-[60px] px-gutter-lg py-gutter-md rounded-lg bg-surface border border-outline text-left transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+        <button type="button" data-lang-code="te-IN" data-lang="తెలుగు (Telugu)" data-short="TE" aria-pressed="false" class="lang-card flex items-center justify-between gap-2 min-h-[60px] px-4 py-3 text-left">
           <div>
-            <span class="lang-title block font-headline text-title-md text-on-surface">తెలుగు</span>
-            <span class="block font-label text-label-sm text-on-surface-variant">Telugu</span>
+            <span class="lang-title block font-display text-[15px] font-bold text-charcoal leading-snug">తెలుగు</span>
+            <span class="block text-[12px] text-slate-muted">Telugu</span>
           </div>
-          <span class="lang-check material-symbols-outlined text-[20px] text-primary" hidden aria-hidden="true">check_circle</span>
+          <span class="lang-check material-symbols-outlined filled text-[20px] text-emerald shrink-0" hidden aria-hidden="true">check_circle</span>
         </button>
 
-        <button type="button" data-lang-code="bn-IN" data-lang="বাংলা (Bengali)" data-short="BN" aria-pressed="false" class="lang-card flex items-center justify-between gap-gutter-sm min-h-[60px] px-gutter-lg py-gutter-md rounded-lg bg-surface border border-outline text-left transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+        <button type="button" data-lang-code="bn-IN" data-lang="বাংলা (Bengali)" data-short="BN" aria-pressed="false" class="lang-card flex items-center justify-between gap-2 min-h-[60px] px-4 py-3 text-left">
           <div>
-            <span class="lang-title block font-headline text-title-md text-on-surface">বাংলা</span>
-            <span class="block font-label text-label-sm text-on-surface-variant">Bengali</span>
+            <span class="lang-title block font-display text-[15px] font-bold text-charcoal leading-snug">বাংলা</span>
+            <span class="block text-[12px] text-slate-muted">Bengali</span>
           </div>
-          <span class="lang-check material-symbols-outlined text-[20px] text-primary" hidden aria-hidden="true">check_circle</span>
+          <span class="lang-check material-symbols-outlined filled text-[20px] text-emerald shrink-0" hidden aria-hidden="true">check_circle</span>
         </button>
 
-        <button type="button" data-lang-code="gu-IN" data-lang="ગુજરાતી (Gujarati)" data-short="GU" aria-pressed="false" class="lang-card flex items-center justify-between gap-gutter-sm min-h-[60px] px-gutter-lg py-gutter-md rounded-lg bg-surface border border-outline text-left transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+        <button type="button" data-lang-code="gu-IN" data-lang="ગુજરાતી (Gujarati)" data-short="GU" aria-pressed="false" class="lang-card flex items-center justify-between gap-2 min-h-[60px] px-4 py-3 text-left">
           <div>
-            <span class="lang-title block font-headline text-title-md text-on-surface">ગુજરાતી</span>
-            <span class="block font-label text-label-sm text-on-surface-variant">Gujarati</span>
+            <span class="lang-title block font-display text-[15px] font-bold text-charcoal leading-snug">ગુજરાતી</span>
+            <span class="block text-[12px] text-slate-muted">Gujarati</span>
           </div>
-          <span class="lang-check material-symbols-outlined text-[20px] text-primary" hidden aria-hidden="true">check_circle</span>
+          <span class="lang-check material-symbols-outlined filled text-[20px] text-emerald shrink-0" hidden aria-hidden="true">check_circle</span>
         </button>
 
-        <button type="button" data-lang-code="mr-IN" data-lang="मराठी (Marathi)" data-short="MR" aria-pressed="false" class="lang-card flex items-center justify-between gap-gutter-sm min-h-[60px] px-gutter-lg py-gutter-md rounded-lg bg-surface border border-outline text-left transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+        <button type="button" data-lang-code="mr-IN" data-lang="मराठी (Marathi)" data-short="MR" aria-pressed="false" class="lang-card flex items-center justify-between gap-2 min-h-[60px] px-4 py-3 text-left">
           <div>
-            <span class="lang-title block font-headline text-title-md text-on-surface">मराठी</span>
-            <span class="block font-label text-label-sm text-on-surface-variant">Marathi</span>
+            <span class="lang-title block font-display text-[15px] font-bold text-charcoal leading-snug">मराठी</span>
+            <span class="block text-[12px] text-slate-muted">Marathi</span>
           </div>
-          <span class="lang-check material-symbols-outlined text-[20px] text-primary" hidden aria-hidden="true">check_circle</span>
+          <span class="lang-check material-symbols-outlined filled text-[20px] text-emerald shrink-0" hidden aria-hidden="true">check_circle</span>
         </button>
 
-        <button type="button" data-lang-code="pa-IN" data-lang="ਪੰਜਾਬੀ (Punjabi)" data-short="PA" aria-pressed="false" class="lang-card flex items-center justify-between gap-gutter-sm min-h-[60px] px-gutter-lg py-gutter-md rounded-lg bg-surface border border-outline text-left transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+        <button type="button" data-lang-code="pa-IN" data-lang="ਪੰਜਾਬੀ (Punjabi)" data-short="PA" aria-pressed="false" class="lang-card flex items-center justify-between gap-2 min-h-[60px] px-4 py-3 text-left">
           <div>
-            <span class="lang-title block font-headline text-title-md text-on-surface">ਪੰਜਾਬੀ</span>
-            <span class="block font-label text-label-sm text-on-surface-variant">Punjabi</span>
+            <span class="lang-title block font-display text-[15px] font-bold text-charcoal leading-snug">ਪੰਜਾਬੀ</span>
+            <span class="block text-[12px] text-slate-muted">Punjabi</span>
           </div>
-          <span class="lang-check material-symbols-outlined text-[20px] text-primary" hidden aria-hidden="true">check_circle</span>
+          <span class="lang-check material-symbols-outlined filled text-[20px] text-emerald shrink-0" hidden aria-hidden="true">check_circle</span>
         </button>
       </section>
 
-      <!-- Info Note -->
-      <div role="status" class="flex items-center gap-gutter-md p-gutter-lg rounded-lg bg-surface-container border border-outline text-on-surface">
-        <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">translate</span>
-        <span id="selectedLangNote" class="font-body text-body-sm text-on-surface">
+      <!-- Selected Info Note -->
+      <div role="status" class="flex items-center gap-3 px-4 py-3 rounded-2xl bg-sage-tint border border-hairline text-slate-muted">
+        <span class="material-symbols-outlined text-[18px] text-forest shrink-0" aria-hidden="true">translate</span>
+        <span id="selectedLangNote" class="text-[13px] font-medium text-charcoal">
           Selected: Auto-detect — You can switch languages anytime during your claim.
         </span>
       </div>
     </main>
 
-    <footer class="pt-gutter-md pb-gutter-sm">
-      <button id="langContinueBtn" type="button" class="inline-flex items-center justify-center gap-gutter-sm w-full min-h-[56px] px-gutter-xl py-gutter-md rounded-full bg-primary text-on-primary font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+    <footer class="pt-3 pb-2">
+      <button id="langContinueBtn" type="button" class="cv-btn-primary inline-flex items-center justify-center gap-2 w-full min-h-[54px] px-6 text-[16px] font-semibold">
         <span>Continue</span>
         <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_forward</span>
       </button>
@@ -380,120 +311,118 @@
   <!-- =================================================================== -->
   <!-- SCREEN 3: EMERGENCY & SAFETY CHECK                                  -->
   <!-- =================================================================== -->
-  <div id="screen-emergency" hidden class="app-screen min-h-screen flex flex-col max-w-md md:max-w-2xl mx-auto px-page-margin py-gutter-lg">
-    <header class="flex items-center justify-between gap-gutter-md pb-gutter-lg border-b border-outline">
-      <button id="emergencyBackBtn" type="button" aria-label="Back to language selection" class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-surface text-on-surface border border-outline transition-colors duration-state-change ease-state-change hover:bg-surface-container-low">
+  <div id="screen-emergency" hidden class="app-screen min-h-screen flex flex-col max-w-[460px] md:max-w-[540px] mx-auto px-5 py-4">
+    <header class="flex items-center justify-between gap-3 pb-4">
+      <button id="emergencyBackBtn" type="button" aria-label="Back to language selection" class="cv-icon-btn inline-flex items-center justify-center w-10 h-10 shrink-0">
         <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
       </button>
 
-      <div class="flex items-center gap-gutter-sm">
-        <div class="w-8 h-8 rounded-md bg-primary flex items-center justify-center" aria-hidden="true">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-[9px] bg-forest flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-            <path d="M9 12v-1a3 3 0 0 1 6 0v1"></path>
-            <path d="M12 15v2"></path>
+            <path d="M9 12.2l2 2 4.2-4.2"></path>
           </svg>
         </div>
-        <span class="font-headline text-title-md text-on-surface">ClaimVoice</span>
+        <span class="font-display text-[16px] font-bold tracking-[-0.02em] text-charcoal">ClaimVoice</span>
       </div>
 
-      <span class="font-label text-label-sm text-on-surface-variant">Safety check</span>
+      <span class="cv-step-pill px-3 py-1 text-[12px] font-semibold">Step 2 of 3</span>
     </header>
 
     <!-- Initial Safety Check View -->
-    <main id="safetyCheckView" class="flex-1 flex flex-col justify-between gap-gutter-xl py-gutter-xl">
-      <div class="flex flex-col gap-gutter-xl">
-        <section class="flex flex-col gap-gutter-md">
-          <div class="w-12 h-12 rounded-full bg-secondary-container flex items-center justify-center">
-            <span class="material-symbols-outlined text-[24px] text-primary" aria-hidden="true">health_and_safety</span>
+    <main id="safetyCheckView" class="flex-1 flex flex-col justify-between gap-6 py-3">
+      <div class="flex flex-col gap-6">
+        <section class="flex flex-col gap-2.5">
+          <div class="w-12 h-12 rounded-2xl bg-sage-soft border border-hairline flex items-center justify-center">
+            <span class="material-symbols-outlined text-[24px] text-forest" aria-hidden="true">health_and_safety</span>
           </div>
-          <h1 class="font-headline text-headline-lg text-on-surface text-balance">First, is everyone safe?</h1>
-          <p class="font-body text-body-lg text-on-surface-variant text-pretty">
-            Before we begin your claim, let's check whether anyone needs medical help.
+          <p class="text-[11px] font-semibold uppercase tracking-[0.09em] text-[#456B5B]">Safety check</p>
+          <h1 class="font-display text-[28px] font-extrabold leading-[1.18] tracking-[-0.025em] text-charcoal">First, is everyone safe?</h1>
+          <p class="text-[15px] leading-[1.5] text-slate-muted">
+            Before we begin your claim, let's check whether anyone needs immediate medical help.
           </p>
         </section>
 
-        <!-- Two Large Safety Options -->
-        <section aria-label="Injury check options" class="flex flex-col gap-gutter-lg">
-          <button id="injuredBtn" type="button" class="w-full bg-surface border border-outline-strong rounded-xl p-gutter-xl flex items-center justify-between gap-gutter-lg min-h-[92px] text-left transition-colors duration-state-change ease-state-change hover:bg-error-container hover:border-error focus-visible:outline focus-visible:outline-2 focus-visible:outline-error">
-            <div class="flex items-center gap-gutter-lg">
-              <div class="w-12 h-12 rounded-full bg-error-container flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined text-[24px] text-error" aria-hidden="true">medical_services</span>
+        <!-- High-Contrast Choice Cards -->
+        <section aria-label="Injury check options" class="flex flex-col gap-3.5">
+          <button id="safeContinueBtn" type="button" class="cv-card w-full border-[1.5px] border-emerald p-5 flex items-center justify-between gap-4 min-h-[88px] text-left hover:bg-sage-soft/60 transition-colors">
+            <div class="flex items-center gap-3.5">
+              <div class="w-11 h-11 rounded-full bg-sage-soft flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined filled text-[22px] text-emerald" aria-hidden="true">check_circle</span>
               </div>
               <div>
-                <span class="block font-headline text-title-lg text-on-surface">Yes, someone is injured</span>
-                <span class="block font-body text-body-sm text-on-surface-variant">Get immediate emergency help</span>
+                <span class="block font-display text-[16px] font-bold text-charcoal">Yes, everyone is safe</span>
+                <span class="block text-[13px] text-slate-muted">No one is injured — continue to voice claim</span>
               </div>
             </div>
-            <span class="material-symbols-outlined text-[22px] text-on-surface-variant shrink-0" aria-hidden="true">chevron_right</span>
+            <span class="material-symbols-outlined text-[22px] text-forest shrink-0" aria-hidden="true">arrow_forward</span>
           </button>
 
-          <button id="safeContinueBtn" type="button" class="w-full bg-surface border-2 border-primary rounded-xl p-gutter-xl flex items-center justify-between gap-gutter-lg min-h-[92px] text-left transition-colors duration-state-change ease-state-change hover:bg-secondary-container focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
-            <div class="flex items-center gap-gutter-lg">
-              <div class="w-12 h-12 rounded-full bg-success-container flex items-center justify-center shrink-0">
-                <span class="material-symbols-outlined text-[24px] text-success" aria-hidden="true">check_circle</span>
+          <button id="injuredBtn" type="button" class="cv-card w-full p-5 flex items-center justify-between gap-4 min-h-[88px] text-left hover:bg-err-bg hover:border-err-red transition-colors">
+            <div class="flex items-center gap-3.5">
+              <div class="w-11 h-11 rounded-full bg-err-bg flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[22px] text-err-red" aria-hidden="true">medical_services</span>
               </div>
               <div>
-                <span class="block font-headline text-title-lg text-primary">No one is injured</span>
-                <span class="block font-body text-body-sm text-on-surface-variant">Everyone is safe, continue to voice claim</span>
+                <span class="block font-display text-[16px] font-bold text-charcoal">No, someone is injured</span>
+                <span class="block text-[13px] text-slate-muted">Pause claim &amp; get immediate emergency help (112)</span>
               </div>
             </div>
-            <span class="material-symbols-outlined text-[22px] text-primary shrink-0" aria-hidden="true">arrow_forward</span>
+            <span class="material-symbols-outlined text-[22px] text-slate-muted shrink-0" aria-hidden="true">chevron_right</span>
           </button>
         </section>
       </div>
 
-      <div class="flex items-center justify-center gap-gutter-sm py-gutter-md text-on-surface-variant">
-        <span class="material-symbols-outlined text-[18px] text-secondary" aria-hidden="true">mic</span>
-        <span class="font-body text-body-sm text-on-surface-variant">You can also tell ClaimVoice at any time if someone is hurt</span>
+      <div class="flex items-center justify-center gap-2 py-3 text-slate-muted">
+        <span class="material-symbols-outlined text-[18px] text-emerald" aria-hidden="true">mic</span>
+        <span class="text-[13px]">You can also tell ClaimVoice at any time if someone is hurt</span>
       </div>
     </main>
 
-    <!-- Emergency 112 State View (Shown when injury reported or detected by backend) -->
-    <main id="emergencyView" hidden class="flex-1 flex flex-col justify-between gap-gutter-xl py-gutter-xl">
-      <div class="flex flex-col gap-gutter-xl">
-        <div class="flex items-center justify-between gap-gutter-md">
-          <span role="status" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-error-container text-on-error-container">
+    <!-- Emergency 112 Escalation View -->
+    <main id="emergencyView" hidden class="flex-1 flex flex-col justify-between gap-6 py-3">
+      <div class="flex flex-col gap-5">
+        <div class="flex items-center justify-between gap-3">
+          <span role="status" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-err-bg border border-[#F5B7B1] text-err-red text-[12px] font-semibold">
             <span class="material-symbols-outlined text-[16px]" aria-hidden="true">pause_circle</span>
-            <span class="font-label text-label-sm">Claim paused</span>
+            <span>Claim paused</span>
           </span>
 
-          <span class="inline-flex items-center gap-gutter-xs text-error font-label text-label-sm">
-            <span class="w-2.5 h-2.5 rounded-full bg-error inline-block"></span>
+          <span class="inline-flex items-center gap-1.5 text-err-red text-[12px] font-semibold">
+            <span class="w-2 h-2 rounded-full bg-err-red inline-block"></span>
             <span>Emergency priority</span>
           </span>
         </div>
 
-        <section class="bg-error-container border-2 border-error rounded-xl p-gutter-xl flex flex-col gap-gutter-md">
-          <div class="w-14 h-14 rounded-full bg-error flex items-center justify-center">
-            <span class="material-symbols-outlined text-[28px] text-on-error" aria-hidden="true">emergency</span>
+        <section class="rounded-2xl bg-err-bg border-[1.5px] border-err-red p-6 flex flex-col gap-3 shadow-sm">
+          <div class="w-12 h-12 rounded-full bg-err-red flex items-center justify-center">
+            <span class="material-symbols-outlined text-[24px] text-white" aria-hidden="true">emergency</span>
           </div>
-          <h1 class="font-headline text-headline-lg text-on-error-container text-balance">
+          <h1 class="font-display text-[26px] font-extrabold leading-tight text-[#7A1414]">
             Please call 112 immediately.
           </h1>
-          <p id="emergencyBodyText" class="font-body text-body-lg text-on-error-container text-pretty">
+          <p id="emergencyBodyText" class="text-[15px] leading-relaxed text-[#7A1414]">
             Your safety comes first. Please contact emergency services before continuing your insurance claim. Everything you said is saved.
           </p>
         </section>
 
-        <a href="tel:112" class="inline-flex items-center justify-center gap-gutter-md w-full min-h-[64px] px-gutter-xl py-gutter-lg rounded-full bg-error text-on-error font-label text-title-lg transition-colors duration-state-change ease-state-change focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error">
-          <span class="material-symbols-outlined text-[24px]" aria-hidden="true">call</span>
+        <a href="tel:112" class="inline-flex items-center justify-center gap-2.5 w-full min-h-[58px] px-6 rounded-full bg-err-red text-white font-semibold text-[17px] shadow-[0_6px_18px_rgba(217,54,54,0.25)] hover:bg-[#B82828] transition-colors">
+          <span class="material-symbols-outlined text-[22px]" aria-hidden="true">call</span>
           <span>Call 112</span>
         </a>
       </div>
 
-      <footer class="flex flex-col items-center gap-gutter-md pt-gutter-lg border-t border-outline">
-        <p class="font-body text-body-sm text-on-surface-variant text-center">
-          Your claim session is safely paused. You can resume once everyone has received help.
+      <footer class="flex flex-col gap-3 pt-4 border-t border-hairline">
+        <p class="text-[13px] text-slate-muted text-center">
+          Your claim session is safely paused. You can resume once everyone is safe.
         </p>
-        <div class="flex flex-wrap items-center justify-center gap-gutter-sm">
-          <button id="resumeAfterInjuryBtn" type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-lg rounded-full bg-primary text-on-primary font-label text-label-md hover:bg-secondary">
-            <span>Everyone is safe — continue claim</span>
-          </button>
-          <button id="backToSafetyBtn" type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-lg rounded-full bg-surface border border-outline-strong text-on-surface font-label text-label-md hover:bg-surface-container-low">
-            <span>Back to safety check</span>
-          </button>
-        </div>
+        <button id="resumeAfterInjuryBtn" type="button" class="cv-btn-primary inline-flex items-center justify-center w-full min-h-[52px] px-6 text-[15px] font-semibold">
+          Everyone is safe — continue claim
+        </button>
+        <button id="backToSafetyBtn" type="button" class="cv-btn-secondary inline-flex items-center justify-center w-full min-h-[48px] px-6 text-[14px] font-semibold">
+          Back to safety check
+        </button>
       </footer>
     </main>
   </div>
@@ -501,190 +430,199 @@
   <!-- =================================================================== -->
   <!-- SCREEN 4: VOICE CLAIM INTERFACE                                     -->
   <!-- =================================================================== -->
-  <div id="screen-voice" hidden class="app-screen min-h-screen flex flex-col max-w-md md:max-w-3xl mx-auto px-page-margin py-gutter-lg">
-    <header class="flex items-center justify-between gap-gutter-md pb-gutter-md border-b border-outline">
-      <div class="flex items-center gap-gutter-sm">
-        <button id="voiceHomeBtn" type="button" aria-label="Back to welcome" class="w-9 h-9 rounded-md bg-primary flex items-center justify-center shrink-0 hover:bg-secondary transition-colors">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <div id="screen-voice" hidden class="app-screen min-h-screen flex flex-col max-w-[460px] md:max-w-[540px] mx-auto px-5 py-4">
+    <header class="flex items-center justify-between gap-2 pb-3">
+      <button id="voiceHomeBtn" type="button" aria-label="Back to home" class="cv-icon-btn inline-flex items-center justify-center w-10 h-10 shrink-0">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">home</span>
+      </button>
+
+      <div class="flex items-center gap-2 min-w-0">
+        <div class="w-8 h-8 rounded-[9px] bg-forest flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-            <path d="M9 12v-1a3 3 0 0 1 6 0v1"></path>
-            <path d="M12 15v2"></path>
+            <path d="M9 12.2l2 2 4.2-4.2"></path>
           </svg>
-        </button>
-        <div>
-          <span class="block font-headline text-title-md text-on-surface leading-tight">New motor claim</span>
-          <div class="flex items-center gap-gutter-xs">
-            <span id="voiceConnDot" role="status" aria-label="Voice connection status" class="inline-block w-2 h-2 rounded-full bg-success"></span>
-            <span id="voiceConnText" class="font-label text-label-sm text-on-surface-variant">Connected</span>
-          </div>
         </div>
+        <span class="font-display text-[16px] font-bold tracking-[-0.02em] text-charcoal truncate">ClaimVoice</span>
       </div>
 
-      <div class="flex items-center gap-gutter-xs">
-        <button id="voiceLangBtn" type="button" class="inline-flex items-center gap-gutter-xs min-h-[44px] px-gutter-md rounded-full bg-surface border border-outline text-on-surface font-label text-label-sm hover:bg-surface-container-low">
-          <span class="material-symbols-outlined text-[16px] text-primary" aria-hidden="true">language</span>
-          <span id="voiceLangPill">AUTO</span>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="voiceLangBtn" type="button" class="cv-icon-btn inline-flex items-center gap-1 h-9 px-2.5 text-[12px] font-semibold">
+          <span class="material-symbols-outlined text-[15px] text-forest" aria-hidden="true">language</span>
+          <span id="voiceLangPill">AUTO (EN/HI)</span>
         </button>
-        <button id="voiceSettingsBtn" type="button" aria-label="Audio and accessibility settings" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface text-on-surface border border-outline hover:bg-surface-container-low">
+        <button id="voiceSettingsBtn" type="button" aria-label="Audio and accessibility settings" class="cv-icon-btn inline-flex items-center justify-center w-9 h-9">
           <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
         </button>
       </div>
     </header>
 
     <!-- Demo Mode Banner -->
-    <div id="demoBannerVoice" hidden role="status" class="mt-gutter-md flex items-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded-lg bg-warning-container border border-warning text-on-warning-container">
+    <div id="demoBannerVoice" hidden role="status" class="mb-3 flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-warn-bg border border-[#E8C57B] text-warn-ink">
       <span class="material-symbols-outlined text-[18px] shrink-0" aria-hidden="true">info</span>
-      <span class="font-body text-body-sm">Demo mode — no Gnani API key on the server. Voice disabled; type your answer below.</span>
+      <span class="text-[12.5px] font-medium">Demo mode — voice disabled; type your answer below.</span>
     </div>
 
-    <!-- Compact Progress Indicator -->
-    <div class="py-gutter-md flex flex-col gap-gutter-xs">
-      <div class="flex items-center justify-between gap-gutter-sm">
-        <span id="voiceStepLabel" class="font-label text-label-md text-primary">Step 1 of 7 – Safety check</span>
-        <span id="voiceProgressPct" class="font-label text-label-sm text-on-surface-variant tabular-nums">0%</span>
-      </div>
-      <div class="w-full h-2 rounded-full bg-surface-container overflow-hidden">
-        <div id="voiceProgressBar" class="h-full w-0 rounded-full bg-secondary transition-all duration-surface-enter"></div>
-      </div>
-    </div>
-
-    <!-- Collapsible Claim Details Summary Panel -->
-    <section class="mb-gutter-md">
-      <button id="toggleDetailsBtn" type="button" aria-expanded="false" aria-controls="claimDetailsPanel" class="w-full bg-surface border border-outline rounded-lg px-gutter-lg py-gutter-md flex items-center justify-between gap-gutter-md min-h-[48px] hover:bg-surface-container-low transition-colors duration-state-change ease-state-change">
-        <div class="flex items-center gap-gutter-sm">
-          <span class="material-symbols-outlined text-[20px] text-primary" aria-hidden="true">fact_check</span>
-          <span class="font-label text-label-md text-on-surface">Claim details</span>
-          <span id="voiceCapturedCount" class="font-label text-label-sm text-on-surface-variant">(0 of 7 captured)</span>
+    <!-- Step Progress & Live Connection Status Pill -->
+    <div class="cv-card p-3.5 mb-3.5 flex flex-col gap-2">
+      <div class="flex items-center justify-between gap-2">
+        <span id="voiceStepLabel" class="text-[13px] font-semibold text-charcoal">Step 1 of 7 – Safety check</span>
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-sage-soft border border-hairline">
+          <span id="voiceConnDot" role="status" aria-label="Voice connection status" class="inline-block w-2 h-2 rounded-full bg-emerald"></span>
+          <span id="voiceConnText" class="text-[11.5px] font-semibold text-forest">Connected</span>
         </div>
-        <span id="detailsChevron" class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">expand_more</span>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <div class="flex-1 h-2 rounded-full bg-sage-tint overflow-hidden">
+          <div id="voiceProgressBar" class="h-full w-0 rounded-full bg-emerald transition-all duration-200"></div>
+        </div>
+        <span id="voiceProgressPct" class="text-[11.5px] font-semibold text-slate-muted tabular-nums">0%</span>
+      </div>
+    </div>
+
+    <!-- Collapsible Claim Details Summary Preview -->
+    <section class="mb-3.5">
+      <button id="toggleDetailsBtn" type="button" aria-expanded="false" aria-controls="claimDetailsPanel" class="cv-card w-full px-4 py-3 flex items-center justify-between gap-3 min-h-[48px] hover:bg-sage-tint/60 transition-colors">
+        <div class="flex items-center gap-2.5">
+          <span class="w-7 h-7 rounded-full bg-sage-soft flex items-center justify-center">
+            <span class="material-symbols-outlined text-[16px] text-forest" aria-hidden="true">fact_check</span>
+          </span>
+          <span class="text-[14px] font-semibold text-charcoal">Claim details</span>
+          <span id="voiceCapturedCount" class="text-[12.5px] font-medium text-slate-muted">(0 of 7 captured)</span>
+        </div>
+        <span id="detailsChevron" class="material-symbols-outlined text-[20px] text-slate-muted" aria-hidden="true">expand_more</span>
       </button>
 
-      <div id="claimDetailsPanel" hidden class="mt-gutter-sm bg-surface border border-outline rounded-lg p-gutter-lg flex flex-col gap-gutter-sm">
-        <div id="voiceDetailsPreview" class="flex flex-col gap-gutter-sm"></div>
-        <button id="viewAllFieldsBtn" type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[44px] mt-gutter-xs rounded-full bg-secondary-container text-primary font-label text-label-sm hover:bg-primary-container">
+      <div id="claimDetailsPanel" hidden class="cv-card mt-2 p-4 flex flex-col gap-2.5">
+        <div id="voiceDetailsPreview" class="flex flex-col gap-2"></div>
+        <button id="viewAllFieldsBtn" type="button" class="inline-flex items-center justify-center gap-1.5 min-h-[42px] mt-1 rounded-full bg-sage-soft text-forest text-[13px] font-semibold hover:bg-[#DCEAE2]">
           <span>View all 7 claim fields</span>
           <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
         </button>
       </div>
     </section>
 
-    <!-- Conversation & Live Transcript Area -->
-    <main class="flex-1 flex flex-col gap-gutter-lg pb-gutter-lg">
+    <!-- Main Assistant Prompt & Transcript -->
+    <main class="flex-1 flex flex-col gap-3.5 pb-4">
       <!-- Captured Context Pill -->
-      <div id="capturedContextPill" hidden class="flex items-center justify-between gap-gutter-sm px-gutter-lg py-gutter-sm rounded-lg bg-success-container text-on-success-container">
-        <div class="flex items-center gap-gutter-sm">
-          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check_circle</span>
-          <span id="capturedContextText" class="font-label text-label-md"></span>
-        </div>
+      <div id="capturedContextPill" hidden class="flex items-center gap-2 px-4 py-2 rounded-2xl bg-sage-soft border border-[#CBE0D5] text-forest">
+        <span class="material-symbols-outlined filled text-[17px] text-emerald shrink-0" aria-hidden="true">check_circle</span>
+        <span id="capturedContextText" class="text-[13px] font-semibold font-mono tabular-nums"></span>
       </div>
 
-      <!-- Current Assistant Question -->
-      <article class="bg-surface border border-outline rounded-xl p-gutter-xl flex flex-col gap-gutter-md shadow-sm">
-        <div class="flex items-center justify-between gap-gutter-sm">
-          <div class="flex items-center gap-gutter-sm">
-            <span class="w-7 h-7 rounded-full bg-primary-container flex items-center justify-center">
-              <span class="material-symbols-outlined text-[16px] text-on-primary-container" aria-hidden="true">graphic_eq</span>
+      <!-- Current Assistant Question Card -->
+      <article class="cv-card p-5 flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-full bg-sage-soft flex items-center justify-center">
+              <span class="material-symbols-outlined text-[16px] text-forest" aria-hidden="true">graphic_eq</span>
             </span>
-            <span class="font-label text-label-md text-primary">ClaimVoice</span>
+            <span class="text-[12.5px] font-semibold text-forest">ClaimVoice</span>
           </div>
-          <button id="replayPromptBtn" type="button" aria-label="Replay question aloud" class="inline-flex items-center gap-gutter-xs min-h-[36px] px-gutter-md rounded-full bg-surface-container-low text-on-surface font-label text-label-sm hover:bg-surface-container">
-            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">volume_up</span>
+          <button id="replayPromptBtn" type="button" aria-label="Replay question aloud" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-sage-tint border border-hairline text-charcoal text-[12px] font-semibold hover:bg-sage-soft">
+            <span class="material-symbols-outlined text-[15px] text-forest" aria-hidden="true">volume_up</span>
             <span id="replayPromptLabel">Listen</span>
           </button>
         </div>
 
-        <p id="agentQuestionText" class="font-headline text-headline-sm text-on-surface text-pretty">
+        <p id="agentQuestionText" class="font-display text-[19px] font-bold leading-[1.35] text-charcoal text-pretty">
           Hello, I will help you file your motor insurance claim. First, is anyone hurt?
         </p>
       </article>
 
-      <!-- Live Transcription Area -->
-      <section id="liveTranscriptCard" aria-live="polite" class="bg-surface-container-low border border-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
+      <!-- Transcript Speech Bubble Card -->
+      <section id="liveTranscriptCard" aria-live="polite" class="rounded-2xl bg-sage-tint border border-hairline p-4 flex flex-col gap-3">
         <div class="flex items-center justify-between">
-          <span class="font-label text-label-sm text-on-surface-variant">Live transcript</span>
-          <span id="transcriptLangBadge" class="font-label text-label-sm text-primary">Ready</span>
+          <span class="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-slate-muted">Your transcript</span>
+          <span id="transcriptLangBadge" class="px-2.5 py-0.5 rounded-full bg-white border border-hairline text-[11.5px] font-semibold text-forest">Ready</span>
         </div>
-        <p id="liveTranscriptText" class="font-headline text-title-lg text-on-surface">
+        <p id="liveTranscriptText" class="text-[15.5px] font-semibold leading-snug text-charcoal">
           Hold the microphone button below and speak naturally.
         </p>
-        <div class="flex flex-wrap items-center gap-gutter-sm">
-          <button id="correctByVoiceBtn" type="button" class="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md rounded-full bg-surface border border-outline-strong text-on-surface font-label text-label-sm hover:bg-surface-container">
-            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="correctByVoiceBtn" type="button" class="cv-btn-secondary inline-flex items-center gap-1.5 h-9 px-3.5 text-[12.5px] font-semibold">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">edit</span>
             <span>Review &amp; correct</span>
           </button>
-          <button id="repeatSpeechBtn" type="button" class="inline-flex items-center gap-gutter-xs min-h-[40px] px-gutter-md rounded-full bg-surface border border-outline-strong text-on-surface font-label text-label-sm hover:bg-surface-container">
-            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">replay</span>
+          <button id="repeatSpeechBtn" type="button" class="cv-btn-secondary inline-flex items-center gap-1.5 h-9 px-3.5 text-[12.5px] font-semibold">
+            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">replay</span>
             <span>Repeat</span>
           </button>
         </div>
       </section>
 
       <!-- Error State Banner -->
-      <div id="voiceErrorBanner" hidden role="alert" class="flex items-start justify-between gap-gutter-md p-gutter-lg rounded-lg bg-error-container border border-error text-on-error-container">
-        <div class="flex items-start gap-gutter-md">
-          <span class="material-symbols-outlined text-[20px] text-error shrink-0 mt-0.5" aria-hidden="true">mic_off</span>
+      <div id="voiceErrorBanner" hidden role="alert" class="flex items-start justify-between gap-3 p-4 rounded-2xl bg-err-bg border border-err-red text-[#7A1414]">
+        <div class="flex items-start gap-2.5">
+          <span class="material-symbols-outlined text-[20px] text-err-red shrink-0 mt-0.5" aria-hidden="true">mic_off</span>
           <div>
-            <p class="font-headline text-title-md text-on-error-container">Could not hear clearly</p>
-            <p id="voiceErrorDetail" class="font-body text-body-sm text-on-error-container">Roadside traffic noise interfered. Hold the mic closer and try again.</p>
+            <p class="font-display text-[14px] font-bold">Could not hear clearly</p>
+            <p id="voiceErrorDetail" class="text-[12.5px]">Roadside traffic noise interfered. Hold the mic closer and try again.</p>
           </div>
         </div>
-        <button id="retryMicBtn" type="button" class="shrink-0 min-h-[40px] px-gutter-md rounded-full bg-error text-on-error font-label text-label-sm">
+        <button id="retryMicBtn" type="button" class="shrink-0 h-9 px-3.5 rounded-full bg-err-red text-white text-[12.5px] font-semibold">
           Retry
         </button>
       </div>
 
-      <!-- Conversation History & Judge Sample Script -->
-      <details class="bg-surface border border-outline rounded-lg px-gutter-lg py-gutter-md">
-        <summary class="cursor-pointer font-label text-label-md text-primary select-none">Conversation log &amp; sample claim</summary>
-        <div class="mt-gutter-md flex flex-col gap-gutter-md">
-          <div class="p-gutter-md rounded-md bg-surface-container-low border border-outline text-body-sm text-on-surface-variant">
-            <p class="font-label text-label-sm text-on-surface mb-1">Try saying (or pasting) synthetic details:</p>
-            <code class="block font-mono text-xs text-primary break-words select-all">No one is hurt. My policy number is M X four five six seven eight nine. Vehicle K L zero seven A B one two three four. Accident today at 4 pm near Kaloor, Kochi. Front bumper and headlight damaged. No other vehicle involved.</code>
+      <!-- Conversation Log & Sample Script -->
+      <details class="cv-card px-4 py-3">
+        <summary class="cursor-pointer text-[13px] font-semibold text-forest select-none">Conversation log &amp; sample claim</summary>
+        <div class="mt-3 flex flex-col gap-3">
+          <div class="p-3 rounded-xl bg-sage-tint border border-hairline text-[12px] text-slate-muted">
+            <p class="font-semibold text-charcoal mb-1">Try saying (or pasting) synthetic details:</p>
+            <code class="block font-mono text-[11.5px] text-forest break-words select-all">No one is hurt. My policy number is M X four five six seven eight nine. Vehicle K L zero seven A B one two three four. Accident today at 4:00 pm near Kaloor, Kochi. Front bumper and headlight damaged. No other vehicle involved.</code>
           </div>
-          <div id="conversationLog" class="flex flex-col gap-gutter-sm max-h-56 overflow-y-auto"></div>
+          <div id="conversationLog" class="flex flex-col gap-2 max-h-52 overflow-y-auto"></div>
         </div>
       </details>
     </main>
 
     <!-- Primary Central Microphone Dock -->
-    <footer class="pt-gutter-md pb-gutter-sm border-t border-outline flex flex-col items-center gap-gutter-md">
-      <!-- Animated Waveform (Visible in LISTENING and SPEAKING) -->
-      <div id="waveformContainer" hidden class="flex items-center justify-center gap-1.5 h-8" aria-hidden="true">
-        <span class="wave-bar w-1.5 h-4 rounded-full bg-secondary" style="animation-delay: 0ms;"></span>
-        <span class="wave-bar w-1.5 h-7 rounded-full bg-secondary" style="animation-delay: 120ms;"></span>
-        <span class="wave-bar w-1.5 h-5 rounded-full bg-primary" style="animation-delay: 240ms;"></span>
-        <span class="wave-bar w-1.5 h-8 rounded-full bg-secondary" style="animation-delay: 360ms;"></span>
-        <span class="wave-bar w-1.5 h-6 rounded-full bg-primary" style="animation-delay: 480ms;"></span>
-        <span class="wave-bar w-1.5 h-4 rounded-full bg-secondary" style="animation-delay: 600ms;"></span>
+    <footer class="pt-4 pb-2 border-t border-hairline flex flex-col items-center gap-3.5">
+      <!-- Animated Waveform -->
+      <div id="waveformContainer" hidden class="flex items-center justify-center gap-1.5 h-7" aria-hidden="true">
+        <span class="wave-bar w-1.5 h-4 rounded-full bg-emerald" style="animation-delay: 0ms;"></span>
+        <span class="wave-bar w-1.5 h-7 rounded-full bg-emerald" style="animation-delay: 120ms;"></span>
+        <span class="wave-bar w-1.5 h-5 rounded-full bg-forest" style="animation-delay: 240ms;"></span>
+        <span class="wave-bar w-1.5 h-7 rounded-full bg-emerald" style="animation-delay: 360ms;"></span>
+        <span class="wave-bar w-1.5 h-5 rounded-full bg-forest" style="animation-delay: 480ms;"></span>
+        <span class="wave-bar w-1.5 h-4 rounded-full bg-emerald" style="animation-delay: 600ms;"></span>
       </div>
 
-      <!-- Large Circular Microphone Button -->
-      <button id="micPrimaryBtn" type="button" aria-label="Tap and hold to speak" class="ptt-btn w-20 h-20 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-md transition-colors duration-state-change ease-state-change hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">
-        <span id="micIcon" class="material-symbols-outlined text-[34px]" aria-hidden="true">mic</span>
+      <!-- Prominent Forest-Green Push-to-Talk Mic Button -->
+      <button id="micPrimaryBtn" type="button" aria-label="Tap and hold to speak" class="ptt-btn w-20 h-20 rounded-full bg-forest text-white flex items-center justify-center shadow-[0_8px_24px_rgba(15,61,46,0.24)] transition-all hover:bg-forest-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">
+        <span id="micIcon" class="material-symbols-outlined text-[32px]" aria-hidden="true">mic</span>
       </button>
 
-      <!-- State Labels -->
-      <div class="text-center flex flex-col gap-gutter-xs">
-        <p id="micStatusTitle" class="font-headline text-title-md text-on-surface">
+      <div class="text-center flex flex-col gap-0.5">
+        <p id="micStatusTitle" class="font-display text-[15.5px] font-bold text-charcoal">
           Tap and hold to speak
         </p>
-        <p id="micStatusSub" class="font-body text-body-sm text-on-surface-variant">
+        <p id="micStatusSub" class="text-[12.5px] text-slate-muted">
           Release when finished speaking
         </p>
-        <p id="recTimer" hidden class="font-mono text-label-md text-error tabular-nums">● 0:00</p>
+        <p id="recTimer" hidden class="font-mono text-[13px] font-semibold text-err-red tabular-nums">● 0:00</p>
       </div>
 
-      <!-- Secondary Typed Fallback (Always accessible without clutter) -->
-      <div class="w-full flex flex-col gap-gutter-sm">
-        <div id="voiceTypedRow" class="flex items-center gap-gutter-sm w-full">
-          <input type="text" id="voiceTypedInput" placeholder="Or type your answer (noisy roadside / demo)..." autocomplete="off" class="flex-1 min-w-0 min-h-[48px] px-gutter-lg rounded-full bg-surface border border-outline-strong text-body-md text-on-surface placeholder:text-muted-grey focus:border-primary focus:ring-1 focus:ring-primary">
-          <button id="voiceTypedSend" type="button" class="min-h-[48px] px-gutter-xl rounded-full bg-primary text-on-primary font-label text-label-md hover:bg-secondary disabled:opacity-50">
+      <!-- Collapsible / Always-Ready Typed Fallback Bar -->
+      <div class="w-full flex flex-col gap-2.5">
+        <div class="flex items-center justify-between px-1">
+          <span class="text-[12px] font-medium text-slate-muted">No mic or noisy roadside?</span>
+          <button id="toggleTypedFallbackBtn" type="button" class="text-[12px] font-semibold text-forest hover:underline">
+            Hide keyboard
+          </button>
+        </div>
+
+        <div id="voiceTypedRow" class="flex items-center gap-2 w-full">
+          <input type="text" id="voiceTypedInput" placeholder="Type your answer here..." autocomplete="off" class="flex-1 min-w-0 h-12 px-4 rounded-full bg-white border border-hairline-strong text-[14.5px] text-charcoal placeholder:text-[#86918B] focus:border-emerald focus:ring-1 focus:ring-emerald">
+          <button id="voiceTypedSend" type="button" class="cv-btn-primary h-12 px-5 text-[14px] font-semibold disabled:opacity-50">
             Send
           </button>
         </div>
 
-        <button id="voiceNextStepBtn" type="button" class="inline-flex items-center justify-center gap-gutter-xs w-full min-h-[48px] px-gutter-xl rounded-full bg-surface border border-outline-strong text-primary font-label text-label-md hover:bg-surface-container-low">
-          <span id="voiceNextStepLabel">Next: View all claim details</span>
+        <button id="voiceNextStepBtn" type="button" class="cv-btn-secondary inline-flex items-center justify-center gap-1.5 w-full min-h-[48px] px-5 text-[14px] font-semibold">
+          <span id="voiceNextStepLabel">View all 7 claim details</span>
           <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
         </button>
       </div>
@@ -694,82 +632,88 @@
   <!-- =================================================================== -->
   <!-- SCREEN 5: CLAIM DETAILS & FOLLOW-UP                                 -->
   <!-- =================================================================== -->
-  <div id="screen-details" hidden class="app-screen min-h-screen flex flex-col max-w-md md:max-w-3xl mx-auto px-page-margin py-gutter-lg">
-    <header class="flex items-center justify-between gap-gutter-md pb-gutter-md border-b border-outline">
-      <div class="flex items-center gap-gutter-sm">
-        <button id="detailsBackBtn" type="button" aria-label="Back to voice claim" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface text-on-surface border border-outline hover:bg-surface-container-low">
-          <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
-        </button>
-        <div>
-          <span class="block font-headline text-title-md text-on-surface leading-tight">New motor claim</span>
-          <span id="detailsStepSub" class="block font-label text-label-sm text-on-surface-variant">Claim details &amp; follow-up</span>
+  <div id="screen-details" hidden class="app-screen min-h-screen flex flex-col max-w-[460px] md:max-w-[540px] mx-auto px-5 py-4">
+    <header class="flex items-center justify-between gap-2 pb-4">
+      <button id="detailsBackBtn" type="button" aria-label="Back to voice claim" class="cv-icon-btn inline-flex items-center justify-center w-10 h-10 shrink-0">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
+      </button>
+
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-[9px] bg-forest flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="M9 12.2l2 2 4.2-4.2"></path>
+          </svg>
         </div>
+        <span class="font-display text-[16px] font-bold tracking-[-0.02em] text-charcoal">ClaimVoice</span>
       </div>
 
-      <button id="detailsLangBtn" type="button" class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs min-h-[40px] rounded-full bg-secondary-container text-primary hover:bg-primary-container">
-        <span class="w-2 h-2 rounded-full bg-success"></span>
-        <span id="detailsLangPill" class="font-label text-label-sm">AUTO</span>
+      <button id="detailsLangBtn" type="button" class="cv-icon-btn inline-flex items-center gap-1.5 h-9 px-3 text-[12px] font-semibold">
+        <span class="w-2 h-2 rounded-full bg-emerald"></span>
+        <span id="detailsLangPill">AUTO (EN/HI)</span>
       </button>
     </header>
 
-    <main class="flex-1 flex flex-col gap-gutter-lg py-gutter-lg">
-      <!-- Targeted Follow-Up Question -->
-      <article class="bg-surface border-2 border-secondary rounded-xl p-gutter-xl flex flex-col gap-gutter-md shadow-sm">
-        <div class="flex items-center justify-between gap-gutter-sm">
-          <div class="flex items-center gap-gutter-sm">
-            <span class="w-7 h-7 rounded-full bg-primary-container flex items-center justify-center">
-              <span class="material-symbols-outlined text-[16px] text-on-primary-container" aria-hidden="true">graphic_eq</span>
+    <main class="flex-1 flex flex-col gap-4 py-2">
+      <!-- Targeted Follow-Up Question Card -->
+      <article class="cv-card border-[1.5px] border-emerald p-5 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-7 h-7 rounded-full bg-sage-soft flex items-center justify-center">
+              <span class="material-symbols-outlined text-[16px] text-forest" aria-hidden="true">graphic_eq</span>
             </span>
-            <span class="font-label text-label-md text-primary">Follow-up question</span>
+            <span class="text-[12.5px] font-semibold text-forest">Follow-up question</span>
           </div>
-          <span id="detailsRemainingBadge" class="font-label text-label-sm text-secondary">7 items left</span>
+          <span id="detailsRemainingBadge" class="cv-step-pill px-2.5 py-0.5 text-[11.5px] font-semibold text-forest">7 items left</span>
         </div>
 
-        <p id="detailsFollowUpText" class="font-headline text-headline-sm text-on-surface text-pretty">
+        <p id="detailsFollowUpText" class="font-display text-[18px] font-bold leading-[1.35] text-charcoal text-pretty">
           Hello, I will help you file your motor insurance claim. First, is anyone hurt?
         </p>
+
+        <p id="detailsValidationHint" hidden class="text-[12.5px] font-medium text-warn-ink bg-warn-bg border border-[#E8C57B] rounded-xl px-3 py-2"></p>
       </article>
 
-      <!-- All 8 Claim Fields Panel -->
-      <section class="bg-surface border border-outline rounded-xl overflow-hidden">
-        <button id="toggleSummaryBtn" type="button" aria-expanded="true" aria-controls="summaryBody" class="w-full px-gutter-lg py-gutter-md bg-surface-container-low border-b border-outline flex items-center justify-between gap-gutter-md min-h-[52px]">
-          <div class="flex items-center gap-gutter-sm min-w-0">
-            <span class="material-symbols-outlined text-[20px] text-primary shrink-0" aria-hidden="true">assignment</span>
-            <span class="font-headline text-title-md text-on-surface shrink-0">Claim details</span>
-            <span id="detailsSummaryCount" class="font-label text-label-sm text-on-surface-variant shrink-0">(0/7 captured)</span>
+      <!-- All 7 Claim Fields Card -->
+      <section class="cv-card overflow-hidden">
+        <button id="toggleSummaryBtn" type="button" aria-expanded="true" aria-controls="summaryBody" class="w-full px-4 py-3.5 bg-sage-tint/70 border-b border-hairline flex items-center justify-between gap-2 min-h-[50px]">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="material-symbols-outlined text-[19px] text-forest shrink-0" aria-hidden="true">assignment</span>
+            <span class="font-display text-[15px] font-bold text-charcoal shrink-0">Claim details</span>
+            <span id="detailsSummaryCount" class="text-[12.5px] font-medium text-slate-muted shrink-0">(0/7 captured)</span>
           </div>
-          <span id="summaryChevron" class="material-symbols-outlined text-[20px] text-on-surface-variant" aria-hidden="true">expand_less</span>
+          <span id="summaryChevron" class="material-symbols-outlined text-[20px] text-slate-muted" aria-hidden="true">expand_less</span>
         </button>
 
-        <div id="summaryBody" class="divide-y divide-outline px-gutter-lg"></div>
+        <div id="summaryBody" class="divide-y divide-hairline px-4"></div>
       </section>
     </main>
 
-    <!-- Bottom Voice Action -->
-    <footer class="pt-gutter-md pb-gutter-sm border-t border-outline flex flex-col items-center gap-gutter-md">
-      <div id="detailsWaveformContainer" hidden class="flex items-center justify-center gap-1.5 h-7" aria-hidden="true">
-        <span class="wave-bar w-1.5 h-4 rounded-full bg-secondary" style="animation-delay: 0ms;"></span>
-        <span class="wave-bar w-1.5 h-7 rounded-full bg-secondary" style="animation-delay: 120ms;"></span>
-        <span class="wave-bar w-1.5 h-5 rounded-full bg-primary" style="animation-delay: 240ms;"></span>
-        <span class="wave-bar w-1.5 h-6 rounded-full bg-secondary" style="animation-delay: 360ms;"></span>
+    <!-- Bottom Voice & Follow-up Action -->
+    <footer class="pt-4 pb-2 border-t border-hairline flex flex-col items-center gap-3">
+      <div id="detailsWaveformContainer" hidden class="flex items-center justify-center gap-1.5 h-6" aria-hidden="true">
+        <span class="wave-bar w-1.5 h-4 rounded-full bg-emerald" style="animation-delay: 0ms;"></span>
+        <span class="wave-bar w-1.5 h-6 rounded-full bg-emerald" style="animation-delay: 120ms;"></span>
+        <span class="wave-bar w-1.5 h-5 rounded-full bg-forest" style="animation-delay: 240ms;"></span>
+        <span class="wave-bar w-1.5 h-6 rounded-full bg-emerald" style="animation-delay: 360ms;"></span>
       </div>
 
-      <button id="detailsMicBtn" type="button" aria-label="Tap and hold to answer" class="ptt-btn w-20 h-20 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-md hover:bg-secondary transition-colors duration-state-change ease-state-change">
-        <span id="detailsMicIcon" class="material-symbols-outlined text-[32px]" aria-hidden="true">mic</span>
+      <button id="detailsMicBtn" type="button" aria-label="Tap and hold to answer" class="ptt-btn w-[72px] h-[72px] rounded-full bg-forest text-white flex items-center justify-center shadow-[0_8px_22px_rgba(15,61,46,0.22)] hover:bg-forest-hover transition-all">
+        <span id="detailsMicIcon" class="material-symbols-outlined text-[30px]" aria-hidden="true">mic</span>
       </button>
-      <p id="detailsMicTitle" class="font-headline text-title-md text-on-surface text-center">
+      <p id="detailsMicTitle" class="font-display text-[15px] font-bold text-charcoal text-center">
         Tap and hold to answer
       </p>
-      <p id="detailsRecTimer" hidden class="font-mono text-label-md text-error tabular-nums">● 0:00</p>
+      <p id="detailsRecTimer" hidden class="font-mono text-[12.5px] font-semibold text-err-red tabular-nums">● 0:00</p>
 
-      <div class="w-full flex items-center gap-gutter-sm">
-        <input type="text" id="detailsTypedInput" placeholder="Or type missing detail..." autocomplete="off" class="flex-1 min-w-0 min-h-[48px] px-gutter-lg rounded-full bg-surface border border-outline-strong text-body-md text-on-surface placeholder:text-muted-grey focus:border-primary focus:ring-1 focus:ring-primary">
-        <button id="detailsTypedSend" type="button" class="min-h-[48px] px-gutter-xl rounded-full bg-primary text-on-primary font-label text-label-md hover:bg-secondary disabled:opacity-50">
+      <div class="w-full flex items-center gap-2">
+        <input type="text" id="detailsTypedInput" placeholder="Or type missing detail..." autocomplete="off" class="flex-1 min-w-0 h-12 px-4 rounded-full bg-white border border-hairline-strong text-[14.5px] text-charcoal placeholder:text-[#86918B] focus:border-emerald focus:ring-1 focus:ring-emerald">
+        <button id="detailsTypedSend" type="button" class="cv-btn-primary h-12 px-5 text-[14px] font-semibold disabled:opacity-50">
           Send
         </button>
       </div>
 
-      <button id="toReviewBtn" type="button" class="inline-flex items-center justify-center gap-gutter-xs w-full min-h-[48px] px-gutter-xl rounded-full bg-surface border border-outline-strong text-primary font-label text-label-md hover:bg-surface-container-low">
+      <button id="toReviewBtn" type="button" class="cv-btn-secondary inline-flex items-center justify-center gap-1.5 w-full min-h-[48px] px-5 text-[14.5px] font-semibold">
         <span>Review full report</span>
         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
       </button>
@@ -779,111 +723,117 @@
   <!-- =================================================================== -->
   <!-- SCREEN 6: READ-BACK & CORRECTION                                    -->
   <!-- =================================================================== -->
-  <div id="screen-readback" hidden class="app-screen min-h-screen flex flex-col max-w-md md:max-w-3xl mx-auto px-page-margin py-gutter-lg">
-    <header class="flex items-center justify-between gap-gutter-md pb-gutter-md border-b border-outline">
-      <button id="readbackBackBtn" type="button" aria-label="Back to claim details" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-surface text-on-surface border border-outline hover:bg-surface-container-low">
+  <div id="screen-readback" hidden class="app-screen min-h-screen flex flex-col max-w-[460px] md:max-w-[540px] mx-auto px-5 py-4">
+    <header class="flex items-center justify-between gap-2 pb-4">
+      <button id="readbackBackBtn" type="button" aria-label="Back to claim details" class="cv-icon-btn inline-flex items-center justify-center w-10 h-10 shrink-0">
         <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
       </button>
 
-      <div class="flex items-center gap-gutter-sm">
-        <span class="font-headline text-title-md text-on-surface">ClaimVoice</span>
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-[9px] bg-forest flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+            <path d="M9 12.2l2 2 4.2-4.2"></path>
+          </svg>
+        </div>
+        <span class="font-display text-[16px] font-bold tracking-[-0.02em] text-charcoal">ClaimVoice</span>
       </div>
 
-      <span class="font-label text-label-sm text-on-surface-variant">Step 6 of 6</span>
+      <span class="cv-step-pill px-3 py-1 text-[12px] font-semibold">Step 6 of 6</span>
     </header>
 
-    <main class="flex-1 flex flex-col gap-gutter-lg py-gutter-lg">
-      <section class="flex flex-col gap-gutter-xs">
-        <h1 class="font-headline text-headline-lg text-on-surface text-balance">Review your accident report</h1>
-        <p class="font-body text-body-md text-on-surface-variant text-pretty">
+    <main class="flex-1 flex flex-col gap-4 py-2">
+      <section class="flex flex-col gap-1">
+        <h1 class="font-display text-[26px] font-extrabold leading-[1.2] tracking-[-0.025em] text-charcoal">Review your accident report</h1>
+        <p class="text-[14.5px] leading-[1.5] text-slate-muted">
           Listen to your recorded details and confirm or speak a correction.
         </p>
       </section>
 
-      <!-- Prominent Voice Playback Area -->
-      <article class="bg-surface border border-outline rounded-xl p-gutter-lg flex flex-col gap-gutter-md shadow-sm">
-        <div class="flex items-center justify-between gap-gutter-md">
-          <div class="flex items-center gap-gutter-sm">
-            <div class="w-10 h-10 rounded-full bg-primary-container flex items-center justify-center shrink-0">
-              <span class="material-symbols-outlined text-[20px] text-on-primary-container" aria-hidden="true">volume_up</span>
+      <!-- Integrated TTS Audio Read-Back Player Bar -->
+      <article class="cv-card p-4 flex flex-col gap-3.5">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-full bg-sage-soft flex items-center justify-center shrink-0">
+              <span class="material-symbols-outlined text-[20px] text-forest" aria-hidden="true">volume_up</span>
             </div>
             <div>
-              <h2 class="font-headline text-title-md text-on-surface">Listen to your claim summary</h2>
-              <p id="playbackStatus" class="font-body text-body-sm text-on-surface-variant">Ready to read back your recorded claim details</p>
+              <h2 class="font-display text-[15px] font-bold text-charcoal">Audio read-back player</h2>
+              <p id="playbackStatus" class="text-[12.5px] text-slate-muted">Ready to read back your policy &amp; claim summary</p>
             </div>
           </div>
         </div>
 
-        <div class="flex flex-wrap items-center gap-gutter-sm">
-          <button id="playSummaryBtn" type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-lg rounded-full bg-primary text-on-primary font-label text-label-md hover:bg-secondary">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="playSummaryBtn" type="button" class="cv-btn-primary inline-flex items-center justify-center gap-1.5 h-11 px-4 text-[13.5px] font-semibold">
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">play_arrow</span>
             <span>Play summary</span>
           </button>
-          <button id="repeatSummaryBtn" type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-lg rounded-full bg-surface border border-outline-strong text-on-surface font-label text-label-md hover:bg-surface-container-low">
+          <button id="repeatSummaryBtn" type="button" class="cv-btn-secondary inline-flex items-center justify-center gap-1.5 h-11 px-4 text-[13.5px] font-semibold">
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">replay</span>
             <span>Repeat</span>
           </button>
-          <button id="speakCorrectionBtn" type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-lg rounded-full bg-secondary-container text-primary font-label text-label-md hover:bg-primary-container">
+          <button id="speakCorrectionBtn" type="button" class="inline-flex items-center justify-center gap-1.5 h-11 px-4 rounded-full bg-sage-soft text-forest text-[13.5px] font-semibold hover:bg-[#DCEAE2]">
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">mic</span>
-            <span>Speak a correction</span>
+            <span>Speak correction</span>
           </button>
         </div>
       </article>
 
-      <!-- Interactive ID Confirmation / Spoken Correction Callout -->
-      <section id="correctionCallout" hidden class="bg-warning-container border border-warning rounded-xl p-gutter-lg flex flex-col gap-gutter-md">
-        <div class="flex items-start gap-gutter-sm">
-          <span class="material-symbols-outlined text-[20px] text-on-warning-container shrink-0 mt-0.5" aria-hidden="true">record_voice_over</span>
-          <div class="flex flex-col gap-gutter-xs">
-            <span id="correctionTitle" class="font-label text-label-md text-on-warning-container"></span>
-            <p id="correctionDetail" class="font-body text-body-sm text-on-warning-container"></p>
+      <!-- Interactive ID Confirmation Callout -->
+      <section id="correctionCallout" hidden class="rounded-2xl bg-warn-bg border border-[#E8C57B] p-4 flex flex-col gap-3">
+        <div class="flex items-start gap-2.5">
+          <span class="material-symbols-outlined text-[20px] text-warn-ink shrink-0 mt-0.5" aria-hidden="true">record_voice_over</span>
+          <div class="flex flex-col gap-0.5">
+            <span id="correctionTitle" class="text-[14px] font-bold text-warn-ink"></span>
+            <p id="correctionDetail" class="text-[13px] text-warn-ink/90"></p>
           </div>
         </div>
-        <div class="flex flex-wrap items-center gap-gutter-sm">
-          <button id="confirmCorrectionBtn" type="button" class="min-h-[44px] px-gutter-lg rounded-full bg-primary text-on-primary font-label text-label-sm hover:bg-secondary">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="confirmCorrectionBtn" type="button" class="cv-btn-primary h-10 px-4 text-[13px] font-semibold">
             Confirm — it's correct
           </button>
-          <button id="speakCorrectionCalloutBtn" type="button" class="min-h-[44px] px-gutter-lg rounded-full bg-surface border border-outline-strong text-on-surface font-label text-label-sm hover:bg-surface-container-low">
+          <button id="speakCorrectionCalloutBtn" type="button" class="cv-btn-secondary h-10 px-4 text-[13px] font-semibold">
             Correct this field
           </button>
         </div>
       </section>
 
       <!-- Voice / Typed Correction Drawer -->
-      <section id="readbackInputDrawer" hidden class="bg-surface-container-low border border-outline-strong rounded-xl p-gutter-lg flex flex-col items-center gap-gutter-md">
-        <p id="readbackCorrectionPrompt" class="font-headline text-title-md text-on-surface text-center">Speak or type your correction (e.g. "nahi, MX nahi, MK")</p>
-        <div id="readbackFieldChips" class="flex flex-wrap justify-center gap-gutter-xs"></div>
-        <div class="flex items-center gap-gutter-md">
-          <button id="readbackMicBtn" type="button" aria-label="Tap and hold to speak correction" class="ptt-btn w-16 h-16 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-md hover:bg-secondary">
-            <span id="readbackMicIcon" class="material-symbols-outlined text-[28px]" aria-hidden="true">mic</span>
+      <section id="readbackInputDrawer" hidden class="cv-card p-4 border-emerald bg-sage-tint/70 flex flex-col items-center gap-3">
+        <p id="readbackCorrectionPrompt" class="font-display text-[14.5px] font-bold text-charcoal text-center">Speak or type your correction (e.g. "nahi, MX nahi, MK")</p>
+        <div id="readbackFieldChips" class="flex flex-wrap justify-center gap-1.5"></div>
+        <div class="flex items-center gap-3">
+          <button id="readbackMicBtn" type="button" aria-label="Tap and hold to speak correction" class="ptt-btn w-14 h-14 rounded-full bg-forest text-white flex items-center justify-center shadow-md hover:bg-forest-hover">
+            <span id="readbackMicIcon" class="material-symbols-outlined text-[26px]" aria-hidden="true">mic</span>
           </button>
-          <span id="readbackMicStatus" class="font-body text-body-sm text-on-surface-variant">Hold mic to speak correction</span>
+          <span id="readbackMicStatus" class="text-[13px] font-medium text-slate-muted">Hold mic to speak correction</span>
         </div>
-        <div class="w-full flex items-center gap-gutter-sm">
-          <input type="text" id="readbackTypedInput" placeholder="Or type correction (e.g. 'yes correct' or 'nahi, MX nahi, MK')..." autocomplete="off" class="flex-1 min-w-0 min-h-[46px] px-gutter-lg rounded-full bg-surface border border-outline-strong text-body-md text-on-surface placeholder:text-muted-grey focus:border-primary focus:ring-1 focus:ring-primary">
-          <button id="readbackTypedSend" type="button" class="min-h-[46px] px-gutter-lg rounded-full bg-primary text-on-primary font-label text-label-sm hover:bg-secondary">
+        <div class="w-full flex items-center gap-2">
+          <input type="text" id="readbackTypedInput" placeholder="Or type correction (e.g. 'yes correct' or 'nahi, MX nahi, MK')..." autocomplete="off" class="flex-1 min-w-0 h-11 px-4 rounded-full bg-white border border-hairline-strong text-[14px] text-charcoal placeholder:text-[#86918B] focus:border-emerald focus:ring-1 focus:ring-emerald">
+          <button id="readbackTypedSend" type="button" class="cv-btn-primary h-11 px-4 text-[13.5px] font-semibold">
             Apply
           </button>
         </div>
       </section>
 
       <!-- Structured Claim Review List -->
-      <section id="readbackFieldsList" aria-label="Recorded claim details" class="bg-surface border border-outline rounded-xl divide-y divide-outline px-gutter-lg"></section>
+      <section id="readbackFieldsList" aria-label="Recorded claim details" class="cv-card divide-y divide-hairline px-4"></section>
     </main>
 
     <!-- Bottom Confirmation Actions -->
-    <footer class="pt-gutter-md pb-gutter-sm flex flex-col gap-gutter-md">
-      <button id="confirmClaimBtn" type="button" class="inline-flex items-center justify-center gap-gutter-sm w-full min-h-[56px] px-gutter-xl py-gutter-md rounded-full bg-primary text-on-primary font-label text-label-lg hover:bg-secondary transition-colors duration-state-change ease-state-change disabled:opacity-50">
-        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">check_circle</span>
-        <span id="confirmClaimBtnLabel">Confirm my claim</span>
+    <footer class="pt-4 pb-2 flex flex-col gap-2.5">
+      <button id="confirmClaimBtn" type="button" class="cv-btn-primary inline-flex items-center justify-center gap-2 w-full min-h-[54px] px-6 text-[16px] font-semibold disabled:opacity-50">
+        <span id="confirmClaimBtnLabel">Confirm &amp; Submit Claim</span>
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_forward</span>
       </button>
 
-      <button id="makeCorrectionFooterBtn" type="button" class="inline-flex items-center justify-center gap-gutter-sm w-full min-h-[52px] px-gutter-xl py-gutter-md rounded-full bg-surface text-primary border border-outline-strong font-label text-label-lg hover:bg-surface-container-low">
-        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">mic</span>
-        <span>Make a correction</span>
+      <button id="makeCorrectionFooterBtn" type="button" class="cv-btn-secondary inline-flex items-center justify-center gap-2 w-full min-h-[52px] px-6 text-[15px] font-semibold">
+        <span class="material-symbols-outlined text-[19px]" aria-hidden="true">mic</span>
+        <span>Make a voice correction</span>
       </button>
 
-      <button id="backToReceiptBtn" hidden type="button" class="inline-flex items-center justify-center gap-gutter-sm w-full min-h-[52px] px-gutter-xl py-gutter-md rounded-full bg-secondary-container text-primary font-label text-label-lg hover:bg-primary-container">
+      <button id="backToReceiptBtn" hidden type="button" class="inline-flex items-center justify-center gap-2 w-full min-h-[52px] px-6 rounded-full bg-sage-soft text-forest font-semibold text-[15px] hover:bg-[#DCEAE2]">
         <span>Back to submission receipt</span>
       </button>
     </footer>
@@ -892,99 +842,101 @@
   <!-- =================================================================== -->
   <!-- SCREEN 7: CLAIM SUBMITTED                                           -->
   <!-- =================================================================== -->
-  <div id="screen-submitted" hidden class="app-screen min-h-screen flex flex-col max-w-md md:max-w-2xl mx-auto px-page-margin py-gutter-lg">
-    <header class="flex items-center justify-between gap-gutter-md pb-gutter-lg border-b border-outline">
-      <div class="flex items-center gap-gutter-sm">
-        <div class="w-9 h-9 rounded-md bg-primary flex items-center justify-center shrink-0" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+  <div id="screen-submitted" hidden class="app-screen min-h-screen flex flex-col max-w-[460px] md:max-w-[540px] mx-auto px-5 py-4">
+    <header class="flex items-center justify-between gap-3 pb-4">
+      <div class="w-10" aria-hidden="true"></div>
+
+      <div class="flex items-center gap-2">
+        <div class="w-8 h-8 rounded-[9px] bg-forest flex items-center justify-center shrink-0" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-            <path d="M9 12v-1a3 3 0 0 1 6 0v1"></path>
-            <path d="M12 15v2"></path>
+            <path d="M9 12.2l2 2 4.2-4.2"></path>
           </svg>
         </div>
-        <div>
-          <span class="block font-headline text-title-md text-on-surface leading-tight">ClaimVoice</span>
-          <span class="block font-label text-label-sm text-on-surface-variant">Motor Insurance Assistance</span>
-        </div>
+        <span class="font-display text-[16px] font-bold tracking-[-0.02em] text-charcoal">ClaimVoice</span>
       </div>
 
-      <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-success-container text-on-success-container">
-        <span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span>
-        <span class="font-label text-label-sm">Submitted</span>
+      <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-sage-soft border border-[#CBE0D5] text-forest text-[12px] font-semibold">
+        <span class="material-symbols-outlined filled text-[14px] text-emerald" aria-hidden="true">check_circle</span>
+        <span>Submitted</span>
       </span>
     </header>
 
-    <main class="flex-1 flex flex-col justify-between gap-gutter-xl py-gutter-xl">
-      <div class="flex flex-col items-center text-center gap-gutter-md pt-gutter-md">
-        <div class="w-20 h-20 rounded-full bg-success-container border-2 border-success flex items-center justify-center">
-          <span class="material-symbols-outlined text-[40px] text-success" aria-hidden="true">check_circle</span>
+    <main class="flex-1 flex flex-col justify-between gap-5 py-4">
+      <!-- Glowing Emerald Shield-Checkmark Badge -->
+      <div class="flex flex-col items-center text-center gap-3 pt-2">
+        <div class="w-20 h-20 rounded-2xl bg-sage-soft border-2 border-emerald flex items-center justify-center shadow-[0_10px_28px_rgba(30,126,92,0.18)]">
+          <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#0F3D2E" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="#1E7E5C" fill-opacity="0.16"></path>
+            <path d="M8.5 12.2l2.3 2.3 4.8-4.8" stroke="#0F3D2E" stroke-width="2.4"></path>
+          </svg>
         </div>
-        <h1 class="font-headline text-headline-lg text-on-surface text-balance">
+        <h1 class="font-display text-[28px] font-extrabold leading-[1.18] tracking-[-0.025em] text-charcoal text-balance">
           Your claim report is submitted.
         </h1>
-        <p class="font-body text-body-lg text-on-surface-variant text-pretty max-w-prose">
+        <p class="text-[15px] text-slate-muted leading-relaxed">
           Your accident details have been recorded successfully.
         </p>
       </div>
 
-      <!-- Submission Receipt Card -->
-      <section aria-label="Submission details" class="bg-surface border border-outline rounded-xl p-gutter-xl flex flex-col gap-gutter-md shadow-sm">
-        <div class="flex items-center justify-between gap-gutter-md pb-gutter-md border-b border-outline">
-          <span class="font-label text-label-md text-on-surface-variant">Claim reference number</span>
-          <span id="submittedRef" class="font-mono text-mono-md text-primary tabular-nums">—</span>
+      <!-- Elevated Claim Reference Card -->
+      <section aria-label="Submission details" class="cv-card p-5 flex flex-col gap-3.5">
+        <div class="flex items-center justify-between gap-3 pb-3 border-b border-hairline">
+          <span class="text-[13.5px] font-medium text-slate-muted">Claim reference ID</span>
+          <span id="submittedRef" class="font-mono text-[16px] font-semibold text-forest tabular-nums">—</span>
         </div>
 
-        <div class="flex items-center justify-between gap-gutter-md pb-gutter-md border-b border-outline">
-          <span class="font-label text-label-md text-on-surface-variant">Submission date &amp; time</span>
-          <span id="submittedTime" class="font-body text-body-md text-on-surface tabular-nums">—</span>
+        <div class="flex items-center justify-between gap-3 pb-3 border-b border-hairline">
+          <span class="text-[13.5px] font-medium text-slate-muted">Submission date &amp; time</span>
+          <span id="submittedTime" class="text-[14px] font-semibold text-charcoal tabular-nums">—</span>
         </div>
 
-        <div class="flex items-center justify-between gap-gutter-md pb-gutter-md border-b border-outline">
-          <span class="font-label text-label-md text-on-surface-variant">Vehicle registration</span>
-          <span id="submittedVehicle" class="font-mono text-mono-md text-on-surface tabular-nums">—</span>
+        <div class="flex items-center justify-between gap-3 pb-3 border-b border-hairline">
+          <span class="text-[13.5px] font-medium text-slate-muted">Vehicle registration</span>
+          <span id="submittedVehicle" class="font-mono text-[14.5px] font-semibold text-charcoal tabular-nums">—</span>
         </div>
 
-        <div class="flex items-center justify-between gap-gutter-md pb-gutter-md border-b border-outline">
-          <span class="font-label text-label-md text-on-surface-variant">Record storage</span>
-          <span id="submittedStorage" class="font-body text-body-sm text-on-surface-variant">Saved</span>
+        <div class="flex items-center justify-between gap-3 pb-3 border-b border-hairline">
+          <span class="text-[13.5px] font-medium text-slate-muted">Record status</span>
+          <span id="submittedStorage" class="text-[13px] font-medium text-slate-muted">Recorded for insurer assessment</span>
         </div>
 
-        <div class="flex items-center justify-between gap-gutter-md">
-          <span class="font-label text-label-md text-on-surface-variant">Claim status</span>
-          <span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-success-container text-on-success-container">
-            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">task_alt</span>
-            <span class="font-label text-label-sm">Submitted</span>
+        <div class="flex items-center justify-between gap-3">
+          <span class="text-[13.5px] font-medium text-slate-muted">Claim status</span>
+          <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-sage-soft text-forest text-[12px] font-semibold">
+            <span class="material-symbols-outlined filled text-[14px] text-emerald" aria-hidden="true">task_alt</span>
+            <span>Submitted</span>
           </span>
         </div>
       </section>
 
-      <!-- Clear Expectations Note -->
-      <div role="status" class="flex items-start gap-gutter-md p-gutter-lg rounded-lg bg-surface-container border border-outline text-on-surface">
-        <span class="material-symbols-outlined text-[20px] text-primary shrink-0 mt-0.5" aria-hidden="true">info</span>
-        <span class="font-body text-body-sm text-on-surface-variant">
+      <!-- Clear Non-Promise Expectations Note -->
+      <div role="status" class="flex items-start gap-2.5 p-4 rounded-2xl bg-sage-tint border border-hairline">
+        <span class="material-symbols-outlined text-[19px] text-forest shrink-0 mt-0.5" aria-hidden="true">info</span>
+        <span class="text-[13px] leading-relaxed text-slate-muted">
           Our team will contact you for the next steps. Approval, amount, and fault are decided after inspection — please keep photos of the damage and the other vehicle.
         </span>
       </div>
     </main>
 
-    <footer class="pt-gutter-md pb-gutter-sm flex flex-col gap-gutter-md">
-      <button id="viewSummaryBtn" type="button" class="inline-flex items-center justify-center gap-gutter-sm w-full min-h-[56px] px-gutter-xl py-gutter-md rounded-full bg-primary text-on-primary font-label text-label-lg hover:bg-secondary transition-colors duration-state-change ease-state-change">
+    <footer class="pt-3 pb-2 flex flex-col gap-2.5">
+      <button id="viewSummaryBtn" type="button" class="cv-btn-primary inline-flex items-center justify-center gap-2 w-full min-h-[54px] px-6 text-[16px] font-semibold">
         <span class="material-symbols-outlined text-[20px]" aria-hidden="true">description</span>
         <span>View claim summary</span>
       </button>
 
-      <div class="grid grid-cols-2 gap-gutter-sm">
-        <button id="copySummaryBtn" type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-md rounded-full bg-surface text-primary border border-outline-strong font-label text-label-md hover:bg-surface-container-low">
-          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">content_copy</span>
-          <span id="copySummaryLabel">Copy summary</span>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="copySummaryBtn" type="button" class="cv-btn-secondary inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 text-[13.5px] font-semibold">
+          <span class="material-symbols-outlined text-[17px] text-forest" aria-hidden="true">content_copy</span>
+          <span id="copySummaryLabel">Copy report</span>
         </button>
-        <button id="downloadSummaryBtn" type="button" class="inline-flex items-center justify-center gap-gutter-xs min-h-[48px] px-gutter-md rounded-full bg-surface text-primary border border-outline-strong font-label text-label-md hover:bg-surface-container-low">
-          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">download</span>
+        <button id="downloadSummaryBtn" type="button" class="cv-btn-secondary inline-flex items-center justify-center gap-1.5 min-h-[48px] px-4 text-[13.5px] font-semibold">
+          <span class="material-symbols-outlined text-[17px] text-forest" aria-hidden="true">download</span>
           <span>Download</span>
         </button>
       </div>
 
-      <button id="backHomeBtn" type="button" class="inline-flex items-center justify-center gap-gutter-sm w-full min-h-[52px] px-gutter-xl py-gutter-md rounded-full bg-surface text-primary border border-outline-strong font-label text-label-lg hover:bg-surface-container-low">
+      <button id="backHomeBtn" type="button" class="cv-btn-secondary inline-flex items-center justify-center gap-2 w-full min-h-[50px] px-6 text-[15px] font-semibold">
         <span>Start a new claim</span>
       </button>
     </footer>
@@ -993,30 +945,30 @@
   <!-- =================================================================== -->
   <!-- SHARED VOICE & ACCESSIBILITY SETTINGS MODAL                         -->
   <!-- =================================================================== -->
-  <div id="settingsModal" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle" class="fixed inset-0 z-50 bg-on-surface/40 flex items-end sm:items-center justify-center p-gutter-lg">
-    <div class="w-full max-w-md bg-surface rounded-xl border border-outline p-gutter-xl flex flex-col gap-gutter-lg">
+  <div id="settingsModal" hidden role="dialog" aria-modal="true" aria-labelledby="settingsTitle" class="fixed inset-0 z-50 bg-charcoal/40 flex items-end sm:items-center justify-center p-4">
+    <div class="cv-card w-full max-w-md p-6 flex flex-col gap-5 shadow-xl">
       <div class="flex items-center justify-between">
-        <h2 id="settingsTitle" class="font-headline text-title-lg text-on-surface">Voice &amp; audio settings</h2>
-        <button id="closeSettingsBtn" type="button" aria-label="Close settings" class="w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-container-low">
+        <h2 id="settingsTitle" class="font-display text-[18px] font-bold text-charcoal">Voice &amp; audio settings</h2>
+        <button id="closeSettingsBtn" type="button" aria-label="Close settings" class="w-9 h-9 rounded-full flex items-center justify-center hover:bg-sage-tint">
           <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
         </button>
       </div>
-      <div class="flex flex-col gap-gutter-md">
-        <label class="flex items-center justify-between gap-gutter-md py-gutter-sm border-b border-outline cursor-pointer">
-          <span class="font-body text-body-md text-on-surface">Read questions aloud automatically</span>
-          <input id="autoTtsToggle" type="checkbox" checked class="w-5 h-5 rounded text-primary focus:ring-primary">
+      <div class="flex flex-col gap-3">
+        <label class="flex items-center justify-between gap-3 py-2 border-b border-hairline cursor-pointer">
+          <span class="text-[14.5px] font-medium text-charcoal">Read questions aloud automatically</span>
+          <input id="autoTtsToggle" type="checkbox" checked class="w-5 h-5 rounded text-forest focus:ring-emerald">
         </label>
-        <label class="flex items-center justify-between gap-gutter-md py-gutter-sm cursor-pointer">
-          <span class="font-body text-body-md text-on-surface">High-contrast roadside mode</span>
-          <input id="highContrastToggle" type="checkbox" class="w-5 h-5 rounded text-primary focus:ring-primary">
+        <label class="flex items-center justify-between gap-3 py-2 cursor-pointer">
+          <span class="text-[14.5px] font-medium text-charcoal">High-contrast roadside mode</span>
+          <input id="highContrastToggle" type="checkbox" class="w-5 h-5 rounded text-forest focus:ring-emerald">
         </label>
       </div>
-      <button id="saveSettingsBtn" type="button" class="w-full min-h-[48px] rounded-full bg-primary text-on-primary font-label text-label-lg hover:bg-secondary">
+      <button id="saveSettingsBtn" type="button" class="cv-btn-primary w-full min-h-[48px] text-[15px] font-semibold">
         Done
       </button>
     </div>
   </div>
 
-  <script src="/static/app.js?v=2"></script>
+  <script src="/static/app.js?v=3"></script>
 </body>
 </html>
