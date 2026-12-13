@@ -186,7 +186,7 @@ def normalise_claim(raw: Any) -> dict:
 
 _store_lock = threading.Lock()
 _claims: "OrderedDict[str, dict]" = OrderedDict()
-_ref_seq = 1  # next numeric suffix; seeds take 1 and 2
+_ref_seq = 1  # next numeric suffix; seeds take 1-3
 
 
 def generate_reference() -> str:
@@ -240,6 +240,26 @@ def _seed_claims() -> list[dict]:
             },
             "submitted_at": _now_iso(),
         },
+        {
+            # Same plate + incident date as claim 0001 on purpose, so the
+            # insurer view demonstrates the possible-duplicate review flag.
+            "reference": f"CV-{year}-0003",
+            "status": "Submitted",
+            "synthetic": True,
+            "label": "Synthetic demo claim",
+            "claimant_name": "Demo Claimant Three",
+            "language": "hi-IN",
+            "fields": {
+                "policy_number": "DEMO999888",
+                "vehicle_number": "KL07AB1234",
+                "incident_datetime": "2026-12-12 19:05 IST",
+                "location": "Kaloor, Kochi (demo)",
+                "damaged_parts": ["front bumper"],
+                "third_party": True,
+                "anyone_hurt": True,
+            },
+            "submitted_at": _now_iso(),
+        },
     ]
 
 
@@ -250,7 +270,7 @@ def reset_store() -> None:
         _claims.clear()
         for claim in _seed_claims():
             _claims[claim["reference"]] = claim
-        _ref_seq = 3
+        _ref_seq = 4
 
 
 def add_claim(raw: Any) -> dict:
@@ -263,6 +283,8 @@ def add_claim(raw: Any) -> dict:
         claim["reference"] = generate_reference()
     if claim["submitted_at"] is None:
         claim["submitted_at"] = _now_iso()
+    claim["status_history"] = [
+        {"status": claim["status"], "at": claim["submitted_at"]}]
     with _store_lock:
         if claim["reference"] in _claims:
             raise ValueError(f"reference {claim['reference']} already exists")
@@ -315,6 +337,8 @@ def update_status(reference: str, status: str) -> dict:
             raise KeyError(reference)
         _claims[reference]["status"] = status
         _claims[reference]["updated_at"] = _now_iso()
+        _claims[reference].setdefault("status_history", []).append(
+            {"status": status, "at": _claims[reference]["updated_at"]})
     return get_claim(reference)
 
 
@@ -364,7 +388,119 @@ def _annotate_duplicates(claims: list[dict]) -> list[dict]:
         for claim in group:
             claim["possible_duplicate"] = True
             claim["duplicate_of"] = [r for r in refs if r != claim["reference"]]
+    _annotate_review_flags(claims)
     return claims
+
+
+def _norm_id(value: Any) -> str:
+    return re.sub(r"[^A-Z0-9]", "", value.upper()) if isinstance(value, str) else ""
+
+
+def _annotate_review_flags(claims: list[dict]) -> None:
+    """Neutral review flags for the insurer view (never an accusation).
+
+    Flags: possible duplicate (same plate + incident date), same policy
+    or same plate across multiple claims, and incident dates that cannot
+    be right (future, invalid calendar date, or after submission).
+    """
+    by_policy: dict[str, list[dict]] = {}
+    by_plate: dict[str, list[dict]] = {}
+    for claim in claims:
+        fields = claim.get("fields") or {}
+        policy, plate = _norm_id(fields.get("policy_number")), normalise_plate(fields.get("vehicle_number"))
+        if policy:
+            by_policy.setdefault(policy, []).append(claim)
+        if plate:
+            by_plate.setdefault(plate, []).append(claim)
+    today = datetime.now(IST).date()
+    for claim in claims:
+        fields = claim.get("fields") or {}
+        flags = []
+        if claim.get("possible_duplicate"):
+            flags.append({"code": "possible_duplicate",
+                          "reason": "Same vehicle and incident date as "
+                                    + ", ".join(claim.get("duplicate_of") or [])
+                                    + " — please check whether this is the same incident reported twice.",
+                          "related": claim.get("duplicate_of") or []})
+        for key, groups, label in (
+                ("policy_number", by_policy, "policy number"),
+                ("vehicle_number", by_plate, "vehicle number")):
+            ident = _norm_id(fields.get(key)) if key == "policy_number" else normalise_plate(fields.get(key))
+            group = groups.get(ident) or []
+            others = [c["reference"] for c in group if c["reference"] != claim["reference"]]
+            if others and not (key == "vehicle_number" and claim.get("possible_duplicate")):
+                flags.append({"code": f"same_{key}_multiple_claims",
+                              "reason": f"Same {label} appears on {len(group)} claims "
+                                        f"({', '.join(others)}) — please review together.",
+                              "related": others})
+        raw_dt = fields.get("incident_datetime") or claim.get("accident_date")
+        match = _DATE_RE.search(raw_dt) if isinstance(raw_dt, str) else None
+        if match:
+            try:
+                incident = datetime(int(match.group(1)), int(match.group(2)),
+                                    int(match.group(3))).date()
+            except ValueError:
+                flags.append({"code": "invalid_incident_date",
+                              "reason": "Incident date is not a real calendar date — please confirm it with the caller.",
+                              "related": []})
+            else:
+                if incident > today:
+                    flags.append({"code": "future_incident_date",
+                                  "reason": "Incident date is in the future — please confirm it with the caller.",
+                                  "related": []})
+        claim["review_flags"] = flags
+
+
+TIMELINE_STAGES = ("Submitted", "Under Review", "Surveyor Assigned", "Settled")
+
+
+def claim_timeline(claim: dict) -> list[dict]:
+    """Caller-facing progress timeline for a claim status."""
+    status = claim.get("status") or "Submitted"
+    history = {h.get("status"): h.get("at")
+               for h in claim.get("status_history") or [] if isinstance(h, dict)}
+    if status in ("Approved", "Rejected"):
+        stages = ("Submitted", "Under Review", "Surveyor Assigned", status)
+        current = 3
+    elif status in TIMELINE_STAGES:
+        stages, current = TIMELINE_STAGES, TIMELINE_STAGES.index(status)
+    else:
+        stages, current = TIMELINE_STAGES, 0
+    return [{"stage": stage,
+             "state": "done" if i < current else "current" if i == current else "upcoming",
+             "at": history.get(stage) or (claim.get("submitted_at") if stage == "Submitted" else None)}
+            for i, stage in enumerate(stages)]
+
+
+def insurer_analytics() -> dict:
+    """Aggregate demo-store numbers for the insurer analytics strip."""
+    claims = list_claims()
+    languages: dict[str, int] = {}
+    by_status: dict[str, int] = {}
+    injury = flagged = 0
+    completion = []
+    for claim in claims:
+        fields = claim.get("fields") or {}
+        lang = claim.get("language") or "unknown"
+        languages[lang] = languages.get(lang, 0) + 1
+        by_status[claim["status"]] = by_status.get(claim["status"], 0) + 1
+        if fields.get("anyone_hurt") is True:
+            injury += 1
+        if claim.get("review_flags"):
+            flagged += 1
+        filled = sum(1 for k in FIELD_ORDER
+                     if fields.get(k) not in (None, "", []))
+        completion.append(round(100 * filled / len(FIELD_ORDER)))
+    return {
+        "total_claims": len(claims),
+        "synthetic_claims": sum(1 for c in claims if c.get("synthetic")),
+        "by_status": by_status,
+        "languages": languages,
+        "injury_claims": injury,
+        "flagged_for_review": flagged,
+        "avg_completion_pct": round(sum(completion) / len(completion)) if completion else 0,
+        "note": "Demo store aggregates; seeded claims are synthetic.",
+    }
 
 
 reset_store()
@@ -902,6 +1038,7 @@ def claim_status(reference: str):
             "status": claim["status"],
             "submitted_at": claim.get("submitted_at"),
             "possible_duplicate": bool(claim.get("possible_duplicate")),
+            "timeline": claim_timeline(claim),
         }
     if _storage is not None:
         try:
@@ -915,12 +1052,18 @@ def claim_status(reference: str):
                 "status": record.get("status") or "Submitted",
                 "submitted_at": record.get("created_at"),
                 "possible_duplicate": False,
+                "timeline": claim_timeline(record),
             }
     raise HTTPException(
         status_code=404,
         detail="We could not find a claim with that reference. "
                "Please check the reference on your claim receipt and try again.",
     )
+
+
+@router.get("/api/insurer/analytics")
+def insurer_analytics_endpoint():
+    return insurer_analytics()
 
 
 @router.post("/api/claim/pdf")

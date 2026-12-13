@@ -89,9 +89,9 @@ def test_pdf_paginates_long_claims_and_rejects_bad_input():
 
 # ------------------------------------------------------- insurer store ----
 
-def test_store_seeds_two_labelled_synthetic_claims():
+def test_store_seeds_labelled_synthetic_claims():
     claims = list_claims()
-    assert len(claims) == 2
+    assert len(claims) == 3
     assert all(c["synthetic"] is True for c in claims)
     assert all(c["label"] == "Synthetic demo claim" for c in claims)
     assert all(REF_RE.match(c["reference"]) for c in claims)
@@ -104,7 +104,7 @@ def test_add_claim_assigns_reference_and_submitted_status():
     assert stored["status"] == "Submitted"
     assert stored["synthetic"] is False
     assert get_claim(stored["reference"])["fields"]["policy_number"] == "POL123456"
-    assert len(list_claims()) == 3
+    assert len(list_claims()) == 4
 
 
 def test_add_claim_accepts_nested_fields_and_rejects_duplicates():
@@ -267,7 +267,7 @@ def test_tts_cache_module_wrappers_and_thread_safety():
 def test_insurer_endpoints_round_trip(client):
     listed = client.get("/api/insurer/claims")
     assert listed.status_code == 200
-    assert listed.json()["count"] == 2
+    assert listed.json()["count"] == 3
 
     created = client.post("/api/insurer/claims", json={
         "policy_number": "POL123456", "vehicle_number": "KL 07 AB 1234",
@@ -357,13 +357,16 @@ def test_duplicate_flag_same_plate_and_date_despite_spacing_and_case():
     # Seed CV-YYYY-0001 is KL 07 AB 1234 on 2026-12-12.
     stored = add_claim(_dup_claim(plate="kl07ab1234"))
     assert stored["possible_duplicate"] is True
-    assert stored["duplicate_of"] == [list_claims()[0]["reference"]]
+    # Seeds 0001 and 0003 already share this plate + date (flag demo).
+    assert list_claims()[0]["reference"] in stored["duplicate_of"]
+    assert len(stored["duplicate_of"]) == 2
     seed = get_claim(list_claims()[0]["reference"])
     assert seed["possible_duplicate"] is True
     assert stored["reference"] in seed["duplicate_of"]
     other = [c for c in list_claims() if c["reference"] not in
              (stored["reference"], seed["reference"])]
-    assert all(c["possible_duplicate"] is False for c in other)
+    # Only seed 0003 (the planted duplicate) is flagged among the rest.
+    assert [c["possible_duplicate"] for c in other].count(True) == 1
 
 
 def test_no_duplicate_flag_for_different_date_or_plate():
@@ -400,3 +403,37 @@ def test_status_lookup_unknown_reference_is_graceful_404(client):
     resp = client.get("/api/claim/status/CLM-99999999")
     assert resp.status_code == 404
     assert "could not find" in resp.json()["detail"]
+
+
+def test_review_flags_policy_future_and_invalid_dates():
+    a = add_claim({"policy_number": "POL777", "vehicle_number": "KL 01 AA 0001",
+                   "incident_datetime": "2026-12-01 10:00 IST"})
+    b = add_claim({"policy_number": "pol-777", "vehicle_number": "KL 02 BB 0002",
+                   "incident_datetime": "2999-01-01 10:00 IST"})
+    codes_a = {f["code"] for f in get_claim(a["reference"])["review_flags"]}
+    codes_b = {f["code"] for f in get_claim(b["reference"])["review_flags"]}
+    assert "same_policy_number_multiple_claims" in codes_a
+    assert "future_incident_date" in codes_b
+    bad = add_claim({"incident_datetime": "2026-02-30 10:00 IST"})
+    assert "invalid_incident_date" in {
+        f["code"] for f in get_claim(bad["reference"])["review_flags"]}
+    # Neutral wording: flags ask for review, never accuse.
+    for claim in list_claims():
+        for flag in claim["review_flags"]:
+            assert "fraud" not in flag["reason"].lower()
+
+
+def test_status_timeline_and_analytics(client):
+    ref = list_claims()[1]["reference"]  # seed 0002, Submitted
+    update_status(ref, "Under Review")
+    data = client.get(f"/api/claim/status/{ref}").json()
+    stages = [(t["stage"], t["state"]) for t in data["timeline"]]
+    assert stages == [("Submitted", "done"), ("Under Review", "current"),
+                      ("Surveyor Assigned", "upcoming"), ("Settled", "upcoming")]
+    analytics = client.get("/api/insurer/analytics").json()
+    assert analytics["total_claims"] == 3
+    assert analytics["synthetic_claims"] == 3
+    assert analytics["injury_claims"] == 1
+    assert analytics["flagged_for_review"] >= 2
+    assert analytics["languages"]["hi-IN"] == 1
+    assert 0 < analytics["avg_completion_pct"] <= 100
