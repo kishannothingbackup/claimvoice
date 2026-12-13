@@ -1431,12 +1431,14 @@ def handle_intent(
     intent: str,
     pending_field: str | None,
     language: str | None = None,
+    prompt_language: str | None = None,
 ) -> tuple[str, list[str]]:
     """Answer an intent and return (agent_text, notes). Never dead-ends and
     never promises approval, amount or fault."""
     notes = [f"intent_{intent}"]
     label = FIELD_LABELS[pending_field].lower() if pending_field else "that"
-    nxt = claim.next_prompt()
+    p_lang = prompt_language if prompt_language is not None else language
+    nxt = claim.next_prompt(language=p_lang)
     lang_bucket = resolve_lang_bucket(language, claim.preferred_language)
 
     if intent == "silence":
@@ -1594,10 +1596,10 @@ def handle_intent(
             ans = (
                 f"{what} {where} Do you have it handy, or should we skip it for now?"
             ).strip()
-        return f"{ans} {claim.next_prompt(language=language)}", notes
+        return f"{ans} {claim.next_prompt(language=p_lang)}", notes
     if intent in ("dont_know", "skip"):
         if pending_field == "anyone_hurt":
-            if resolve_explicit_ui_lang(language) == "ml":
+            if resolve_explicit_ui_lang(p_lang) == "ml":
                 return ("കുഴപ്പമില്ല — ആർക്കെങ്കിലും പരിക്കേറ്റിട്ടുണ്ടോ എന്ന് ഒന്ന് പരിശോധിക്കൂ. "
                         "ആർക്കെങ്കിലും പരിക്കുണ്ടെങ്കിൽ ആദ്യം 112-ൽ വിളിക്കുക. "
                         "ആർക്കെങ്കിലും പരിക്കുണ്ടോ? അതെ അല്ലെങ്കിൽ ഇല്ല എന്ന് പറയൂ."), notes
@@ -1611,19 +1613,19 @@ def handle_intent(
                 claim.fields["third_party"] = "Yes, vehicle number unknown"
             claim.miss_streak = 0
             notes.append("third_party_vehicle_skipped")
-            if resolve_explicit_ui_lang(language) == "ml":
+            if resolve_explicit_ui_lang(p_lang) == "ml":
                 return (
                     "കുഴപ്പമില്ല — മറ്റൊരു വാഹനം ഉൾപ്പെട്ടിട്ടുണ്ടെന്ന് രേഖപ്പെടുത്തി, "
                     "നമ്പർ ഇപ്പോൾ ഒഴിവാക്കിയിട്ടുണ്ട്. "
-                    f"{claim.next_prompt(language=language)}"
+                    f"{claim.next_prompt(language=p_lang)}"
                 ), notes
             return (
                 "No problem at all — I have noted that another vehicle was involved "
                 "and skipped the registration number. "
-                f"{claim.next_prompt(language=language)}"
+                f"{claim.next_prompt(language=p_lang)}"
             ), notes
         if pending_field is None:
-            return ("No problem. " + claim.next_prompt(language=language)), notes
+            return ("No problem. " + claim.next_prompt(language=p_lang)), notes
         revisit_stage = pending_field in claim.skipped \
             and not claim.askable_missing()
         if revisit_stage:
@@ -1632,7 +1634,7 @@ def handle_intent(
             return (f"{lead} We still need the {label} before the claim "
                     f"can be submitted. {FIELD_WHERE[pending_field]} "
                     f"You can type it below when you find it. "
-                    f"{claim.next_prompt(language=language)}"), notes + ["revisit_pending"]
+                    f"{claim.next_prompt(language=p_lang)}"), notes + ["revisit_pending"]
         claim.skipped.add(pending_field)
         if claim.partial_id and claim.partial_id.get("field") == pending_field:
             claim.partial_id = None
@@ -1647,22 +1649,22 @@ def handle_intent(
         else:
             lead = (f"Sure, we'll skip the {label} for now and come back "
                     f"to it before submitting.")
-        return f"{lead.strip()} {claim.next_prompt(language=language)}", notes
+        return f"{lead.strip()} {claim.next_prompt(language=p_lang)}", notes
     if intent == "why":
         why = FIELD_WHY.get(pending_field or "",
                             "Each detail helps the insurer process your claim.")
-        return f"{why} {claim.next_prompt(language=language)}", notes
+        return f"{why} {claim.next_prompt(language=p_lang)}", notes
     if intent == "repeat":
         simple = SIMPLE_PROMPTS.get(pending_field or "") if claim.slow_mode else None
-        return f"Of course. {simple or claim.next_prompt(language=language)}", notes
+        return f"Of course. {simple or claim.next_prompt(language=p_lang)}", notes
     if intent == "help":
         return ("I will ask you a few questions about the accident, one at "
                 "a time — just answer in your own words, in any language. "
                 "If you don't remember something, say so and we will skip "
                 "it and come back later. You can also type below instead "
-                f"of speaking. {claim.next_prompt(language=language)}"), notes
+                f"of speaking. {claim.next_prompt(language=p_lang)}"), notes
     # greeting / smalltalk
-    return f"Hello! I hope you are safe. {claim.next_prompt(language=language)}", notes
+    return f"Hello! I hope you are safe. {claim.next_prompt(language=p_lang)}", notes
 
 
 def partial_id_candidate(text: str, pending_field: str | None) -> str | None:

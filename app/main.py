@@ -304,6 +304,7 @@ def process_utterance(
     text, sensitive = redact_sensitive(text)
     claim.transcript_log.append(text)
     low = text.lower()
+    explicit_ui_selected = language if (language and language != "indic-auto") else None
     active_lang = _active_language(language, detected_language, claim)
     # Live language switch: detect from this turn's text (romanised HI/ML/TA
     # included); a confident non-English detection wins over a stale selector.
@@ -312,6 +313,8 @@ def process_utterance(
         active_lang = _detected_text_lang
         detected_language = detected_language or _detected_text_lang
         claim.preferred_language = _detected_text_lang
+    has_ml_script = bool(re.search(r"[\u0d00-\u0d7f]", text))
+    prompt_lang = explicit_ui_selected or ("ml-IN" if has_ml_script else active_lang)
     explicit_target = (
         target_field
         if (target_field in FIELDS or target_field == "third_party_vehicle_registration")
@@ -593,14 +596,14 @@ def process_utterance(
                 pending_field,
                 detected_language,
                 extra_ack=extra_ack,
-                language=active_lang,
+                language=prompt_lang,
                 explicit_target=explicit_target,
                 explicit_correction=explicit_target_correction,
             )
         agent_text, notes = handle_intent(
-            claim, intent, pending_field, language=active_lang
+            claim, intent, pending_field, language=active_lang, prompt_language=prompt_lang
         )
-        return _intent_response(claim, text, agent_text, notes, detected_language, language=active_lang)
+        return _intent_response(claim, text, agent_text, notes, detected_language, language=prompt_lang)
 
     # 2) Half-spelled ID: acknowledge fragment, combine on follow-up.
     if not claim.paused_for_injury and pending_field in (
@@ -640,7 +643,7 @@ def process_utterance(
                 pending_field,
                 detected_language,
                 forced={pending_field: combined},
-                language=active_lang,
+                language=prompt_lang,
                 explicit_target=explicit_target,
                 explicit_correction=explicit_target_correction,
             )
@@ -669,7 +672,7 @@ def process_utterance(
                         pending_field,
                         detected_language,
                         forced={pending_field: combined},
-                        language=active_lang,
+                        language=prompt_lang,
                         explicit_target=explicit_target,
                         explicit_correction=explicit_target_correction,
                     )
@@ -682,7 +685,7 @@ def process_utterance(
         text,
         pending_field,
         detected_language,
-        language=active_lang,
+        language=prompt_lang,
         explicit_target=explicit_target,
         explicit_correction=explicit_target_correction,
         reference_dt=reference_dt,
