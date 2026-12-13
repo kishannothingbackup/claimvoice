@@ -443,6 +443,9 @@
         return { state: 'confirm', label: 'Needs confirmation', val };
       }
     }
+    if (key === 'incident_datetime' && val === null && claim.accident_date && !skipped) {
+      return { state: 'missing', label: 'Time needed', val: `${claim.accident_date} (time needed)` };
+    }
     if (val === null && skipped) {
       return { state: 'skipped', label: 'Skipped — Tap to Revisit', val: 'Skipped for now' };
     }

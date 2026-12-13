@@ -1380,3 +1380,230 @@ def test_third_party_resilience_and_section10_end_to_end_scenario(monkeypatch, t
     assert "third_party_vehicle_registration" in app_js
     assert "fetchWithTimeout" in app_js
     assert "uk === 'third_party_vehicle_registration'" in app_js
+
+
+def test_multilingual_english_and_malayalam_date_parsing():
+    """English, Malayalam script/translit/numerals, Month+Year, leap years, and invalid dates."""
+    from datetime import datetime
+    from app.claim import get_ist_timezone, parse_accident_datetime
+
+    # Fixed reference date: Sunday, 13 December 2026 in Asia/Kolkata
+    ref = datetime(2026, 12, 13, 17, 0, tzinfo=get_ist_timezone())
+
+    # --- English date tests ---
+    for expr in ("5 January 2024", "January 5, 2024", "5th January 2024"):
+        r = parse_accident_datetime(expr, "incident_datetime", reference_dt=ref)
+        assert r["accident_date"] == "2024-01-05", (expr, r)
+        assert r["date_components"] == {"year": 2024, "month": 1, "month_name": "January", "day": 5}
+
+    # Month + Year without day retains month & year and resolves follow-up day
+    r_my = parse_accident_datetime("January 2024", "incident_datetime", reference_dt=ref)
+    assert r_my["accident_date"] is None
+    assert r_my["status"] == "broad_date"
+    assert r_my["partial_month"] == 1 and r_my["partial_year"] == 2024
+    r_my_follow = parse_accident_datetime("5th", "incident_datetime", reference_dt=ref, prior_partial=r_my)
+    assert r_my_follow["accident_date"] == "2024-01-05"
+
+    # Yearless date ("January 5") asks ambiguous year vs ref=2026-12-13
+    r_noyr = parse_accident_datetime("January 5", "incident_datetime", reference_dt=ref)
+    assert r_noyr["status"] == "ambiguous_year"
+
+    # Invalid calendar dates & leap-year validation
+    for bad in ("32 January 2024", "29 February 2023", "31 April 2024", "32 ജനുവരി 2024"):
+        rb = parse_accident_datetime(bad, "incident_datetime", reference_dt=ref)
+        assert rb["accident_date"] is None
+        assert rb["status"] == "invalid_date", (bad, rb)
+    r_leap = parse_accident_datetime("29 February 2024", "incident_datetime", reference_dt=ref)
+    assert r_leap["accident_date"] == "2024-02-29"
+
+    # --- Malayalam date tests (script, inflections, YMD, mixed EN+ML, translit, ML numerals) ---
+    ml_cases = [
+        ("അപകടം ജനുവരി 5, 2024-ന് ആയിരുന്നു", "2024-01-05", None),
+        ("2024 ജനുവരി 5 വൈകുന്നേരം 5 മണിക്ക്", "2024-01-05", "17:00"),
+        ("അപകടം January 5, 2024 വൈകുന്നേരം 5 മണിക്ക്", "2024-01-05", "17:00"),
+        ("5 janavari 2024 evening 5 mani", "2024-01-05", "17:00"),
+        ("ജനുവരി ൫, ൨൦൨൪", "2024-01-05", None),
+        ("ഫെബ്രുവരി 29, 2024 രാവിലെ 9:30", "2024-02-29", "09:30"),
+    ]
+    for txt, exp_d, exp_t in ml_cases:
+        rm = parse_accident_datetime(txt, "incident_datetime", reference_dt=ref, language="ml-IN")
+        assert rm["accident_date"] == exp_d, (txt, rm)
+        assert rm["accident_time"] == exp_t, (txt, rm)
+        assert rm["original_transcript"] == txt
+        assert rm["accident_date"].isascii()
+
+    # Malayalam Month + Year ("ജനുവരി 2024")
+    r_ml_my = parse_accident_datetime("ജനുവരി 2024-ൽ ആണ് നടന്നത്", "incident_datetime", reference_dt=ref, language="ml-IN")
+    assert r_ml_my["status"] == "broad_date"
+    assert r_ml_my["partial_month"] == 1 and r_ml_my["partial_year"] == 2024
+    assert "2024 ജനുവരി" in r_ml_my["clarification"]
+    r_ml_day = parse_accident_datetime("5-ന്", "incident_datetime", reference_dt=ref, prior_partial=r_ml_my, language="ml-IN")
+    assert r_ml_day["accident_date"] == "2024-01-05"
+
+    # Malayalam time expressions (including half-past & approximate)
+    assert parse_accident_datetime("വൈകുന്നേരം 5 മണിക്ക്", reference_dt=ref, language="ml-IN")["accident_time"] == "17:00"
+    assert parse_accident_datetime("രാവിലെ 09:30", reference_dt=ref, language="ml-IN")["accident_time"] == "09:30"
+    assert parse_accident_datetime("വൈകുന്നേരം അഞ്ചരയ്ക്ക്", reference_dt=ref, language="ml-IN")["accident_time"] == "17:30"
+    r_ml_appx = parse_accident_datetime("ഏകദേശം 5 മണിക്ക്", reference_dt=ref, language="ml-IN")
+    assert r_ml_appx["accident_time"] == "05:00" and r_ml_appx["time_is_approximate"] is True
+    assert parse_accident_datetime("half past five in the evening", reference_dt=ref)["accident_time"] == "17:30"
+
+    # Malayalam relative dates (deterministic against 2026-12-13)
+    assert parse_accident_datetime("ഇന്ന്", reference_dt=ref, language="ml-IN")["accident_date"] == "2026-12-13"
+    r_ml_yest = parse_accident_datetime("ഇന്നലെ വൈകുന്നേരം 5 മണിക്ക്", reference_dt=ref, language="ml-IN")
+    assert r_ml_yest["accident_date"] == "2026-12-12" and r_ml_yest["accident_time"] == "17:00"
+    assert parse_accident_datetime("10 ദിവസം മുമ്പ്", reference_dt=ref, language="ml-IN")["accident_date"] == "2026-12-03"
+    assert parse_accident_datetime("കഴിഞ്ഞ ഞായറാഴ്ച", reference_dt=ref, language="ml-IN")["accident_date"] == "2026-12-06"
+
+
+def test_all_ui_languages_month_normalization_and_all_malayalam_months():
+    """Verify month normalization across all 12 Malayalam months and all 10 UI languages."""
+    from datetime import datetime
+    from app.claim import get_ist_timezone, parse_accident_datetime
+
+    ref = datetime(2026, 12, 13, 17, 0, tzinfo=get_ist_timezone())
+    all_ml_months = [
+        ("ജനുവരി", 1), ("ഫെബ്രുവരി", 2), ("മാർച്ച്", 3), ("ഏപ്രിൽ", 4),
+        ("മേയ്", 5), ("ജൂൺ", 6), ("ജൂലൈ", 7), ("ഓഗസ്റ്റ്", 8),
+        ("സെപ്റ്റംബർ", 9), ("ഒക്ടോബർ", 10), ("നവംബർ", 11), ("ഡിസംബർ", 12),
+    ]
+    for ml_mon, m_num in all_ml_months:
+        res = parse_accident_datetime(f"5 {ml_mon} 2024", reference_dt=ref, language="ml-IN")
+        assert res["accident_date"] == f"2024-{m_num:02d}-05", (ml_mon, res)
+
+    other_lang_samples = [
+        ("hi-IN", "5 जनवरी 2024 शाम 5 बजे", "2024-01-05", "17:00"),
+        ("kn-IN", "5 ಜನವರಿ 2024", "2024-01-05", None),
+        ("ta-IN", "5 ஜனவரி 2024", "2024-01-05", None),
+        ("te-IN", "5 జనవరి 2024", "2024-01-05", None),
+        ("bn-IN", "5 জানুয়ারি 2024", "2024-01-05", None),
+        ("gu-IN", "5 જાન્યુઆરી 2024", "2024-01-05", None),
+        ("mr-IN", "5 जानेवारी 2024", "2024-01-05", None),
+        ("pa-IN", "5 ਜਨਵਰੀ 2024", "2024-01-05", None),
+    ]
+    for lang, text, exp_d, exp_t in other_lang_samples:
+        r = parse_accident_datetime(text, reference_dt=ref, language=lang)
+        assert r["accident_date"] == exp_d, (lang, text, r)
+        assert r["accident_time"] == exp_t, (lang, text, r)
+
+
+def test_end_to_end_malayalam_and_english_date_collection_submission(monkeypatch, tmp_path):
+    """End-to-end API flow in Malayalam (ml-IN) and English preserving year, ISO storage, language, & serverless state."""
+    from datetime import datetime
+    from fastapi.testclient import TestClient
+    from app.claim import get_ist_timezone
+    import app.main as main_mod
+
+    monkeypatch.setattr(main_mod.gnani, "API_KEY", "")
+    monkeypatch.setenv("CLAIM_DB_PATH", str(tmp_path / "ml_date_claims.db"))
+    main_mod.sessions.clear()
+
+    client = TestClient(main_mod.app)
+
+    # 1) Full Malayalam interaction flow
+    s_ml = client.post("/api/session").json()
+    sid_ml = s_ml["session_id"]
+    state_ml = s_ml["claim"]
+
+    def send_ml(msg: str, target_field: str | None = None):
+        payload = {"session_id": sid_ml, "text": msg, "language": "ml-IN", "claim_state": state_ml}
+        if target_field:
+            payload["target_field"] = target_field
+        res = client.post("/api/turn/text", json=payload)
+        assert res.status_code == 200
+        return res.json()
+
+    # Safety + Policy + Own Vehicle -> asks accident date in Malayalam
+    r1 = send_ml("ഇല്ല")
+    state_ml = r1["claim"]
+    assert "പോളിസി നമ്പർ" in r1["agent_text"]
+
+    r2 = send_ml("POL123456")
+    state_ml = r2["claim"]
+    assert state_ml["fields"]["policy_number"] == "POL123456"
+    assert "വാഹനത്തിന്റെ രജിസ്ട്രേഷൻ നമ്പർ" in r2["agent_text"]
+
+    r3 = send_ml("KL 07 AB 1234")
+    state_ml = r3["claim"]
+    assert state_ml["fields"]["vehicle_number"] == "KL 07 AB 1234"
+    assert "അപകടം എന്നാണ് നടന്നത്" in r3["agent_text"]  # Malayalam prompt!
+
+    # Date-only in Malayalam with explicit year ("2024 ജനുവരി 5"):
+    # Stores canonical ISO "2024-01-05", reads back in Malayalam with year 2024, asks ONLY for time
+    r4 = send_ml("2024 ജനുവരി 5")
+    state_ml = r4["claim"]
+    assert state_ml["accident_date"] == "2024-01-05"
+    assert state_ml["fields"]["incident_datetime"] is None  # waiting only for time
+    assert "2024 ജനുവരി 5" in r4["agent_text"]
+    assert "എത്ര മണിക്കാണ്" in r4["agent_text"]
+
+    # Caller confirms date in Malayalam ("അതെ") without giving time yet -> preserves accident_date
+    r4_conf = send_ml("അതെ")
+    state_ml = r4_conf["claim"]
+    assert state_ml["accident_date"] == "2024-01-05"
+    assert state_ml["partial_datetime_meta"]["confirmed"] is True
+
+    # Caller supplies Malayalam evening time -> preserves date "2024-01-05" & sets "17:00"
+    r5 = send_ml("വൈകുന്നേരം 5 മണിക്ക്")
+    state_ml = r5["claim"]
+    assert state_ml["accident_date"] == "2024-01-05"
+    assert state_ml["accident_time"] == "17:00"
+    assert "2024 ജനുവരി 5" in r5["agent_text"]
+    assert "അപകടം എവിടെയാണ്" in r5["agent_text"]  # Continues in Malayalam!
+    # Ensure canonical English/ISO format stored in claim fields, no Malayalam script
+    assert "ജനുവരി" not in state_ml["accident_date"]
+    assert "2024" in state_ml["fields"]["incident_datetime"]
+
+    # Complete remaining fields in Malayalam -> confirm IDs -> read-back in Malayalam -> submit
+    state_ml = send_ml("Edappally signal")["claim"]
+    state_ml = send_ml("front bumper")["claim"]
+    state_ml = send_ml("No")["claim"]  # third_party = No
+
+    # Targeted time-only correction must NOT overwrite confirmed date or other fields
+    r_fix_time = send_ml("രാവിലെ 09:30", target_field="incident_datetime")
+    state_ml = r_fix_time["claim"]
+    assert state_ml["accident_date"] == "2024-01-05"
+    assert state_ml["accident_time"] == "09:30"
+    assert state_ml["fields"]["policy_number"] == "POL123456"
+    assert state_ml["fields"]["vehicle_number"] == "KL 07 AB 1234"
+
+    # Confirm policy & vehicle IDs in Malayalam -> Readback in Malayalam
+    state_ml = send_ml("അതെ")["claim"]
+    r_rb = send_ml("അതെ")
+    state_ml = r_rb["claim"]
+    assert r_rb["ready_to_submit"] is True
+    assert "നിങ്ങളുടെ ക്ലെയിം വിവരങ്ങൾ" in r_rb["agent_text"]
+    assert "2024 ജനുവരി 5" in r_rb["agent_text"]
+
+    # Serverless session wipe simulation: client sends state_ml -> final submission persists canonical ISO date
+    main_mod.sessions.clear()
+    r_sub = client.post(
+        "/api/turn/text",
+        json={"session_id": sid_ml, "text": "submit", "language": "ml-IN", "claim_state": state_ml},
+    ).json()
+    assert r_sub["claim"]["completed"] is True
+    ref_ml = r_sub["claim"]["reference"]
+    rec_ml = client.get(f"/api/claim/{ref_ml}").json()
+    assert rec_ml["accident_date"] == "2024-01-05"
+    assert rec_ml["accident_time"] == "09:30"
+    assert rec_ml["fields"]["policy_number"] == "POL123456"
+
+    # 2) Full English verification with explicit historical year ("5 January 2024, 3 PM in the evening")
+    s_en = client.post("/api/session").json()
+    sid_en = s_en["session_id"]
+    state_en = s_en["claim"]
+    for t in ("no", "POL123456", "KA05MK4321", "5 January 2024, 3 PM in the evening", "MG Road", "bumper", "no", "yes", "yes"):
+        res_en = client.post(
+            "/api/turn/text",
+            json={"session_id": sid_en, "text": t, "language": "en-IN", "claim_state": state_en},
+        ).json()
+        state_en = res_en["claim"]
+    assert state_en["accident_date"] == "2024-01-05"
+    assert state_en["accident_time"] == "15:00"
+    r_sub_en = client.post(
+        "/api/turn/text",
+        json={"session_id": sid_en, "text": "submit", "language": "en-IN", "claim_state": state_en},
+    ).json()
+    rec_en = client.get(f"/api/claim/{r_sub_en['claim']['reference']}").json()
+    assert rec_en["accident_date"] == "2024-01-05"
+    assert rec_en["accident_time"] == "15:00"

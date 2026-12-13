@@ -18,6 +18,14 @@ try:
 except ImportError:  # pragma: no cover
     ZoneInfo = None  # type: ignore[assignment]
 
+from .datetime_nlu import (
+    CANONICAL_MONTH_NAMES,
+    NATIVE_DIGIT_MAP,
+    format_localized_date,
+    format_localized_month_year,
+    format_localized_time,
+    normalize_datetime_text,
+)
 
 DEFAULT_TIMEZONE = "Asia/Kolkata"
 DEFAULT_DATE_ORDER = "DMY"
@@ -173,12 +181,37 @@ NON_ID_PROSE_WORDS = {
     "help", "lost", "missing", "none", "nothing", "weather", "raining",
     "hungry", "battery", "phone", "home", "car", "bike", "because", "really",
 }
-# Devanagari/Malayalam/Tamil digits that may appear in STT output.
-DEVANAGARI_DIGITS = str.maketrans(
-    "०१२३४५६७८९"   # Devanagari
-    "൦൧൨൩൪൫൬൭൮൯"   # Malayalam
-    "௦௧௨௩௪௫௬௭௮௯",  # Tamil
-    "0123456789" * 3)
+# Native Unicode digits across Devanagari, Malayalam, Tamil, Kannada, Telugu,
+# Bengali, Gujarati, and Gurmukhi normalized to ASCII digits.
+DEVANAGARI_DIGITS = NATIVE_DIGIT_MAP
+
+FIELD_LABELS_ML = {
+    "policy_number": "പോളിസി നമ്പർ",
+    "vehicle_number": "വാഹന രജിസ്ട്രേഷൻ നമ്പർ",
+    "incident_datetime": "അപകട തീയതിയും സമയവും",
+    "location": "അപകട സ്ഥലം",
+    "damaged_parts": "കേടുപാടുകൾ സംഭവിച്ച ഭാഗങ്ങൾ",
+    "third_party": "മറ്റൊരു വാഹനം ഉൾപ്പെട്ടിട്ടുണ്ടോ",
+    "third_party_vehicle_registration": "മറ്റേ വാഹനത്തിന്റെ നമ്പർ",
+    "anyone_hurt": "ആർക്കെങ്കിലും പരിക്കേറ്റോ",
+}
+FOLLOW_UPS_ML = {
+    "policy_number": "നിങ്ങളുടെ ഇൻഷുറൻസ് പോളിസി നമ്പർ പറയാമോ? ഓരോ അക്ഷരവും അക്കവും പതുക്കെ പറയൂ.",
+    "vehicle_number": "നിങ്ങളുടെ വാഹനത്തിന്റെ രജിസ്ട്രേഷൻ നമ്പർ എന്താണ്? (ഉദാഹരണത്തിന് K A 0 5 M X 4 3 2 1)",
+    "incident_datetime": "അപകടം എന്നാണ് നടന്നത്? തീയതിയും ഏകദേശ സമയവും സാധാരണപോലെ പറയാം — ഉദാഹരണത്തിന് 2024 ജനുവരി 5 വൈകുന്നേരം 3 മണി, അല്ലെങ്കിൽ ഇന്നലെ വൈകുന്നേരം.",
+    "location": "അപകടം എവിടെയാണ് നടന്നത്? സ്ഥലമോ അടുത്തുള്ള ലാൻഡ്മാർക്കോ പറയാമോ.",
+    "damaged_parts": "വാഹനത്തിന്റെ ഏതൊക്കെ ഭാഗങ്ങൾക്കാണ് കേടുപാടുകൾ സംഭവിച്ചത്?",
+    "third_party": "മറ്റൊരു വാഹനമോ ആളോ ഇതിൽ ഉൾപ്പെട്ടിട്ടുണ്ടോ?",
+    "third_party_vehicle_registration": "മറ്റേ വാഹനത്തിന്റെ രജിസ്ട്രേഷൻ നമ്പർ പറയാമോ?",
+    "anyone_hurt": "ആർക്കെങ്കിലും പരിക്കേറ്റിട്ടുണ്ടോ?",
+}
+
+
+def resolve_explicit_ui_lang(language: str | None) -> str:
+    raw = (language or "").lower()
+    if raw.startswith("ml"):
+        return "ml"
+    return "en"
 
 PLATE_RE = re.compile(r"^([A-Z]{2})(\d{1,2})([A-Z]{1,3})(\d{1,4})$")
 # BH-series plates: 22BH1234AA
@@ -481,37 +514,88 @@ class Claim:
                 out.append(f)
         return out
 
-    def next_prompt(self) -> str:
+    def next_prompt(self, language: str | None = None) -> str:
+        ui_lang = resolve_explicit_ui_lang(language)
         if self.cancelled:
+            if ui_lang == "ml":
+                return ("ഈ ക്ലെയിം റദ്ദാക്കിയിട്ടുണ്ട്. വീണ്ടും തുടങ്ങണമെങ്കിൽ "
+                        "'start over' എന്ന് പറയൂ.")
             return ("This claim has been cancelled. Say 'start over' "
                     "whenever you would like to begin again.")
         if self.paused_for_injury:
+            if ui_lang == "ml":
+                return ("സുരക്ഷയ്ക്കായി ക്ലെയിം താൽക്കാലികമായി നിർത്തിയിരിക്കുന്നു. "
+                        "ദയവായി ആദ്യം 112-ൽ വിളിച്ച് വൈദ്യസഹായം ഉറപ്പാക്കുക. "
+                        "സുരക്ഷിതരാണെങ്കിൽ തുടരാൻ 'continue' എന്ന് പറയൂ.")
             return ("I have paused your claim. Please call 112 first and make "
                     "sure everyone gets medical help. When you are safe, say "
                     "'continue' and we will finish the claim.")
         askable = self.askable_missing()
         if askable:
-            return FOLLOW_UPS[askable[0]]
+            fk = askable[0]
+            if ui_lang == "ml" and fk in FOLLOW_UPS_ML:
+                return FOLLOW_UPS_ML[fk]
+            return FOLLOW_UPS[fk]
         skipped = self.skipped_missing()
         if skipped:
             f = skipped[0]
+            if ui_lang == "ml":
+                return (f"നേരത്തെ ഒഴിവാക്കിയ {FIELD_LABELS_ML.get(f, FIELD_LABELS[f])} "
+                        f"ഇപ്പോൾ നൽകാമോ? {FOLLOW_UPS_ML.get(f, FOLLOW_UPS[f])}")
             return (f"Now let's come back to the {FIELD_LABELS[f].lower()} "
                     f"we skipped. {FIELD_WHERE.get(f, '')} {FOLLOW_UPS[f]}").strip()
         unconfirmed = self.unconfirmed_ids()
         if unconfirmed:
             f = unconfirmed[0]
             if f == "third_party_vehicle_registration":
+                if ui_lang == "ml":
+                    return (
+                        f"മറ്റേ വാഹനത്തിന്റെ നമ്പർ {self.third_party_vehicle_registration} "
+                        "ആണെന്നാണോ പറഞ്ഞത്? ശരിയാണെങ്കിൽ 'അതെ' എന്ന് പറയൂ."
+                    )
                 return (
                     f"I heard {self.third_party_vehicle_registration} for the "
                     "other vehicle. Is that correct?"
                 )
+            if ui_lang == "ml":
+                return (f"ദയവായി നിങ്ങളുടെ {FIELD_LABELS_ML.get(f, FIELD_LABELS[f])} "
+                        f"സ്ഥിരീകരിക്കുക: {spell_out(self.fields[f])}. "
+                        "ശരിയാണെങ്കിൽ 'അതെ' എന്ന് പറയൂ, അല്ലെങ്കിൽ ശരിയായ നമ്പർ പറയൂ.")
             return (f"Please confirm your {FIELD_LABELS[f].lower()}: "
                     f"{spell_out(self.fields[f])}. Say 'correct' if this is "
                     f"right, or say the correct {FIELD_LABELS[f].lower()}.")
-        return self.read_back()
+        return self.read_back(language=language)
 
-    def read_back(self) -> str:
+    def read_back(self, language: str | None = None) -> str:
         f = self.fields
+        ui_lang = resolve_explicit_ui_lang(language)
+        if ui_lang == "ml":
+            hurt_ml = "ഉണ്ട്" if f.get("anyone_hurt") else "ഇല്ല"
+            dt_ml = format_human_accident_datetime(
+                self.accident_date,
+                self.accident_time,
+                self.accident_datetime_meta,
+                fallback_text=f.get("incident_datetime"),
+                lang_bucket="ml",
+            )
+            tp_ml = f.get("third_party")
+            if self.third_party_involved is True and self.third_party_vehicle_registration:
+                tp_ml = f"അതെ, മറ്റേ വാഹനം {spell_out(self.third_party_vehicle_registration)}"
+            elif tp_ml == "No":
+                tp_ml = "ഇല്ല"
+            elif tp_ml == "Yes":
+                tp_ml = "അതെ"
+            return (
+                "നിങ്ങളുടെ ക്ലെയിം വിവരങ്ങൾ പരിശോധിക്കാം. "
+                f"പോളിസി നമ്പർ: {spell_out(f['policy_number'] or '')}. "
+                f"വാഹന നമ്പർ: {spell_out(f['vehicle_number'] or '')}. "
+                f"അപകട തീയതിയും സമയവും: {dt_ml}. "
+                f"സ്ഥലം: {f.get('location')}. "
+                f"കേടുപാടുകൾ: {', '.join(f.get('damaged_parts') or [])}. "
+                f"മറ്റേ വാഹനം: {tp_ml}. "
+                f"ആർക്കെങ്കിലും പരിക്കുണ്ടോ: {hurt_ml}. "
+                "ശരിയാണെങ്കിൽ സമർപ്പിക്കാൻ 'submit' എന്ന് പറയൂ, അല്ലെങ്കിൽ തിരുത്തേണ്ടത് പറയൂ."
+            )
         hurt = "yes" if f.get("anyone_hurt") else "no"
         dt_read = format_human_accident_datetime(
             self.accident_date,
@@ -612,8 +696,8 @@ class Claim:
         return d
 
 
-AFFIRM = re.compile(r"\b(correct|yes|haan|ha|right|sahi|theek hai|ok|okay|submit|file|confirm)\b|हाँ|सही|ठीक")
-CORRECTION_HINT = re.compile(r"\b(nahi|nahin|not|wrong|galat|correction|change)\b|नहीं|गलत")
+AFFIRM = re.compile(r"\b(correct|yes|haan|ha|right|sahi|theek hai|ok|okay|submit|file|confirm|athe|shari)\b|हाँ|सही|ठीक|അതെ|ശരി|ആണ്")
+CORRECTION_HINT = re.compile(r"\b(nahi|nahin|not|wrong|galat|correction|change|alla|thettu)\b|नहीं|गलत|അല്ല|തെറ്റ്|മാറ്റണം")
 POLICY_MENTION = re.compile(r"\bpolicy\b", re.I)
 VEHICLE_MENTION = re.compile(
     r"\b(vehicle|car|bike|scooter|gaadi|vandi|registration|reg\.?\s*no|number plate|plate)\b",
@@ -1038,8 +1122,10 @@ def _miss_message(pending_field: str | None, miss_streak: int) -> str:
 def acknowledgement(before: dict, claim: Claim, notes: list[str],
                     extracted: dict | None = None,
                     pending_field: str | None = None,
-                    miss_streak: int = 0) -> str:
+                    miss_streak: int = 0,
+                    language: str | None = None) -> str:
     """What the assistant understood this turn, said before the next question."""
+    ui_lang = resolve_explicit_ui_lang(language)
     if claim.paused_for_injury and (
             "injury_detected" in notes or "emergency_detected" in notes):
         return ""
@@ -1053,37 +1139,71 @@ def acknowledgement(before: dict, claim: Claim, notes: list[str],
             if added:
                 updated_items.append(f"damaged parts added: {', '.join(added)}")
         elif old in (None, "", []):
-            new_items.append(_ack_item(f, new))
+            if ui_lang == "ml" and f == "incident_datetime" and claim.accident_date:
+                dt_ml = format_human_accident_datetime(
+                    claim.accident_date,
+                    claim.accident_time,
+                    claim.accident_datetime_meta,
+                    fallback_text=str(new),
+                    lang_bucket="ml",
+                )
+                new_items.append(f"{FIELD_LABELS_ML['incident_datetime']}: {dt_ml}")
+            elif ui_lang == "ml" and f == "anyone_hurt":
+                new_items.append("ആർക്കും പരിക്കില്ല" if not new else "പരിക്കുണ്ട്")
+            else:
+                new_items.append(_ack_item(f, new))
         elif f == "anyone_hurt":
             updated_items.append(_ack_item(f, new))
         elif f == "third_party" and new in ("Yes", "No"):
             updated_items.append(_ack_item(f, new))
         else:
-            updated_items.append(
-                f"{FIELD_LABELS[f].lower()} changed to "
-                f"{', '.join(new) if isinstance(new, list) else new}")
+            if ui_lang == "ml" and f == "incident_datetime" and claim.accident_date:
+                dt_ml = format_human_accident_datetime(
+                    claim.accident_date,
+                    claim.accident_time,
+                    claim.accident_datetime_meta,
+                    fallback_text=str(new),
+                    lang_bucket="ml",
+                )
+                updated_items.append(f"{FIELD_LABELS_ML['incident_datetime']}: {dt_ml}")
+            else:
+                updated_items.append(
+                    f"{FIELD_LABELS[f].lower()} changed to "
+                    f"{', '.join(new) if isinstance(new, list) else new}")
     if not new_items and not updated_items and extracted:
         for f in ACK_ORDER:
             if f in extracted and claim.fields.get(f) not in (None, "", []):
                 new_items.append(_ack_item(f, claim.fields[f]))
     sentences = []
     if "resumed" in notes:
-        sentences.append("Glad you are safe.")
+        sentences.append("സുരക്ഷിതരായതിൽ സന്തോഷം." if ui_lang == "ml" else "Glad you are safe.")
     if new_items == ["no one is hurt"] and not updated_items:
         sentences.append("Understood, no one is hurt.")
+    elif ui_lang == "ml" and new_items == ["ആർക്കും പരിക്കില്ല"] and not updated_items:
+        sentences.append("ശരി, ആർക്കും പരിക്കില്ലെന്ന് മനസ്സിലായി.")
     elif new_items:
-        sentences.append(f"Got it — {'; '.join(new_items)}.")
+        lead = "രേഖപ്പെടുത്തി" if ui_lang == "ml" else "Got it"
+        sentences.append(f"{lead} — {'; '.join(new_items)}.")
     if updated_items:
-        sentences.append(f"Updated — {'; '.join(updated_items)}.")
+        lead_u = "തിരുത്തി" if ui_lang == "ml" else "Updated"
+        sentences.append(f"{lead_u} — {'; '.join(updated_items)}.")
     if "third_party_vehicle_rejected_confirmation" in notes:
-        return "No problem, let's fix the other vehicle registration number."
+        return (
+            "കുഴപ്പമില്ല, മറ്റേ വാഹനത്തിന്റെ രജിസ്ട്രേഷൻ നമ്പർ ശരിയാക്കാം."
+            if ui_lang == "ml"
+            else "No problem, let's fix the other vehicle registration number."
+        )
     for f in ("third_party_vehicle_registration", "policy_number", "vehicle_number"):
         if f"{f}_confirmed" in notes:
-            sentences.append(f"Thank you — {FIELD_LABELS[f].lower()} confirmed.")
+            if ui_lang == "ml":
+                sentences.append(f"നന്ദി — {FIELD_LABELS_ML.get(f, FIELD_LABELS[f])} സ്ഥിരീകരിച്ചു.")
+            else:
+                sentences.append(f"Thank you — {FIELD_LABELS[f].lower()} confirmed.")
     if "third_party_vehicle_rejected_format" in notes and not new_items:
         sentences.append(
-            "I couldn't clearly understand the other vehicle's registration number. "
-            "Could you repeat it slowly? For example, KA 05 AB 1234 — or say 'I don't know' if you didn't catch it."
+            "മറ്റേ വാഹനത്തിന്റെ നമ്പർ വ്യക്തമായില്ല. പതുക്കെ വീണ്ടും പറയാമോ, അല്ലെങ്കിൽ അറിയില്ലെങ്കിൽ 'skip' എന്ന് പറയൂ."
+            if ui_lang == "ml"
+            else "I couldn't clearly understand the other vehicle's registration number. Could you repeat it slowly? For example, KA 05 AB 1234 — or say 'I don't know' if you didn't catch it."
         )
     if "vehicle_number_rejected_format" in notes and not new_items:
         sentences.append("Sorry, that does not look like a valid vehicle "
@@ -1094,7 +1214,10 @@ def acknowledgement(before: dict, claim: Claim, notes: list[str],
     if not sentences and "third_party_vehicle_updated" in notes and claim.third_party_vehicle_registration:
         sentences.append(f"Got it — other vehicle {claim.third_party_vehicle_registration}.")
     if not sentences:
-        sentences.append(_miss_message(pending_field, miss_streak))
+        if ui_lang == "ml":
+            sentences.append("ക്ഷമിക്കണം, അത് വ്യക്തമായില്ല. ദയവായി വീണ്ടും വ്യക്തമായി പറയാമോ.")
+        else:
+            sentences.append(_miss_message(pending_field, miss_streak))
     return " ".join(sentences)
 
 
@@ -1471,9 +1594,13 @@ def handle_intent(
             ans = (
                 f"{what} {where} Do you have it handy, or should we skip it for now?"
             ).strip()
-        return f"{ans} {nxt}", notes
+        return f"{ans} {claim.next_prompt(language=language)}", notes
     if intent in ("dont_know", "skip"):
         if pending_field == "anyone_hurt":
+            if resolve_explicit_ui_lang(language) == "ml":
+                return ("കുഴപ്പമില്ല — ആർക്കെങ്കിലും പരിക്കേറ്റിട്ടുണ്ടോ എന്ന് ഒന്ന് പരിശോധിക്കൂ. "
+                        "ആർക്കെങ്കിലും പരിക്കുണ്ടെങ്കിൽ ആദ്യം 112-ൽ വിളിക്കുക. "
+                        "ആർക്കെങ്കിലും പരിക്കുണ്ടോ? അതെ അല്ലെങ്കിൽ ഇല്ല എന്ന് പറയൂ."), notes
             return ("That's okay — please take a moment to check if anyone "
                     "is hurt. If someone is, call 112 first. "
                     "Is anyone hurt, yes or no?"), notes
@@ -1484,13 +1611,19 @@ def handle_intent(
                 claim.fields["third_party"] = "Yes, vehicle number unknown"
             claim.miss_streak = 0
             notes.append("third_party_vehicle_skipped")
+            if resolve_explicit_ui_lang(language) == "ml":
+                return (
+                    "കുഴപ്പമില്ല — മറ്റൊരു വാഹനം ഉൾപ്പെട്ടിട്ടുണ്ടെന്ന് രേഖപ്പെടുത്തി, "
+                    "നമ്പർ ഇപ്പോൾ ഒഴിവാക്കിയിട്ടുണ്ട്. "
+                    f"{claim.next_prompt(language=language)}"
+                ), notes
             return (
                 "No problem at all — I have noted that another vehicle was involved "
                 "and skipped the registration number. "
-                f"{claim.next_prompt()}"
+                f"{claim.next_prompt(language=language)}"
             ), notes
         if pending_field is None:
-            return ("No problem. " + claim.next_prompt()), notes
+            return ("No problem. " + claim.next_prompt(language=language)), notes
         revisit_stage = pending_field in claim.skipped \
             and not claim.askable_missing()
         if revisit_stage:
@@ -1499,7 +1632,7 @@ def handle_intent(
             return (f"{lead} We still need the {label} before the claim "
                     f"can be submitted. {FIELD_WHERE[pending_field]} "
                     f"You can type it below when you find it. "
-                    f"{FOLLOW_UPS[pending_field]}"), notes + ["revisit_pending"]
+                    f"{claim.next_prompt(language=language)}"), notes + ["revisit_pending"]
         claim.skipped.add(pending_field)
         if claim.partial_id and claim.partial_id.get("field") == pending_field:
             claim.partial_id = None
@@ -1514,22 +1647,22 @@ def handle_intent(
         else:
             lead = (f"Sure, we'll skip the {label} for now and come back "
                     f"to it before submitting.")
-        return f"{lead.strip()} {claim.next_prompt()}", notes
+        return f"{lead.strip()} {claim.next_prompt(language=language)}", notes
     if intent == "why":
         why = FIELD_WHY.get(pending_field or "",
                             "Each detail helps the insurer process your claim.")
-        return f"{why} {claim.next_prompt()}", notes
+        return f"{why} {claim.next_prompt(language=language)}", notes
     if intent == "repeat":
         simple = SIMPLE_PROMPTS.get(pending_field or "") if claim.slow_mode else None
-        return f"Of course. {simple or claim.next_prompt()}", notes
+        return f"Of course. {simple or claim.next_prompt(language=language)}", notes
     if intent == "help":
         return ("I will ask you a few questions about the accident, one at "
                 "a time — just answer in your own words, in any language. "
                 "If you don't remember something, say so and we will skip "
                 "it and come back later. You can also type below instead "
-                f"of speaking. {claim.next_prompt()}"), notes
+                f"of speaking. {claim.next_prompt(language=language)}"), notes
     # greeting / smalltalk
-    return f"Hello! I hope you are safe. {claim.next_prompt()}", notes
+    return f"Hello! I hope you are safe. {claim.next_prompt(language=language)}", notes
 
 
 def partial_id_candidate(text: str, pending_field: str | None) -> str | None:
@@ -1571,8 +1704,8 @@ PART_WORDS = ["mudguard", "bumper", "headlight", "taillight", "tail light",
               "mirror", "door", "bonnet", "windshield", "tyre", "wheel",
               "dent", "scratch", "fender", "indicator", "grille", "roof",
               "boot", "alloy", "suspension"]
-YES_RE = re.compile(r"^\s*(yes|yeah|yep|haan|ha|ji haan|correct)\b|हाँ", re.I)
-NO_RE = re.compile(r"^\s*(no|nope|nahi|nahin|not really)\b|नहीं", re.I)
+YES_RE = re.compile(r"^\s*(yes|yeah|yep|haan|ha|ji haan|correct|athe|shari|undu)\b|हाँ|അതെ|ശരി|ഉണ്ട്", re.I)
+NO_RE = re.compile(r"^\s*(no|nope|nahi|nahin|not really|alla|illa)\b|नहीं|അല്ല|ഇല്ല", re.I)
 # Spoken-time vocabulary. STT renders "am" as aam / aa m / eh em and "pm" as
 # pee em; hours/minutes arrive as words ("ten thirty") far more often than
 # digits, so the parser must speak that language or it loops forever.
@@ -1666,9 +1799,19 @@ def format_human_accident_datetime(
     accident_time: str | None,
     meta: dict | None = None,
     fallback_text: str | None = None,
+    lang_bucket: str = "en",
 ) -> str:
     """Human-friendly date and time string for read-back confirmation."""
     m = meta or {}
+    if lang_bucket in ("ml", "hi") and (accident_date or accident_time or m.get("time_period")):
+        date_part = format_localized_date(accident_date, lang_bucket) if accident_date else ""
+        time_part = format_localized_time(accident_time, m, lang_bucket)
+        if date_part and time_part:
+            return f"{date_part}, {time_part}"
+        if date_part:
+            return date_part
+        if time_part:
+            return time_part
     date_part = ""
     if accident_date:
         try:
@@ -1819,15 +1962,31 @@ def _safe_date(y: int, m: int, d: int) -> date | None:
 
 
 def _resolve_month_day_no_year(
-    month: int, day: int, expr: str, today: date
+    month: int,
+    day: int,
+    expr: str,
+    today: date,
+    lang_bucket: str = "en",
 ) -> tuple[str | None, str | None, str | None, dict | None]:
     """Resolve Month+Day without year only if unambiguous vs today."""
+    if day < 1 or day > 31 or (month in (4, 6, 9, 11) and day > 30) or (month == 2 and day > 29):
+        clar = (
+            f"{expr} എന്നത് ശരിയായ തീയതിയല്ല. ദയവായി ശരിയായ തീയതി പറയാമോ?"
+            if lang_bucket == "ml"
+            else f"{expr} is not a valid calendar date. Could you check the date and say it again?"
+        )
+        return None, "invalid_date", clar, None
     cand_this = _safe_date(today.year, month, day)
     cand_prev = _safe_date(today.year - 1, month, day)
     if cand_this is None and cand_prev is not None:
         return cand_prev.isoformat(), None, None, None
     if cand_this is None:
-        return None, None, None, None
+        clar = (
+            f"{expr} എന്നത് ശരിയായ തീയതിയല്ല. ദയവായി ശരിയായ തീയതി പറയാമോ?"
+            if lang_bucket == "ml"
+            else f"{expr} is not a valid calendar date. Could you check the date and say it again?"
+        )
+        return None, "invalid_date", clar, None
     if cand_this > today:
         # Future calendar day in the current year cannot be a past accident.
         return (
@@ -1838,10 +1997,16 @@ def _resolve_month_day_no_year(
         )
     if (today - cand_this).days <= 60:
         return cand_this.isoformat(), None, None, None
+    if lang_bucket == "ml":
+        m_yr_this = format_localized_month_year(month, today.year, "ml")
+        m_yr_prev = format_localized_month_year(month, today.year - 1, "ml")
+        clar = f"അത് ഈ വർഷത്തെ ({m_yr_this}) ആണോ, അതോ കഴിഞ്ഞ വർഷത്തെ ({m_yr_prev}) ആണോ?"
+    else:
+        clar = f"Was that {expr} this year ({today.year}) or last year ({today.year - 1})?"
     return (
         None,
         "ambiguous_year",
-        f"Was that {expr} this year ({today.year}) or last year ({today.year - 1})?",
+        clar,
         {"month": month, "day": day},
     )
 
@@ -1886,16 +2051,53 @@ def _detect_time_period(low: str) -> str | None:
     return None
 
 
+def _invalid_date_result(expr: str, span: tuple[int, int] | None, lang_bucket: str) -> dict:
+    clar = (
+        f"{expr} എന്നത് കലണ്ടറിൽ ശരിയായ തീയതിയല്ല. ദയവായി ശരിയായ തീയതി പറയാമോ?"
+        if lang_bucket == "ml"
+        else f"{expr} is not a valid calendar date. Could you check the day, month, and year and tell me again?"
+    )
+    return {
+        "accident_date": None,
+        "date_expression": expr,
+        "date_is_relative": False,
+        "status": "invalid_date",
+        "clarification": clar,
+        "span": span,
+        "ambig_meta": None,
+    }
+
+
+def _date_result_ok(dt_obj: date, expr: str, span: tuple[int, int] | None, rel: bool = False) -> dict:
+    return {
+        "accident_date": dt_obj.isoformat(),
+        "date_expression": expr,
+        "date_is_relative": rel,
+        "status": None,
+        "clarification": None,
+        "span": span,
+        "ambig_meta": {
+            "date_components": {
+                "year": dt_obj.year,
+                "month": dt_obj.month,
+                "month_name": CANONICAL_MONTH_NAMES[dt_obj.month],
+                "day": dt_obj.day,
+            }
+        },
+    }
+
+
 def _parse_date_structured(
     t: str,
     today: date,
     date_order: str = DEFAULT_DATE_ORDER,
     prior_partial: dict | None = None,
+    lang_bucket: str = "en",
 ) -> dict:
     """Resolve explicit, relative, or ambiguous/broad calendar dates against `today`."""
     low = t.lower()
 
-    # 0) Ambiguous-year follow-up ("this year", "last year", "2025", "2026")
+    # 0) Follow-ups for ambiguous year ("this year", "last year", "2025")
     if prior_partial and prior_partial.get("status") == "ambiguous_year":
         pm, pd = prior_partial.get("month"), prior_partial.get("day")
         if pm and pd:
@@ -1910,15 +2112,36 @@ def _parse_date_structured(
             if chosen_year:
                 resolved = _safe_date(chosen_year, int(pm), int(pd))
                 if resolved:
-                    return {
-                        "accident_date": resolved.isoformat(),
-                        "date_expression": f"{prior_partial.get('date_expression', '')} ({chosen_year})".strip(),
-                        "date_is_relative": False,
-                        "status": None,
-                        "clarification": None,
-                        "span": None,
-                        "ambig_meta": None,
-                    }
+                    return _date_result_ok(
+                        resolved,
+                        f"{prior_partial.get('date_expression', '')} ({chosen_year})".strip(),
+                        None,
+                    )
+                return _invalid_date_result(
+                    f"{CANONICAL_MONTH_NAMES[int(pm)]} {pd}, {chosen_year}",
+                    None,
+                    lang_bucket,
+                )
+
+    # 0b) Follow-up day for Month+Year partial (e.g. after "January 2024" -> "5th")
+    if prior_partial and prior_partial.get("partial_month") and prior_partial.get("partial_year"):
+        pm = int(prior_partial["partial_month"])
+        py = int(prior_partial["partial_year"])
+        # Only interpret as day reply if the utterance itself has no month/relative keyword
+        if not re.search(rf"\b({MONTH_ALT})\b", low) and not re.search(
+            r"\b(today|yesterday|day\s+before|days?\s+ago|weeks?\s+ago)\b", low
+        ):
+            m_day_only = re.search(r"^\s*(?:on\s+)?(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)?\b", low)
+            if m_day_only:
+                d_val = int(m_day_only.group(1))
+                resolved = _safe_date(py, pm, d_val)
+                if resolved:
+                    return _date_result_ok(resolved, m_day_only.group(0).strip(), m_day_only.span())
+                return _invalid_date_result(
+                    f"{d_val} {CANONICAL_MONTH_NAMES[pm]} {py}",
+                    m_day_only.span(),
+                    lang_bucket,
+                )
 
     # 1) Broad / non-specific date expressions (do not invent a day)
     m_broad_month = re.search(
@@ -1928,23 +2151,34 @@ def _parse_date_structured(
     )
     if m_broad_month:
         mon_tok = m_broad_month.group(2) or m_broad_month.group(3)
+        m_num = MONTH_MAP[mon_tok.lower()]
+        clar = (
+            f"{format_localized_month_year(m_num, None, 'ml')}-ൽ കൃത്യമായി ഏത് തീയതിയിലാണ് അപകടം നടന്നത്?"
+            if lang_bucket == "ml"
+            else f"Which exact date or day in {mon_tok.title()} did the accident happen?"
+        )
         return {
             "accident_date": None,
             "date_expression": t[m_broad_month.start():m_broad_month.end()].strip(),
             "date_is_relative": False,
             "status": "broad_date",
-            "clarification": f"Which exact date or day in {mon_tok.title()} did the accident happen?",
+            "clarification": clar,
             "span": m_broad_month.span(),
             "ambig_meta": None,
         }
     m_weekend = re.search(r"\b(last\s+weekend|this\s+weekend|pichle\s+weekend)\b", low)
     if m_weekend:
+        clar = (
+            "ശനിയാഴ്ചയാണോ ഞായറാഴ്ചയാണോ അപകടം നടന്നത്?"
+            if lang_bucket == "ml"
+            else "You mentioned the weekend — did the accident happen on Saturday or Sunday?"
+        )
         return {
             "accident_date": None,
             "date_expression": m_weekend.group(0),
             "date_is_relative": True,
             "status": "broad_date",
-            "clarification": "You mentioned the weekend — did the accident happen on Saturday or Sunday?",
+            "clarification": clar,
             "span": m_weekend.span(),
             "ambig_meta": None,
         }
@@ -1953,23 +2187,33 @@ def _parse_date_structured(
         low,
     )
     if m_broad_rel:
+        clar = (
+            "അപകടം നടന്ന കൃത്യമായ തീയതി പറയാമോ?"
+            if lang_bucket == "ml"
+            else f"Could you tell me the specific date or day ({m_broad_rel.group(0)}) when the accident happened?"
+        )
         return {
             "accident_date": None,
             "date_expression": m_broad_rel.group(0),
             "date_is_relative": True,
             "status": "broad_date",
-            "clarification": f"Could you tell me the specific date or day ({m_broad_rel.group(0)}) when the accident happened?",
+            "clarification": clar,
             "span": m_broad_rel.span(),
             "ambig_meta": None,
         }
     m_last_week = re.search(r"\b(last\s+week|pichle\s+hafte|kazhinja\s+aazhcha)\b", low)
     if m_last_week:
+        clar = (
+            "കഴിഞ്ഞ ആഴ്ച ഏത് ദിവസമാണ് അപകടം നടന്നത്?"
+            if lang_bucket == "ml"
+            else "Which day last week did the accident happen?"
+        )
         return {
             "accident_date": None,
             "date_expression": m_last_week.group(0),
             "date_is_relative": True,
             "status": "broad_date",
-            "clarification": "Which day last week did the accident happen?",
+            "clarification": clar,
             "span": m_last_week.span(),
             "ambig_meta": None,
         }
@@ -1979,19 +2223,27 @@ def _parse_date_structured(
     if m_iso:
         dt_obj = _safe_date(int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3)))
         if dt_obj:
-            return {
-                "accident_date": dt_obj.isoformat(),
-                "date_expression": m_iso.group(0),
-                "date_is_relative": False,
-                "status": None,
-                "clarification": None,
-                "span": m_iso.span(),
-                "ambig_meta": None,
-            }
+            return _date_result_ok(dt_obj, m_iso.group(0), m_iso.span())
+        return _invalid_date_result(m_iso.group(0), m_iso.span(), lang_bucket)
 
-    # 3) Explicit or yearless Named Month + Day ("5th January 2024", "January 5, 2024", "on the 15th of December", "January 5th")
+    # 3a) Explicit Year + Month + Day ("2024 January 5" — very common in Malayalam: "2024 ജനുവരി 5")
+    m_ymd = re.search(
+        rf"\b(19\d{{2}}|20\d{{2}})[,\s]+({MONTH_ALT})\s+(\d{{1,2}})(?:st|nd|rd|th)?\b",
+        t,
+        re.I,
+    )
+    if m_ymd:
+        y_num = int(m_ymd.group(1))
+        m_num = MONTH_MAP[m_ymd.group(2).lower()]
+        d_num = int(m_ymd.group(3))
+        dt_obj = _safe_date(y_num, m_num, d_num)
+        if dt_obj:
+            return _date_result_ok(dt_obj, m_ymd.group(0).strip(), m_ymd.span())
+        return _invalid_date_result(m_ymd.group(0).strip(), m_ymd.span(), lang_bucket)
+
+    # 3b) Day + Month + [Year] ("5 January 2024", "5th of January 2024", "32 January 2024", "5th January")
     m_dm = re.search(
-        rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?({MONTH_ALT})(?:,?\s+(\d{{4}}))?\b",
+        rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?({MONTH_ALT})(?:,?\s+(19\d{{2}}|20\d{{2}}))?\b",
         t,
         re.I,
     )
@@ -2002,30 +2254,27 @@ def _parse_date_structured(
         if y_str:
             dt_obj = _safe_date(int(y_str), m_num, d_num)
             if dt_obj:
-                return {
-                    "accident_date": dt_obj.isoformat(),
-                    "date_expression": m_dm.group(0).strip(),
-                    "date_is_relative": False,
-                    "status": None,
-                    "clarification": None,
-                    "span": m_dm.span(),
-                    "ambig_meta": None,
-                }
-        else:
-            iso, st, clar, meta = _resolve_month_day_no_year(m_num, d_num, m_dm.group(0).strip(), today)
-            if iso or st:
-                return {
-                    "accident_date": iso,
-                    "date_expression": m_dm.group(0).strip(),
-                    "date_is_relative": False,
-                    "status": st,
-                    "clarification": clar,
-                    "span": m_dm.span(),
-                    "ambig_meta": meta,
-                }
+                return _date_result_ok(dt_obj, m_dm.group(0).strip(), m_dm.span())
+            return _invalid_date_result(m_dm.group(0).strip(), m_dm.span(), lang_bucket)
+        iso, st, clar, meta = _resolve_month_day_no_year(
+            m_num, d_num, m_dm.group(0).strip(), today, lang_bucket=lang_bucket
+        )
+        if st == "invalid_date":
+            return _invalid_date_result(m_dm.group(0).strip(), m_dm.span(), lang_bucket)
+        if iso or st:
+            return {
+                "accident_date": iso,
+                "date_expression": m_dm.group(0).strip(),
+                "date_is_relative": False,
+                "status": st,
+                "clarification": clar,
+                "span": m_dm.span(),
+                "ambig_meta": meta,
+            }
 
+    # 3c) Month + Day + [Year] ("January 5, 2024", "January 5th")
     m_md = re.search(
-        rf"\b({MONTH_ALT})\s+(\d{{1,2}})(?:st|nd|rd|th)?(?:,?\s+(\d{{4}}))?\b",
+        rf"\b({MONTH_ALT})\s+(\d{{1,2}})(?:st|nd|rd|th)?(?:,?\s+(19\d{{2}}|20\d{{2}}))?\b",
         t,
         re.I,
     )
@@ -2036,27 +2285,49 @@ def _parse_date_structured(
         if y_str:
             dt_obj = _safe_date(int(y_str), m_num, d_num)
             if dt_obj:
-                return {
-                    "accident_date": dt_obj.isoformat(),
-                    "date_expression": m_md.group(0).strip(),
-                    "date_is_relative": False,
-                    "status": None,
-                    "clarification": None,
-                    "span": m_md.span(),
-                    "ambig_meta": None,
-                }
-        else:
-            iso, st, clar, meta = _resolve_month_day_no_year(m_num, d_num, m_md.group(0).strip(), today)
-            if iso or st:
-                return {
-                    "accident_date": iso,
-                    "date_expression": m_md.group(0).strip(),
-                    "date_is_relative": False,
-                    "status": st,
-                    "clarification": clar,
-                    "span": m_md.span(),
-                    "ambig_meta": meta,
-                }
+                return _date_result_ok(dt_obj, m_md.group(0).strip(), m_md.span())
+            return _invalid_date_result(m_md.group(0).strip(), m_md.span(), lang_bucket)
+        iso, st, clar, meta = _resolve_month_day_no_year(
+            m_num, d_num, m_md.group(0).strip(), today, lang_bucket=lang_bucket
+        )
+        if st == "invalid_date":
+            return _invalid_date_result(m_md.group(0).strip(), m_md.span(), lang_bucket)
+        if iso or st:
+            return {
+                "accident_date": iso,
+                "date_expression": m_md.group(0).strip(),
+                "date_is_relative": False,
+                "status": st,
+                "clarification": clar,
+                "span": m_md.span(),
+                "ambig_meta": meta,
+            }
+
+    # 3d) Month + Year without day ("January 2024", "2024 ജനുവരി"): retain month & year, ask exact day
+    m_my = re.search(
+        rf"\b(?:(19\d{{2}}|20\d{{2}})\s+({MONTH_ALT})|({MONTH_ALT}),?\s+(19\d{{2}}|20\d{{2}}))\b",
+        t,
+        re.I,
+    )
+    if m_my:
+        y_val = int(m_my.group(1) or m_my.group(4))
+        mon_tok = (m_my.group(2) or m_my.group(3)).lower()
+        m_num = MONTH_MAP[mon_tok]
+        loc_my = format_localized_month_year(m_num, y_val, lang_bucket)
+        clar = (
+            f"{loc_my}-ൽ ഏത് തീയതിയിലാണ് അപകടം നടന്നത്?"
+            if lang_bucket == "ml"
+            else f"Got it — {loc_my}. Which exact date or day in {loc_my} did the accident happen?"
+        )
+        return {
+            "accident_date": None,
+            "date_expression": m_my.group(0).strip(),
+            "date_is_relative": False,
+            "status": "broad_date",
+            "clarification": clar,
+            "span": m_my.span(),
+            "ambig_meta": {"partial_month": m_num, "partial_year": y_val},
+        }
 
     # 4) Numeric DD/MM/YYYY or DD/MM (using configured Indian DMY format by default)
     m_num_dt = re.search(r"\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?\b", t)
@@ -2074,27 +2345,25 @@ def _parse_date_structured(
                     yr += 2000
                 dt_obj = _safe_date(yr, m_num, d_num)
                 if dt_obj:
-                    return {
-                        "accident_date": dt_obj.isoformat(),
-                        "date_expression": m_num_dt.group(0),
-                        "date_is_relative": False,
-                        "status": None,
-                        "clarification": None,
-                        "span": m_num_dt.span(),
-                        "ambig_meta": None,
-                    }
-            else:
-                iso, st, clar, meta = _resolve_month_day_no_year(m_num, d_num, m_num_dt.group(0), today)
-                if iso or st:
-                    return {
-                        "accident_date": iso,
-                        "date_expression": m_num_dt.group(0),
-                        "date_is_relative": False,
-                        "status": st,
-                        "clarification": clar,
-                        "span": m_num_dt.span(),
-                        "ambig_meta": meta,
-                    }
+                    return _date_result_ok(dt_obj, m_num_dt.group(0), m_num_dt.span())
+                return _invalid_date_result(m_num_dt.group(0), m_num_dt.span(), lang_bucket)
+            iso, st, clar, meta = _resolve_month_day_no_year(
+                m_num, d_num, m_num_dt.group(0), today, lang_bucket=lang_bucket
+            )
+            if st == "invalid_date":
+                return _invalid_date_result(m_num_dt.group(0), m_num_dt.span(), lang_bucket)
+            if iso or st:
+                return {
+                    "accident_date": iso,
+                    "date_expression": m_num_dt.group(0),
+                    "date_is_relative": False,
+                    "status": st,
+                    "clarification": clar,
+                    "span": m_num_dt.span(),
+                    "ambig_meta": meta,
+                }
+        elif y_raw:
+            return _invalid_date_result(m_num_dt.group(0), m_num_dt.span(), lang_bucket)
 
     # 5) Relative numeric / word offsets ("10 days ago", "2 days ago", "one week ago", "do din pehle")
     m_days_ago = re.search(
@@ -2209,14 +2478,19 @@ def parse_accident_datetime(
     reference_dt: datetime | None = None,
     date_order: str = DEFAULT_DATE_ORDER,
     prior_partial: dict | None = None,
+    language: str = "en-IN",
 ) -> dict[str, Any]:
     """Structured natural-language accident date & time extraction in Asia/Kolkata."""
     now_ist = get_reference_now(reference_dt)
     today = now_ist.date()
-    t = (text or "").translate(DEVANAGARI_DIGITS).strip()
+    ui_lang = resolve_explicit_ui_lang(language)
+    norm_info = normalize_datetime_text(text or "", language=language)
+    t = norm_info["normalized_expression"]
     low = t.lower()
 
-    date_res = _parse_date_structured(t, today, date_order=date_order, prior_partial=prior_partial)
+    date_res = _parse_date_structured(
+        t, today, date_order=date_order, prior_partial=prior_partial, lang_bucket=ui_lang
+    )
     span = date_res.get("span")
     time_source = f"{t[:span[0]]} {t[span[1]:]}".strip() if span else t
     time_source_low = time_source.lower()
@@ -2255,7 +2529,9 @@ def parse_accident_datetime(
     date_expr = date_res["date_expression"]
     date_rel = date_res["date_is_relative"]
     if prior_partial:
-        if not acc_date and prior_partial.get("accident_date") and date_res.get("status") not in ("ambiguous_year", "broad_date"):
+        if not acc_date and prior_partial.get("accident_date") and date_res.get("status") not in (
+            "ambiguous_year", "broad_date", "invalid_date"
+        ):
             acc_date = prior_partial["accident_date"]
             date_expr = date_expr or prior_partial.get("date_expression")
             date_rel = bool(prior_partial.get("date_is_relative"))
@@ -2272,31 +2548,69 @@ def parse_accident_datetime(
         status = "contradictory_time"
         clarification = contradiction
         accident_time = None
-    elif date_res.get("status") in ("ambiguous_year", "broad_date"):
+    elif date_res.get("status") in ("invalid_date", "ambiguous_year", "broad_date"):
         status = date_res["status"]
     elif acc_date and accident_time:
         status = "complete"
     elif acc_date and not accident_time:
         status = "needs_time"
-        human_d = format_human_accident_datetime(acc_date, None)
-        clarification = (
-            f"Got it — {human_d} ({period}). Around what time did it happen?"
-            if period
-            else f"Got it — {human_d}. Around what time did the accident happen?"
-        )
+        if ui_lang == "ml":
+            ml_date = format_localized_date(acc_date, "ml")
+            ml_period = format_localized_time(None, {"time_period": period}, "ml") if period else ""
+            if ml_period:
+                clarification = (
+                    f"{ml_date} ({ml_period}) എന്നാണോ ഉദ്ദേശിച്ചത്? "
+                    "ശരിയാണെങ്കിൽ അപകടം ഏകദേശം എത്ര മണിക്കാണ് നടന്നത് എന്ന് പറയാമോ?"
+                )
+            else:
+                clarification = (
+                    f"{ml_date} എന്നാണോ ഉദ്ദേശിച്ചത്? "
+                    "ശരിയാണെങ്കിൽ അപകടം ഏകദേശം എത്ര മണിക്കാണ് നടന്നത് എന്ന് പറയാമോ?"
+                )
+        else:
+            human_d = format_human_accident_datetime(acc_date, None)
+            clarification = (
+                f"Got it — {human_d} ({period}). Around what time did it happen?"
+                if period
+                else f"Got it — {human_d}. Around what time did the accident happen?"
+            )
     elif accident_time and not acc_date:
         status = "needs_date"
-        human_t = format_human_accident_datetime(
-            None, accident_time, {"time_is_approximate": approx}
-        )
-        clarification = f"I understood the time {human_t}. Could you confirm the accident date?"
+        if ui_lang == "ml":
+            ml_time = format_localized_time(accident_time, {"time_is_approximate": approx}, "ml")
+            clarification = f"സമയം {ml_time} ആണെന്ന് മനസ്സിലായി. അപകടം നടന്ന തീയതി കൂടി പറയാമോ?"
+        else:
+            human_t = format_human_accident_datetime(
+                None, accident_time, {"time_is_approximate": approx}
+            )
+            clarification = f"I understood the time {human_t}. Could you confirm the accident date?"
     elif period and not acc_date and not accident_time:
         status = "needs_date"
-        clarification = f"I understood it was in the {period}. Could you tell me which date and approximate time it happened?"
+        if ui_lang == "ml":
+            ml_period = format_localized_time(None, {"time_period": period}, "ml")
+            clarification = f"{ml_period} സമയത്താണെന്ന് മനസ്സിലായി. ഏത് തീയതിയിലാണ്, ഏകദേശം എത്ര മണിക്കാണ് നടന്നത്?"
+        else:
+            clarification = f"I understood it was in the {period}. Could you tell me which date and approximate time it happened?"
+
+    date_components = (date_res.get("ambig_meta") or {}).get("date_components")
+    if acc_date and not date_components:
+        try:
+            d_obj = date.fromisoformat(acc_date)
+            date_components = {
+                "year": d_obj.year,
+                "month": d_obj.month,
+                "month_name": CANONICAL_MONTH_NAMES[d_obj.month],
+                "day": d_obj.day,
+            }
+        except ValueError:
+            pass
 
     meta_out: dict[str, Any] = {
         "accident_date": acc_date,
         "accident_time": accident_time,
+        "original_transcript": norm_info["original_transcript"],
+        "normalized_expression": norm_info["normalized_expression"],
+        "date_components": date_components,
         "date_expression": date_expr,
         "time_expression": time_expr,
         "date_is_relative": date_rel,
@@ -2308,7 +2622,9 @@ def parse_accident_datetime(
         "clarification": clarification,
     }
     if date_res.get("ambig_meta"):
-        meta_out.update(date_res["ambig_meta"])
+        for k, v in date_res["ambig_meta"].items():
+            if k != "date_components":
+                meta_out[k] = v
     return meta_out
 
 
@@ -2317,7 +2633,7 @@ def _deterministic_datetime(
     pending_field: str | None,
     reference_dt: datetime | None = None,
 ) -> str | None:
-    t = text.translate(DEVANAGARI_DIGITS)
+    t = normalize_datetime_text(text or "")["normalized_expression"]
     low = t.lower()
     # Respect genuinely contradictory meridiem phrases (do not auto-accept as valid time)
     if _detect_time_contradiction(low):
@@ -2326,7 +2642,7 @@ def _deterministic_datetime(
                 if re.search(rf"\b{re.escape(d)}\b", low)), None)
     approx = bool(re.search(r"\b(around|about|approx|approximately|"
                             r"lagbhag|kareeb)\b", low))
-    # Explicit calendar dates (YYYY-MM-DD, DD/MM, DD/MM/YYYY, 5th January 2024, Jan 5 2024)
+    # Explicit calendar dates (YYYY-MM-DD, DD/MM, YYYY Month DD, DD Month YYYY, Month DD YYYY)
     m = re.search(r"\b(19\d{2}|20\d{2})-(\d{1,2})-(\d{1,2})\b", t)
     if not m:
         m = re.search(r"\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?\b", t)
@@ -2334,6 +2650,10 @@ def _deterministic_datetime(
             d1, d2 = int(m.group(1)), int(m.group(2))
             if not ((1 <= d1 <= 31 and 1 <= d2 <= 12) or (1 <= d1 <= 12 and 1 <= d2 <= 31)):
                 m = None
+    if not m:
+        m = re.search(
+            rf"\b(19\d{{2}}|20\d{{2}})[,\s]+(?:{MONTH_ALT})\s+\d{{1,2}}(?:st|nd|rd|th)?\b",
+            t, re.I)
     if not m:
         m = re.search(
             rf"\b\d{{1,2}}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:{MONTH_ALT})"
@@ -2348,6 +2668,11 @@ def _deterministic_datetime(
         rest_time = _parse_spoken_time(rest_t)
         if rest_time:
             h, minute, mer = rest_time
+            if not mer:
+                cue = re.search(
+                    r"\b(morning|evening|night|afternoon|subah|ravile|"
+                    r"shaam|sham|vaikunneram|raat|rathri)\b", rest_t.lower())
+                mer = _meridiem(cue.group(1) if cue else None, day)
             return f"{base} {'around ' if approx else ''}{h}:{minute:02d}" \
                    f"{' ' + mer if mer else ''}"
         return base
@@ -2615,7 +2940,7 @@ def deterministic_extract(text: str,
         out["damaged_parts"] = parts
     # Injury / yes-no, deterministically.
     if re.search(r"\b(no one|nobody|no-one|koi nahi|not hurt|no injury|parikkilla|parikk onnum illa|"
-                 r"no one is hurt|sab theek|everyone is (fine|ok|safe))\b",
+                 r"no one is hurt|sab theek|everyone is (fine|ok|safe))\b|ആർക്കുമില്ല|പരിക്കില്ല",
                  low) or (re.search(r"hurt|injur|chot|theek", low)
                           and re.search(r"\b(nahi|nahin|not|no)\b", low)):
         out["anyone_hurt"] = False

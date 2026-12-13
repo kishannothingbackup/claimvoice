@@ -109,15 +109,19 @@ Strict Rules:
   dent or damaged vehicle part). Words like "accident" or "incident" are NOT
   damaged_parts. Omit damaged_parts if not explicitly described.
 - DATES, TIMES & INDIAN LOCATIONS: Resolve relative dates using Today's
-  system date (Asia/Kolkata IST) into ISO YYYY-MM-DD when unambiguous, and
-  24-hour HH:MM when known. NEVER default historical dates (like "5th January
-  2024") to today's date, and NEVER invent an exact clock time for coarse
-  expressions like "yesterday evening" or "early morning". Handle natural
-  times ("3 PM in the evening", "10 minutes past 4", "around half past
-  three", "quarter past five", "around midnight"), clarify contradictory times
-  (like "3 AM in the afternoon"), and extract Indian street/city/landmark
-  names ("Kalamassery", "Edappally signal", "NH 66") even without
-  prepositions like "at" or "near".
+  system date (Asia/Kolkata IST) into canonical English ISO YYYY-MM-DD when
+  unambiguous, and 24-hour HH:MM when known — even when spoken in Malayalam
+  (e.g. ജനുവരി 5, 2024 -> 2024-01-05), Hindi, Kannada, Tamil, Telugu, Bengali,
+  Gujarati, Marathi, or Punjabi. NEVER discard a year stated by the caller,
+  NEVER store non-English month names in incident_datetime, NEVER default
+  historical dates (like "5th January 2024") to today's date, and NEVER invent
+  an exact clock time for coarse expressions like "yesterday evening". Always
+  keep "reply" in the caller's selected language (e.g. Malayalam if ml-IN).
+  Handle natural times ("3 PM in the evening", "10 minutes past 4", "around
+  half past three", "quarter past five", "around midnight"), clarify
+  contradictory times (like "3 AM in the afternoon"), and extract Indian
+  street/city/landmark names ("Kalamassery", "Edappally signal", "NH 66")
+  even without prepositions like "at" or "near".
 - NEVER put conversational phrases ("I don't know", "ariyilla", "pata nahi",
   "not available", "skip", "what is that") into policy_number, vehicle_number,
   or any other field. Omit uncertain/missing fields from "fields".
