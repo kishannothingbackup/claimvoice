@@ -363,6 +363,86 @@ def apply_extraction(claim: Claim, extracted: dict, raw_text: str,
     return notes
 
 
+# --- Acknowledgement: say what was understood before the next question ------
+ACK_ORDER = ["anyone_hurt", "policy_number", "vehicle_number",
+             "incident_datetime", "location", "damaged_parts", "third_party"]
+
+
+def _ack_item(field_name: str, value) -> str:
+    """One understood item, phrased for speech: 'policy number MX456789'."""
+    if field_name == "anyone_hurt":
+        return "someone is hurt" if value else "no one is hurt"
+    if field_name == "third_party":
+        if value == "No":
+            return "no third party was involved"
+        if value == "Yes":
+            return "a third party was involved"
+        return f"third party: {value}"
+    if field_name == "damaged_parts":
+        return f"damaged parts: {', '.join(value or [])}"
+    if field_name in ("policy_number", "vehicle_number"):
+        return f"{FIELD_LABELS[field_name].lower()} {value}"
+    return f"{FIELD_LABELS[field_name].lower()}: {value}"
+
+
+def acknowledgement(before: dict, claim: Claim, notes: list[str],
+                    extracted: dict | None = None) -> str:
+    """What the assistant understood this turn, said before the next question.
+
+    Diffs claim fields before/after the turn: new values are acknowledged
+    ("Got it — policy number MX456789."), changed values are called out as
+    updates ("Updated — vehicle number changed to ..."), confirmations are
+    thanked, and a turn that understood nothing says so instead of silently
+    re-asking. Injury pause is unchanged (empty acknowledgement).
+    """
+    if claim.paused_for_injury and "injury_detected" in notes:
+        return ""
+    new_items, updated_items = [], []
+    for f in ACK_ORDER:
+        old, new = before.get(f), claim.fields.get(f)
+        if new in (None, "", []) or new == old:
+            continue
+        if f == "damaged_parts" and old:
+            added = [p for p in new if p not in old]
+            if added:
+                updated_items.append(f"damaged parts added: {', '.join(added)}")
+        elif old in (None, "", []):
+            new_items.append(_ack_item(f, new))
+        elif f == "anyone_hurt":
+            updated_items.append(_ack_item(f, new))
+        elif f == "third_party" and new in ("Yes", "No"):
+            updated_items.append(_ack_item(f, new))
+        else:
+            updated_items.append(
+                f"{FIELD_LABELS[f].lower()} changed to "
+                f"{', '.join(new) if isinstance(new, list) else new}")
+    if not new_items and not updated_items and extracted:
+        # Same value repeated: still acknowledge what was heard.
+        for f in ACK_ORDER:
+            if f in extracted and claim.fields.get(f) not in (None, "", []):
+                new_items.append(_ack_item(f, claim.fields[f]))
+    sentences = []
+    if "resumed" in notes:
+        sentences.append("Glad you are safe.")
+    if new_items == ["no one is hurt"] and not updated_items:
+        sentences.append("Understood, no one is hurt.")
+    elif new_items:
+        sentences.append(f"Got it — {'; '.join(new_items)}.")
+    if updated_items:
+        sentences.append(f"Updated — {'; '.join(updated_items)}.")
+    for f in ("policy_number", "vehicle_number"):
+        if f"{f}_confirmed" in notes:
+            sentences.append(f"Thank you — {FIELD_LABELS[f].lower()} confirmed.")
+    if "vehicle_number_rejected_format" in notes and not new_items:
+        sentences.append("Sorry, that does not look like a valid vehicle "
+                         "registration number.")
+    if "policy_number_rejected_format" in notes and not new_items:
+        sentences.append("Sorry, that does not look like a valid policy number.")
+    if not sentences:
+        sentences.append("Sorry, I didn't catch that.")
+    return " ".join(sentences)
+
+
 # --- Regex fallback extraction (demo mode / LLM unavailable) -----------------
 PLATE_IN_TEXT = re.compile(
     r"\b([A-Za-z]{2})[\s-]?(\d{1,2})[\s-]?([A-Za-z]{1,3})[\s-]?(\d{3,4})\b")

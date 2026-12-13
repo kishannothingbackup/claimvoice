@@ -16,7 +16,7 @@ from pydantic import BaseModel
 load_dotenv()
 
 from . import gnani  # noqa: E402  (after load_dotenv so key is picked up)
-from .claim import Claim, apply_extraction, regex_extract  # noqa: E402
+from .claim import Claim, acknowledgement, apply_extraction, regex_extract  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 app = FastAPI(title="ClaimVoice — Gnani PS2")
@@ -30,8 +30,10 @@ def get_claim(session_id: str) -> Claim:
 
 
 def turn_response(claim: Claim, transcript: str, notes: list[str],
-                  detected_language: str | None = None) -> dict:
-    prompt = claim.next_prompt()
+                  detected_language: str | None = None,
+                  ack: str = "") -> dict:
+    # Acknowledge what was understood before asking the next question.
+    prompt = f"{ack} {claim.next_prompt()}" if ack else claim.next_prompt()
     ready = (not claim.missing() and not claim.unconfirmed_ids()
              and not claim.paused_for_injury and not claim.completed)
     return {
@@ -128,8 +130,11 @@ def process_utterance(claim: Claim, text: str,
             extracted = regex_extract(text, pending_field)  # never dead-end
     else:
         extracted = regex_extract(text, pending_field)
+    before = {k: (list(v) if isinstance(v, list) else v)
+              for k, v in claim.fields.items()}
     notes = apply_extraction(claim, extracted, text, pending_field)
-    return turn_response(claim, text, notes, detected_language)
+    ack = acknowledgement(before, claim, notes, extracted)
+    return turn_response(claim, text, notes, detected_language, ack)
 
 
 class TTSRequest(BaseModel):

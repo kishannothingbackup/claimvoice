@@ -3,9 +3,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.claim import (Claim, apply_extraction, detect_injury,
+from app.claim import (Claim, acknowledgement, apply_extraction, detect_injury,
                        normalize_policy_number, normalize_vehicle_number,
                        regex_extract, spell_out, spoken_to_alnum)
+
+
+def ack_for(c, extracted, text, pending=None):
+    before = {k: (list(v) if isinstance(v, list) else v)
+              for k, v in c.fields.items()}
+    notes = apply_extraction(c, extracted, text, pending_field=pending)
+    return acknowledgement(before, c, notes, extracted)
 
 
 def test_spoken_plate_english():
@@ -156,3 +163,65 @@ def test_policy_correction_replaces_and_unconfirms():
 def test_regex_bare_policy_answer():
     out = regex_extract("MX456789", pending_field="policy_number")
     assert out == {"policy_number": "MX456789"}
+
+
+def test_ack_no_one_hurt():
+    c = Claim()
+    assert ack_for(c, {"anyone_hurt": False}, "no one is hurt") == \
+        "Understood, no one is hurt."
+
+
+def test_ack_policy_number():
+    c = Claim()
+    c.fields["anyone_hurt"] = False
+    assert ack_for(c, {"vehicle_number": "MX456789"}, "MX456789",
+                   pending="policy_number") == \
+        "Got it — policy number MX456789."
+
+
+def test_ack_multi_field_lists_understood():
+    c = Claim()
+    ack = ack_for(c, {
+        "policy_number": "MX456789", "vehicle_number": "KL07AB1234",
+        "location": "Kaloor, Kochi", "damaged_parts": ["bumper"],
+        "third_party": False, "anyone_hurt": False,
+    }, "full details")
+    assert ack.startswith("Got it — ")
+    for item in ("no one is hurt", "policy number MX456789",
+                 "vehicle number KL 07 AB 1234", "location: Kaloor, Kochi",
+                 "damaged parts: bumper", "no third party was involved"):
+        assert item in ack
+
+
+def test_ack_correction_says_updated():
+    c = Claim()
+    apply_extraction(c, {"vehicle_number": "KA 05 MX 4321"}, "vehicle")
+    ack = ack_for(c, {"vehicle_number": "KA 05 MK 4321"}, "nahi, MK")
+    assert ack == "Updated — vehicle number changed to KA 05 MK 4321."
+
+
+def test_ack_confirmation_thanked():
+    c = Claim()
+    apply_extraction(c, {
+        "policy_number": "POL123456", "vehicle_number": "KA05MX4321",
+        "incident_datetime": "today 9:40 pm", "location": "MG Road",
+        "damaged_parts": ["mudguard"], "third_party": "No",
+        "anyone_hurt": False,
+    }, "full details")
+    assert ack_for(c, {}, "correct") == \
+        "Thank you — policy number confirmed."
+
+
+def test_ack_nothing_understood_and_rejected_format():
+    c = Claim()
+    assert ack_for(c, {}, "hmm") == "Sorry, I didn't catch that."
+    c.fields["policy_number"] = "POL123456"
+    ack = ack_for(c, {"vehicle_number": "MX456789"}, "MX456789",
+                  pending="vehicle_number")
+    assert "does not look like a valid vehicle" in ack
+
+
+def test_ack_injury_pause_unchanged():
+    c = Claim()
+    assert ack_for(c, {}, "passenger is hurt and bleeding") == ""
+    assert "112" in c.next_prompt()
