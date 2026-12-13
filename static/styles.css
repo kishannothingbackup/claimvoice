@@ -246,3 +246,10 @@ body.high-contrast .hf-card-sub{color:#1F2E28}
 .sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
 .hf-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:2px 4px;flex-wrap:nowrap}
 .hf-row .hf-card-title{white-space:nowrap;flex:none}
+
+/* Voice screen balance: large mic, sticky type bar */
+.voice-dock{margin-top:16px}
+#screen-voice .mic-primary{width:96px;height:96px;min-width:96px;min-height:96px;flex:none;border-radius:999px}
+#screen-voice #micIcon{font-size:42px}
+.type-bar{position:sticky;bottom:0;display:flex;align-items:center;gap:8px;width:100%;padding:10px 0 calc(10px + env(safe-area-inset-bottom));background:var(--cv-bg)}
+.type-bar input{flex:1;min-width:0}

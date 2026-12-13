@@ -24,7 +24,7 @@
   <link rel="stylesheet" href="/static/tailwind.css?v=2">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700&family=Source+Code+Pro:wght@500;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
-  <link rel="stylesheet" href="/static/styles.css?v=5">
+  <link rel="stylesheet" href="/static/styles.css?v=6">
 </head>
 <body class="bg-ivory text-charcoal font-body antialiased selection:bg-sage-soft selection:text-forest">
   <main aria-label="DHWANI motor insurance voice claim assistant">
@@ -491,7 +491,7 @@
     </section>
 
     <!-- Main Assistant Prompt & Transcript -->
-    <div class="flex-1 flex flex-col gap-3.5 pb-4">
+    <div class="flex flex-col gap-3 pb-2">
       <!-- Captured Context Pill -->
       <div id="capturedContextPill" hidden class="flex items-center gap-2 px-4 py-2 rounded-2xl bg-sage-soft border border-[#CBE0D5] text-forest">
         <span class="material-symbols-outlined filled text-[17px] text-emerald shrink-0" aria-hidden="true">check_circle</span>
@@ -558,7 +558,7 @@
     </div>
 
     <!-- Primary Central Microphone Dock -->
-    <div class="pt-4 pb-2 border-t border-hairline flex flex-col items-center gap-3.5">
+    <div class="voice-dock pt-4 border-t border-hairline flex flex-col items-center gap-3">
       <!-- Animated Waveform -->
       <div id="waveformContainer" hidden class="flex items-center justify-center gap-1.5 h-7" aria-hidden="true">
         <span class="wave-bar w-1.5 h-4 rounded-full bg-emerald" style="animation-delay: 0ms;"></span>
@@ -570,7 +570,7 @@
       </div>
 
       <!-- Prominent Forest-Green Push-to-Talk Mic Button -->
-      <button id="micPrimaryBtn" type="button" aria-label="Tap and hold to speak" class="ptt-btn w-24 h-24 rounded-full bg-forest text-white flex items-center justify-center shadow-[0_10px_28px_rgba(15,61,46,0.28)] transition-all hover:bg-forest-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">
+      <button id="micPrimaryBtn" type="button" aria-label="Tap and hold to speak" class="ptt-btn mic-primary w-24 h-24 rounded-full bg-forest text-white flex items-center justify-center shadow-[0_10px_28px_rgba(15,61,46,0.28)] transition-all hover:bg-forest-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">
         <span id="micIcon" class="material-symbols-outlined text-[40px]" aria-hidden="true">mic</span>
       </button>
 
@@ -592,15 +592,9 @@
         </button>
       </div>
 
-      <!-- Collapsible / Always-Ready Typed Fallback Bar -->
-      <div class="w-full flex flex-col gap-2.5">
-        <div class="flex items-center justify-center px-1">
-          <button id="toggleTypedFallbackBtn" type="button" aria-expanded="false" class="text-[12.5px] font-semibold text-forest underline underline-offset-2">
-            Type instead
-          </button>
-        </div>
-
-        <div id="voiceTypedRow" hidden class="flex items-center gap-2 w-full">
+      <!-- Always-visible typed answer bar -->
+      <div class="w-full">
+        <div id="voiceTypedRow" class="type-bar">
           <input type="text" id="voiceTypedInput" placeholder="Type your answer here..." autocomplete="off" class="flex-1 min-w-0 h-12 px-4 rounded-full bg-white border border-hairline-strong text-[14.5px] text-charcoal focus:border-emerald focus:ring-1 focus:ring-emerald">
           <button id="voiceTypedSend" type="button" class="cv-btn-primary h-12 px-5 text-[14px] font-semibold disabled:opacity-50">
             Send
@@ -951,6 +945,6 @@
   </main>
 
   <footer class="max-w-[460px] md:max-w-[540px] mx-auto px-5 pb-6 text-center text-[12px] text-slate-muted">DHWANI · Speak · Claim · Drive Safe · Synthetic demo data only · <a href="/privacy" class="underline font-medium">Privacy</a> · <a href="/demo" class="underline font-medium">Judge Demo</a></footer>
-  <script src="/static/app.js?v=12"></script>
+  <script src="/static/app.js?v=13"></script>
 </body>
 </html>
