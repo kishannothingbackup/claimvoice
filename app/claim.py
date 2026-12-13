@@ -115,10 +115,10 @@ DIGIT_WORDS = {
     "double": None,  # handled specially
 }
 LETTER_WORDS = {
-    "ay": "A", "bee": "B", "cee": "C", "dee": "D", "ee": "E", "ef": "F",
-    "gee": "G", "aitch": "H", "eye": "I", "jay": "J", "kay": "K", "el": "L",
-    "em": "M", "en": "N", "pee": "P", "cue": "Q", "queue": "Q", "ar": "R",
-    "ess": "S", "tee": "T", "you": "U", "vee": "V", "doubleyou": "W",
+    "ay": "A", "bee": "B", "cee": "C", "see": "C", "dee": "D", "ee": "E", "ef": "F",
+    "gee": "G", "jee": "G", "aitch": "H", "eye": "I", "jay": "J", "kay": "K", "el": "L",
+    "em": "M", "en": "N", "pee": "P", "cue": "Q", "queue": "Q", "ar": "R", "aar": "R",
+    "ess": "S", "es": "S", "tee": "T", "you": "U", "vee": "V", "doubleyou": "W",
     "ex": "X", "why": "Y", "zee": "Z", "zed": "Z",
 }
 # Ordinary conversational English/Indic words that must never fold into IDs.
@@ -178,6 +178,7 @@ def spoken_to_alnum(text: str) -> str:
     # Only allow homophone digit words ("for", "to", "now", "oh", "won") when the
     # utterance is short/ID-like and contains no prose words.
     allow_homophones = not any(tok in NON_ID_PROSE_WORDS for tok in tokens)
+    id_context = any(tok in STRICT_DIGIT_WORDS or tok.isdigit() for tok in tokens)
     out: list[str] = []
     i = 0
     while i < len(tokens):
@@ -193,7 +194,8 @@ def spoken_to_alnum(text: str) -> str:
             out.append(STRICT_DIGIT_WORDS[tok])
         elif allow_homophones and tok in HOMOPHONE_DIGIT_WORDS:
             out.append(HOMOPHONE_DIGIT_WORDS[tok])
-        elif tok in LETTER_WORDS and (allow_homophones or tok not in ("you", "why", "eye")):
+        elif tok in LETTER_WORDS and (allow_homophones or id_context
+                                        or tok not in ("you", "why", "eye")):
             out.append(LETTER_WORDS[tok])
         elif len(tok) == 1:
             out.append(tok.upper())
@@ -697,7 +699,7 @@ DONT_KNOW_RE = re.compile(
     r"|\bno\s+idea\b|\bforgot\b|\bforgotten\b|\blost\s+(it|the|my)\b"
     r"|yaad\s+nahi|pata\s+nahi|nahi\s+pata|maloom\s+nahi|nahi\s+hai|"
     r"mere\s+paas\s+nahi|bhool\s+gaya|bhool\s+gayi|याद नहीं|पता नहीं|नहीं है"
-    r"|ariyilla|ariyathilla|kayyil\s+illa|kittiyilla|അറിയില്ല|കൈയ്യിലില്ല"
+    r"|ormayilla|ariyilla|ariyathilla|kayyil\s+illa|kittiyilla|അറിയില്ല|കൈയ്യിലില്ല"
     r"|theriyadhu|theriyala|gottilla|teliyadu|jani\s+na|माहित नाही",
     re.I,
 )
@@ -744,7 +746,7 @@ INTENT_PATTERNS: list[tuple[str, re.Pattern]] = [
         r"\b(start over|start again|restart|reset|new claim|"
         r"from (the )?beginning|shuru se)\b", re.I)),
     ("cancel", re.compile(
-        r"^\s*cancel(\s+(the\s+)?(claim|this|it))?\s*$"
+        r"^\s*cancel(\s+(the\s+|this\s+)?(claim|this|it))?\s*$"
         r"|\bcancel (my|the) claim\b|\bstop (the )?claim\b", re.I)),
     ("go_back", re.compile(
         r"\b(go back|previous question|last question|back one|"
@@ -1136,7 +1138,7 @@ def partial_id_candidate(text: str, pending_field: str | None) -> str | None:
 
 # --- Deterministic-first extraction ------------------------------------------
 PLATE_IN_TEXT = re.compile(
-    r"\b([A-Za-z]{2})[\s-]?(\d{1,2})[\s-]?([A-Za-z]{1,3})[\s-]?(\d{3,4})\b")
+    r"\b([A-Za-z]{2})[\s-]*(\d{1,2})[\s-]*([A-Za-z](?:[\s-]?[A-Za-z]){0,2})[\s-]*(\d{1,4})\b")
 TIME_RE = re.compile(r"\b(\d{1,2})[:.](\d{2})\s*(am|pm|baje)?\b", re.I)
 PART_WORDS = ["mudguard", "bumper", "headlight", "taillight", "tail light",
               "mirror", "door", "bonnet", "windshield", "tyre", "wheel",
@@ -1343,9 +1345,14 @@ def deterministic_extract(text: str,
         or CLARIFICATION_QUESTION_RE.search(t)
     )
     # Vehicle plate, written or spoken.
-    m = PLATE_IN_TEXT.search(t)
+    plate_matches = list(PLATE_IN_TEXT.finditer(t))
+    m = None
+    if plate_matches:
+        cue = re.search(r"\b(vehicle|gaadi|vandi|registration|plate)\b", t, re.I)
+        after_cue = [x for x in plate_matches if cue and x.start() > cue.start()]
+        m = (after_cue or plate_matches)[-1] if cue else plate_matches[0]
     if m:
-        out["vehicle_number"] = "".join(m.groups())
+        out["vehicle_number"] = "".join(m.groups()).replace(" ", "").replace("-", "")
     elif not is_prose_guard and (
         pending_field == "vehicle_number" or VEHICLE_MENTION.search(t)
         or len(low.split()) <= 8
@@ -1356,21 +1363,32 @@ def deterministic_extract(text: str,
             out["vehicle_number"] = m2.group(0)
     # Policy number, labelled.
     pm = re.search(
-        r"policy(?: number| no\.?)?\s*(?:is|hai|expired)?\s*[:#,]?\s*"
-        r"([A-Za-z0-9][A-Za-z0-9\s,-]{5,24})", t, re.I)
+        r"policy(?: number| no\.?)?\s*(?:is|hai|expired)?\s*[:#,]?\s*(.+)$", t, re.I)
     if pm and not CLARIFICATION_QUESTION_RE.search(t):
-        raw_pol_seg = pm.group(1)
-        if not _looks_like_prose(raw_pol_seg):
-            cand = spoken_to_alnum(raw_pol_seg)
-            if normalize_policy_number(cand)[1]:
-                out["policy_number"] = cand
+        raw_pol_seg = re.split(
+            r",|\band\b|\bvehicle\b|\bgaadi\b|\bregistration\b",
+            pm.group(1), flags=re.I)[0]
+        # Keep only ID-like tokens (spoken digits/letters, alnum chunks).
+        id_tokens = []
+        for tok in re.findall(r"[A-Za-z0-9]+", raw_pol_seg.lower()):
+            if (tok in STRICT_DIGIT_WORDS or tok in LETTER_WORDS
+                    or tok.isdigit() or len(tok) == 1
+                    or (any(c.isdigit() for c in tok) and tok.isalnum())):
+                id_tokens.append(tok)
+            elif id_tokens:
+                break
+        cand = spoken_to_alnum(" ".join(id_tokens))
+        if normalize_policy_number(cand)[1]:
+            out["policy_number"] = cand
     # Bare ID answer: pending question decides, else format decides.
     dt_early = _deterministic_datetime(text, pending_field)
     if "policy_number" not in out and "vehicle_number" not in out \
             and not dt_early and pending_field != "incident_datetime":
         candidate = bare_id_candidate(text)
         if candidate:
-            if normalize_vehicle_number(candidate)[1]:
+            if pending_field == "policy_number" and normalize_policy_number(candidate)[1]:
+                out["policy_number"] = candidate
+            elif normalize_vehicle_number(candidate)[1]:
                 out["vehicle_number"] = candidate
             elif normalize_policy_number(candidate)[1]:
                 out["policy_number"] = candidate
@@ -1381,7 +1399,7 @@ def deterministic_extract(text: str,
     if parts:
         out["damaged_parts"] = parts
     # Injury / yes-no, deterministically.
-    if re.search(r"\b(no one|nobody|no-one|koi nahi|not hurt|no injury|"
+    if re.search(r"\b(no one|nobody|no-one|koi nahi|not hurt|no injury|parikkilla|parikk onnum illa|"
                  r"no one is hurt|sab theek|everyone is (fine|ok|safe))\b",
                  low) or (re.search(r"hurt|injur|chot|theek", low)
                           and re.search(r"\b(nahi|nahin|not|no)\b", low)):
@@ -1391,6 +1409,8 @@ def deterministic_extract(text: str,
         out["anyone_hurt"] = False
     elif pending_field == "anyone_hurt" and YES_RE.search(low) \
             and len(low.split()) <= 3:
+        out["anyone_hurt"] = True
+    elif detect_injury(text) and not NEGATION.search(low):
         out["anyone_hurt"] = True
     # Third party yes/no.
     if re.search(r"\b(no other (vehicle|car|person)|no third party|"
@@ -1411,7 +1431,7 @@ def regex_extract(text: str, pending_field: str | None = None) -> dict:
     """Demo-mode / Evon-unavailable fallback: deterministic + location cue."""
     out = deterministic_extract(text, pending_field)
     if "location" not in out:
-        m = re.search(r"\b(?:at|near|in)\s+([A-Z][a-z]+(?:\s+(?:[A-Z][a-z]+|signal|road|junction|toll|bridge)){0,3})",
+        m = re.search(r"\b(?:at|near|in)\s+((?:[A-Z]{2,}|[A-Z][a-z]+)(?:\s+(?:[A-Z]{2,}|[A-Z][a-z]+|signal|road|junction|toll|bridge|Road|Signal|Junction|Toll|Bridge)){0,3})",
                       text)
         if m and m.group(1).lower() not in ("the", "a"):
             out["location"] = m.group(1)

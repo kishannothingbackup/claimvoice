@@ -1,0 +1,1074 @@
+{"utterance": "the mudguard is broken", "language": "en", "expected": {"damaged_parts": ["mudguard"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "my policy is PL593085 and vehicle number RJ 53 B 5872", "language": "en", "expected": {"policy_number": "PL593085", "vehicle_number": "RJ53B5872"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "today around eight  aam", "language": "en", "expected": {"incident_datetime": "today around 8:00 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "around 9:30", "language": "en", "expected": {"incident_datetime": "around 9:30"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "the side mirror is broken", "language": "en", "expected": {"damaged_parts": ["mirror"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "wrong, vehicle number is KL 39 P 9632", "language": "en", "expected": {"vehicle_number": "KL39P9632"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "why do you need this", "language": "en", "expected": {"intent": "why"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "nobody was hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "door damaged near Baner road", "language": "en", "expected": {"damaged_parts": ["door"], "location": "Baner road"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "registration number w bee two seven why dee five two one zero", "language": "en", "expected": {"vehicle_number": "WB27YD5210"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "sab theek hai", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "nahi", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "MK1484156", "language": "en", "expected": {"policy_number": "MK1484156"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "my policy number is MK88335887", "language": "en", "expected": {"policy_number": "MK88335887"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "vandi number UP 55 BR 8015", "language": "ml", "expected": {"vehicle_number": "UP55BR8015"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "policy AX19504861, vehicle DL 95 HD 8959", "language": "en", "expected": {"policy_number": "AX19504861", "vehicle_number": "DL95HD8959"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "TN 89 UL 1614", "language": "en", "expected": {"vehicle_number": "TN89UL1614"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "policy number MX6722507, gaadi number GJ 98 R 1576", "language": "hinglish", "expected": {"policy_number": "MX6722507", "vehicle_number": "GJ98R1576"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "policy number QR3566220, gaadi number TS 47 L 2702", "language": "hinglish", "expected": {"policy_number": "QR3566220", "vehicle_number": "TS47L2702"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "policy number pee el six nine six five eight zero six", "language": "en", "expected": {"policy_number": "PL6965806"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "IN0313027", "language": "en", "expected": {"policy_number": "IN0313027"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "yes", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "signal pe peeche se car ne maara, mudguard toot gaya, around 10:40", "language": "hinglish", "expected": {"damaged_parts": ["mudguard"], "incident_datetime": "around 10:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "my policy number is IN92948040", "language": "en", "expected": {"policy_number": "IN92948040"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "policy MX00730621, vehicle GJ 03 L 9213", "language": "en", "expected": {"policy_number": "MX00730621", "vehicle_number": "GJ03L9213"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "signal pe peeche se car ne maara, front bumper toot gaya, around 10:40", "language": "hinglish", "expected": {"damaged_parts": ["bumper"], "incident_datetime": "around 10:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "signal pe car ne maara, front bumper toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["bumper"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "third party was involved", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "ente policy number i en aaru poojyam ettu anju poojyam poojyam onnu ettu", "language": "ml", "expected": {"policy_number": "IN60850018"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "gaadi ka number hai WB 26 D 2885", "language": "hi", "expected": {"vehicle_number": "WB26D2885"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "nahi, policy number MX6228175 hai", "language": "hinglish", "expected": {"policy_number": "MX6228175"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "i dont remember", "language": "en", "expected": {"intent": "dont_know"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "nahi, policy number PL47331603 hai", "language": "hinglish", "expected": {"policy_number": "PL47331603"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "policy number i en two eight six zero four seven", "language": "en", "expected": {"policy_number": "IN286047"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "signal pe peeche se car ne maara, tail light toot gaya, around 6:40", "language": "hinglish", "expected": {"damaged_parts": ["tail light"], "incident_datetime": "around 6:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "koi nahi ghayal hua", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "vandi number MH 85 G 1937", "language": "ml", "expected": {"vehicle_number": "MH85G1937"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "around 11:30", "language": "en", "expected": {"incident_datetime": "around 11:30"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "policy number em ex eight one seven three three two five two", "language": "en", "expected": {"policy_number": "MX81733252"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "policy number em kay four seven five three zero zero", "language": "en", "expected": {"policy_number": "MK475300"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "nobody was hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "ente policy number q aar onnu poojyam poojyam onnu poojyam anju", "language": "ml", "expected": {"policy_number": "QR100105"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "mera policy number hai em ex saat ek aath chhe ek chhe", "language": "hi", "expected": {"policy_number": "MX718616"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "this morning at nine forty five", "language": "en", "expected": {"incident_datetime": "this morning 9:45 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "koi aur nahi tha", "language": "hi", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "signal pe peeche se car ne maara, tail light toot gaya, around 8:40", "language": "hinglish", "expected": {"damaged_parts": ["tail light"], "incident_datetime": "around 8:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "IN71353377", "language": "en", "expected": {"policy_number": "IN71353377"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "vandi number TN 40 ME 6052", "language": "ml", "expected": {"vehicle_number": "TN40ME6052"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "RJ 52 T 9553", "language": "en", "expected": {"vehicle_number": "RJ52T9553"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "the mudguard is broken", "language": "en", "expected": {"damaged_parts": ["mudguard"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "yesterday at 9:45 pm", "language": "en", "expected": {"incident_datetime": "yesterday 9:45 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "mera policy number hai em kay teen aath do shunya do do", "language": "hi", "expected": {"policy_number": "MK382022"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "no", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "policy number q aar nine zero seven three zero two one nine", "language": "en", "expected": {"policy_number": "QR90730219"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "nahi, policy number IN27724633 hai", "language": "hinglish", "expected": {"policy_number": "IN27724633"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "wrong, vehicle number is TS 55 YZ 4335", "language": "en", "expected": {"vehicle_number": "TS55YZ4335"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "vehicle number is TN 53 UC 7343", "language": "en", "expected": {"vehicle_number": "TN53UC7343"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "vandi number RJ 93 VG 3648", "language": "ml", "expected": {"vehicle_number": "RJ93VG3648"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "no", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "yesterday at 8:45 pm", "language": "en", "expected": {"incident_datetime": "yesterday 8:45 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "policy IN77262338, vehicle TS 65 KS 5049", "language": "en", "expected": {"policy_number": "IN77262338", "vehicle_number": "TS65KS5049"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "vandi number WB 77 ZF 9055", "language": "ml", "expected": {"vehicle_number": "WB77ZF9055"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "tyre damaged near Anna Nagar signal", "language": "en", "expected": {"damaged_parts": ["tyre"], "location": "Anna Nagar signal"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "signal pe peeche se car ne maara, mudguard toot gaya, around 10:40", "language": "hinglish", "expected": {"damaged_parts": ["mudguard"], "incident_datetime": "around 10:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "wrong, vehicle number is KL 44 XS 6363", "language": "en", "expected": {"vehicle_number": "KL44XS6363"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "registration number em pee five nine aitch aitch eight zero five zero", "language": "en", "expected": {"vehicle_number": "MP59HH8050"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "aarkkum parikkilla", "language": "ml", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "tyre damaged near Anna Nagar signal", "language": "en", "expected": {"damaged_parts": ["tyre"], "location": "Anna Nagar signal"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "around 7:45", "language": "en", "expected": {"incident_datetime": "around 7:45"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "the tail light is broken", "language": "en", "expected": {"damaged_parts": ["tail light"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "nahi, policy number PL11946469 hai", "language": "hinglish", "expected": {"policy_number": "PL11946469"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "signal pe peeche se car ne maara, side mirror toot gaya, around 11:40", "language": "hinglish", "expected": {"damaged_parts": ["mirror"], "incident_datetime": "around 11:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "mera policy number hai q aar ek teen chaar chhe paanch ek nau", "language": "hi", "expected": {"policy_number": "QR1346519"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "mera policy number hai i en teen chhe chaar shunya nau saat chhe", "language": "hi", "expected": {"policy_number": "IN3640976"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "registration number tee en seven five dee seven three two two", "language": "en", "expected": {"vehicle_number": "TN75D7322"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "everyone is fine", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "policy number i en nine nine two nine one seven", "language": "en", "expected": {"policy_number": "IN992917"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "registration number dee el zero six en dee three six six eight", "language": "en", "expected": {"vehicle_number": "DL06ND3668"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "vandi number TS 74 KR 1024", "language": "ml", "expected": {"vehicle_number": "TS74KR1024"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "another car hit us from behind", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "signal pe peeche se car ne maara, bonnet toot gaya, around 10:40", "language": "hinglish", "expected": {"damaged_parts": ["bonnet"], "incident_datetime": "around 10:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "windshield damaged near Silk Board junction", "language": "en", "expected": {"damaged_parts": ["windshield"], "location": "Silk Board junction"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "my policy number is IN5642216", "language": "en", "expected": {"policy_number": "IN5642216"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "nobody was hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "no one is hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "policy number ay ex nine six eight two two six three eight", "language": "en", "expected": {"policy_number": "AX96822638"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "around 11:15", "language": "en", "expected": {"incident_datetime": "around 11:15"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "side mirror damaged near Salt Lake junction", "language": "en", "expected": {"damaged_parts": ["mirror"], "location": "Salt Lake junction"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "gaadi ka number hai AP 17 S 4971", "language": "hi", "expected": {"vehicle_number": "AP17S4971"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "vandi number DL 28 L 4420", "language": "ml", "expected": {"vehicle_number": "DL28L4420"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "policy AX5940287, vehicle TN 70 VY 6111", "language": "en", "expected": {"policy_number": "AX5940287", "vehicle_number": "TN70VY6111"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "policy number em ex eight three one seven one four six", "language": "en", "expected": {"policy_number": "MX8317146"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "my policy is AX698747 and vehicle number MP 75 JD 2849", "language": "en", "expected": {"policy_number": "AX698747", "vehicle_number": "MP75JD2849"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "skip for now", "language": "en", "expected": {"intent": "skip"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "registration number aar j four five ef tee four five six", "language": "en", "expected": {"vehicle_number": "RJ45FT456"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "signal pe peeche se car ne maara, mudguard toot gaya, around 7:40", "language": "hinglish", "expected": {"damaged_parts": ["mudguard"], "incident_datetime": "around 7:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "mera policy number hai i en do paanch ek ek do chhe chaar", "language": "hi", "expected": {"policy_number": "IN2511264"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "signal pe peeche se car ne maara, tail light toot gaya, around 9:40", "language": "hinglish", "expected": {"damaged_parts": ["tail light"], "incident_datetime": "around 9:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "side mirror damaged near Kaloor signal", "language": "en", "expected": {"damaged_parts": ["mirror"], "location": "Kaloor signal"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "vehicle number is RJ 76 BL 4200", "language": "en", "expected": {"vehicle_number": "RJ76BL4200"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "another car hit us from behind", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "today around six thirty aam", "language": "en", "expected": {"incident_datetime": "today around 6:30 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "another car hit us from behind", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "nahi, policy number MK97354144 hai", "language": "hinglish", "expected": {"policy_number": "MK97354144"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "headlight damaged near Salt Lake junction", "language": "en", "expected": {"damaged_parts": ["headlight"], "location": "Salt Lake junction"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "gaadi ka number hai TN 89 C 1775", "language": "hi", "expected": {"vehicle_number": "TN89C1775"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "this morning at seven forty five", "language": "en", "expected": {"incident_datetime": "this morning 7:45 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "policy number MX194735, gaadi number MP 17  S882", "language": "hinglish", "expected": {"policy_number": "MX194735", "vehicle_number": "MP17S882"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "signal pe peeche se car ne maara, headlight toot gaya, around 9:40", "language": "hinglish", "expected": {"damaged_parts": ["headlight"], "incident_datetime": "around 9:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "policy number MX614792, gaadi number AP 64 A N668", "language": "hinglish", "expected": {"policy_number": "MX614792", "vehicle_number": "AP64AN668"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "IN76428524", "language": "en", "expected": {"policy_number": "IN76428524"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "another car hit us from behind", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "RJ 23 R 2440", "language": "en", "expected": {"vehicle_number": "RJ23R2440"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "signal pe peeche se car ne maara, door toot gaya, around 6:40", "language": "hinglish", "expected": {"damaged_parts": ["door"], "incident_datetime": "around 6:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "the side mirror is broken", "language": "en", "expected": {"damaged_parts": ["mirror"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "signal pe peeche se car ne maara, tail light toot gaya, around 8:40", "language": "hinglish", "expected": {"damaged_parts": ["tail light"], "incident_datetime": "around 8:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "my policy number is PL005350", "language": "en", "expected": {"policy_number": "PL005350"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "policy IN104361, vehicle WB 06 FB 2331", "language": "en", "expected": {"policy_number": "IN104361", "vehicle_number": "WB06FB2331"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "PL58069555", "language": "en", "expected": {"policy_number": "PL58069555"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "around 7:00", "language": "en", "expected": {"incident_datetime": "around 7:00"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "ente policy number q aar aaru moonnu ettu onnu ettu poojyam", "language": "ml", "expected": {"policy_number": "QR638180"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "vandi number DL 13 VV 8911", "language": "ml", "expected": {"vehicle_number": "DL13VV8911"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "TS 34 K 3699", "language": "en", "expected": {"vehicle_number": "TS34K3699"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "wrong, vehicle number is RJ 29 RK 1025", "language": "en", "expected": {"vehicle_number": "RJ29RK1025"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "around 8:45", "language": "en", "expected": {"incident_datetime": "around 8:45"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "baad mein bataunga", "language": "hi", "expected": {"intent": "skip"}, "pending_field": "incident_datetime", "category": "edge_intent"}
+{"utterance": "mera policy number hai ay ex saat aath shunya do chaar aath ek", "language": "hi", "expected": {"policy_number": "AX7802481"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "bonnet damaged near Baner road", "language": "en", "expected": {"damaged_parts": ["bonnet"], "location": "Baner road"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "i dont remember", "language": "en", "expected": {"intent": "dont_know"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "mera policy number hai pee el aath aath chhe nau ek paanch teen chaar", "language": "hi", "expected": {"policy_number": "PL88691534"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "yes my friend is hurt", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "signal pe car ne maara, door toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["door"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "no", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "aarkkum parikkilla", "language": "ml", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "single vehicle, hit a divider", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "my policy number is QR3705809", "language": "en", "expected": {"policy_number": "QR3705809"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "please repeat that", "language": "en", "expected": {"intent": "repeat"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "my policy is QR89671566 and vehicle number KL 38 M 5817", "language": "en", "expected": {"policy_number": "QR89671566", "vehicle_number": "KL38M5817"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "signal pe peeche se car ne maara, tyre toot gaya, around 11:40", "language": "hinglish", "expected": {"damaged_parts": ["tyre"], "incident_datetime": "around 11:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "today around eleven  aam", "language": "en", "expected": {"incident_datetime": "today around 11:00 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "PL459805", "language": "en", "expected": {"policy_number": "PL459805"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "yesterday at 7:15 pm", "language": "en", "expected": {"incident_datetime": "yesterday 7:15 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "this morning at eleven fifteen", "language": "en", "expected": {"incident_datetime": "this morning 11:15 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "vandi number GJ 13 B 6509", "language": "ml", "expected": {"vehicle_number": "GJ13B6509"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "signal pe peeche se car ne maara, windshield toot gaya, around 8:40", "language": "hinglish", "expected": {"damaged_parts": ["windshield"], "incident_datetime": "around 8:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "tyre damaged near Anna Nagar signal", "language": "en", "expected": {"damaged_parts": ["tyre"], "location": "Anna Nagar signal"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "vandi number RJ 46 E H913", "language": "ml", "expected": {"vehicle_number": "RJ46EH913"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "signal pe peeche se car ne maara, side mirror toot gaya, around 8:40", "language": "hinglish", "expected": {"damaged_parts": ["mirror"], "incident_datetime": "around 8:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "policy MK9674907, vehicle TS 06 N 7073", "language": "en", "expected": {"policy_number": "MK9674907", "vehicle_number": "TS06N7073"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "around 6:30", "language": "en", "expected": {"incident_datetime": "around 6:30"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "policy PL6964925, vehicle TS 78 R 6568", "language": "en", "expected": {"policy_number": "PL6964925", "vehicle_number": "TS78R6568"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "nahi, policy number MX68084619 hai", "language": "hinglish", "expected": {"policy_number": "MX68084619"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "policy MX155763, vehicle UP 51 J 5230", "language": "en", "expected": {"policy_number": "MX155763", "vehicle_number": "UP51J5230"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "start over", "language": "en", "expected": {"intent": "start_over"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "koi nahi ghayal hua", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "MK82630545", "language": "en", "expected": {"policy_number": "MK82630545"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "gaadi ka number hai WB 51 S 1047", "language": "hi", "expected": {"vehicle_number": "WB51S1047"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "help me", "language": "en", "expected": {"intent": "help"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "vehicle number is GJ 15 H 4988", "language": "en", "expected": {"vehicle_number": "GJ15H4988"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "around 9:00", "language": "en", "expected": {"incident_datetime": "around 9:00"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "help me", "language": "en", "expected": {"intent": "help"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "this morning at eleven thirty", "language": "en", "expected": {"incident_datetime": "this morning 11:30 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "please repeat that", "language": "en", "expected": {"intent": "repeat"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "mera policy number hai ay ex chhe chhe do saat ek nau", "language": "hi", "expected": {"policy_number": "AX662719"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "policy QR624096, vehicle RJ 45 VA 3174", "language": "en", "expected": {"policy_number": "QR624096", "vehicle_number": "RJ45VA3174"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "koi aur nahi tha", "language": "hi", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "policy number MK7167128, gaadi number WB 45 K 1431", "language": "hinglish", "expected": {"policy_number": "MK7167128", "vehicle_number": "WB45K1431"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "signal pe car ne maara, bonnet toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["bonnet"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "headlight damaged near Edappally bridge", "language": "en", "expected": {"damaged_parts": ["headlight"], "location": "Edappally bridge"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "KL 52 Z 5658", "language": "en", "expected": {"vehicle_number": "KL52Z5658"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "nahi, policy number PL923540 hai", "language": "hinglish", "expected": {"policy_number": "PL923540"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "policy number PL58351068, gaadi number WB 42 G B962", "language": "hinglish", "expected": {"policy_number": "PL58351068", "vehicle_number": "WB42GB962"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "cancel this claim", "language": "en", "expected": {"intent": "cancel"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "yes", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "my policy number is MK54824004", "language": "en", "expected": {"policy_number": "MK54824004"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "wrong, vehicle number is TS 57 B 2597", "language": "en", "expected": {"vehicle_number": "TS57B2597"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "no one is hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "door damaged near Aluva bridge", "language": "en", "expected": {"damaged_parts": ["door"], "location": "Aluva bridge"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "policy number IN2173815, gaadi number AP 41 J 7220", "language": "hinglish", "expected": {"policy_number": "IN2173815", "vehicle_number": "AP41J7220"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "third party was involved", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "signal pe peeche se car ne maara, door toot gaya, around 9:40", "language": "hinglish", "expected": {"damaged_parts": ["door"], "incident_datetime": "around 9:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "signal pe peeche se car ne maara, mudguard toot gaya, around 6:40", "language": "hinglish", "expected": {"damaged_parts": ["mudguard"], "incident_datetime": "around 6:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "nahi", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "yesterday at 8:15 pm", "language": "en", "expected": {"incident_datetime": "yesterday 8:15 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "my policy number is PL74213308", "language": "en", "expected": {"policy_number": "PL74213308"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "registration number tee es seven one kay aar one nine seven six", "language": "en", "expected": {"vehicle_number": "TS71KR1976"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "yes my friend is hurt", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "registration number dee el nine seven en zee eight four five six", "language": "en", "expected": {"vehicle_number": "DL97NZ8456"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "vandi number MH 52 A 1445", "language": "ml", "expected": {"vehicle_number": "MH52A1445"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "wrong, vehicle number is KA 89 Z 9157", "language": "en", "expected": {"vehicle_number": "KA89Z9157"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "sab theek hai", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "signal pe peeche se car ne maara, side mirror toot gaya, around 6:40", "language": "hinglish", "expected": {"damaged_parts": ["mirror"], "incident_datetime": "around 6:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "start over", "language": "en", "expected": {"intent": "start_over"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "nahi, policy number QR53392033 hai", "language": "hinglish", "expected": {"policy_number": "QR53392033"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "policy number MX5801531, gaadi number AP 46 YZ 9084", "language": "hinglish", "expected": {"policy_number": "MX5801531", "vehicle_number": "AP46YZ9084"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "nahi, policy number AX3459864 hai", "language": "hinglish", "expected": {"policy_number": "AX3459864"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "around 6:45", "language": "en", "expected": {"incident_datetime": "around 6:45"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "windshield damaged near Baner road", "language": "en", "expected": {"damaged_parts": ["windshield"], "location": "Baner road"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "yes", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "nahi", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "nobody was hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "aarkkum parikkilla", "language": "ml", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "policy number QR48523035, gaadi number GJ 65 UR 3963", "language": "hinglish", "expected": {"policy_number": "QR48523035", "vehicle_number": "GJ65UR3963"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "vehicle number is MP 67 V 9100", "language": "en", "expected": {"vehicle_number": "MP67V9100"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "headlight damaged near Kaloor signal", "language": "en", "expected": {"damaged_parts": ["headlight"], "location": "Kaloor signal"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "vandi number TS 43 NJ 1198", "language": "ml", "expected": {"vehicle_number": "TS43NJ1198"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "registration number dee el five three zee aitch eight six six six", "language": "en", "expected": {"vehicle_number": "DL53ZH8666"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "nahi", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "nahi, policy number QR259428 hai", "language": "hinglish", "expected": {"policy_number": "QR259428"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "yesterday at 9:30 pm", "language": "en", "expected": {"incident_datetime": "yesterday 9:30 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "registration number jee j five nine el eight nine seven one", "language": "en", "expected": {"vehicle_number": "GJ59L8971"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "windshield damaged near Hitech City road", "language": "en", "expected": {"damaged_parts": ["windshield"], "location": "Hitech City road"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "signal pe peeche se car ne maara, headlight toot gaya, around 7:40", "language": "hinglish", "expected": {"damaged_parts": ["headlight"], "incident_datetime": "around 7:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "this morning at eight thirty", "language": "en", "expected": {"incident_datetime": "this morning 8:30 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "policy number AX68657710, gaadi number RJ 68 AA 2126", "language": "hinglish", "expected": {"policy_number": "AX68657710", "vehicle_number": "RJ68AA2126"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "signal pe peeche se car ne maara, headlight toot gaya, around 10:40", "language": "hinglish", "expected": {"damaged_parts": ["headlight"], "incident_datetime": "around 10:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "ente policy number pee el aaru moonnu ettu poojyam onnu onnu", "language": "ml", "expected": {"policy_number": "PL638011"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "baad mein bataunga", "language": "hi", "expected": {"intent": "skip"}, "pending_field": "incident_datetime", "category": "edge_intent"}
+{"utterance": "ente policy number pee el anju onnu ettu ettu poojyam ettu onnu", "language": "ml", "expected": {"policy_number": "PL5188081"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "today around ten forty five aam", "language": "en", "expected": {"incident_datetime": "today around 10:45 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "ente policy number ay ex onpathu ezhu anju ezhu anju onnu onnu", "language": "ml", "expected": {"policy_number": "AX9757511"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "front bumper damaged near Edappally bridge", "language": "en", "expected": {"damaged_parts": ["bumper"], "location": "Edappally bridge"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "enikku ormayilla", "language": "ml", "expected": {"intent": "dont_know"}, "pending_field": "vehicle_number", "category": "edge_intent"}
+{"utterance": "yes", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "this morning at ten thirty", "language": "en", "expected": {"incident_datetime": "this morning 10:30 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "policy PL4275369, vehicle WB 64  C523", "language": "en", "expected": {"policy_number": "PL4275369", "vehicle_number": "WB64C523"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "signal pe peeche se car ne maara, tyre toot gaya, around 10:40", "language": "hinglish", "expected": {"damaged_parts": ["tyre"], "incident_datetime": "around 10:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "gaadi ka number hai MH 99 H 5492", "language": "hi", "expected": {"vehicle_number": "MH99H5492"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "third party was involved", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "yes my friend is hurt", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "today around nine thirty aam", "language": "en", "expected": {"incident_datetime": "today around 9:30 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "MX689846", "language": "en", "expected": {"policy_number": "MX689846"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "policy PL84853918, vehicle DL 85  P115", "language": "en", "expected": {"policy_number": "PL84853918", "vehicle_number": "DL85P115"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "enikku ormayilla", "language": "ml", "expected": {"intent": "dont_know"}, "pending_field": "vehicle_number", "category": "edge_intent"}
+{"utterance": "windshield damaged near MG Road", "language": "en", "expected": {"damaged_parts": ["windshield"], "location": "MG Road"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "nahi", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "vehicle number is RJ 67 K 4234", "language": "en", "expected": {"vehicle_number": "RJ67K4234"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "signal pe peeche se car ne maara, windshield toot gaya, around 11:40", "language": "hinglish", "expected": {"damaged_parts": ["windshield"], "incident_datetime": "around 11:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "vandi number MH 44 KC 7182", "language": "ml", "expected": {"vehicle_number": "MH44KC7182"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "around 8:00", "language": "en", "expected": {"incident_datetime": "around 8:00"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "the tail light is broken", "language": "en", "expected": {"damaged_parts": ["tail light"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "koi aur nahi tha", "language": "hi", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "mera policy number hai em ex shunya teen teen saat shunya chhe", "language": "hi", "expected": {"policy_number": "MX033706"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "wrong, vehicle number is TN 30 DN 4865", "language": "en", "expected": {"vehicle_number": "TN30DN4865"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "koi aur nahi tha", "language": "hi", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "wrong, vehicle number is KL 22 Y 5556", "language": "en", "expected": {"vehicle_number": "KL22Y5556"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "vandi number AP 31 D 7174", "language": "ml", "expected": {"vehicle_number": "AP31D7174"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "signal pe peeche se car ne maara, bonnet toot gaya, around 8:40", "language": "hinglish", "expected": {"damaged_parts": ["bonnet"], "incident_datetime": "around 8:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "third party was involved", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "haan chot lagi hai", "language": "hi", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "help me", "language": "en", "expected": {"intent": "help"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "wrong, vehicle number is GJ 51 VG 1602", "language": "en", "expected": {"vehicle_number": "GJ51VG1602"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "today around six thirty aam", "language": "en", "expected": {"incident_datetime": "today around 6:30 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "the headlight is broken", "language": "en", "expected": {"damaged_parts": ["headlight"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "side mirror damaged near Baner road", "language": "en", "expected": {"damaged_parts": ["mirror"], "location": "Baner road"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "vehicle number is AP 80 FC 8999", "language": "en", "expected": {"vehicle_number": "AP80FC8999"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "my policy is MX5730180 and vehicle number UP 03 D 9403", "language": "en", "expected": {"policy_number": "MX5730180", "vehicle_number": "UP03D9403"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "registration number kay el seven five why ee two eight three one", "language": "en", "expected": {"vehicle_number": "KL75YE2831"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "my policy number is QR6434731", "language": "en", "expected": {"policy_number": "QR6434731"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "i dont remember", "language": "en", "expected": {"intent": "dont_know"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "AP 30 LJ 8668", "language": "en", "expected": {"vehicle_number": "AP30LJ8668"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "vehicle number is WB 47 EA 5587", "language": "en", "expected": {"vehicle_number": "WB47EA5587"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "single vehicle, hit a divider", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "bonnet damaged near Andheri toll", "language": "en", "expected": {"damaged_parts": ["bonnet"], "location": "Andheri toll"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "no", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "policy MK780763, vehicle WB 52 LN 7829", "language": "en", "expected": {"policy_number": "MK780763", "vehicle_number": "WB52LN7829"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "signal pe car ne maara, headlight toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["headlight"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "nahi, policy number MX5004643 hai", "language": "hinglish", "expected": {"policy_number": "MX5004643"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "start over", "language": "en", "expected": {"intent": "start_over"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "the bonnet is broken", "language": "en", "expected": {"damaged_parts": ["bonnet"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "windshield damaged near MG Road", "language": "en", "expected": {"damaged_parts": ["windshield"], "location": "MG Road"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "vandi number MH 87 MM 9020", "language": "ml", "expected": {"vehicle_number": "MH87MM9020"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "nahi, policy number AX914537 hai", "language": "hinglish", "expected": {"policy_number": "AX914537"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "signal pe car ne maara, side mirror toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["mirror"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "signal pe peeche se car ne maara, headlight toot gaya, around 11:40", "language": "hinglish", "expected": {"damaged_parts": ["headlight"], "incident_datetime": "around 11:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "MP 70 S 1315", "language": "en", "expected": {"vehicle_number": "MP70S1315"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "the tail light is broken", "language": "en", "expected": {"damaged_parts": ["tail light"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "yesterday at 11:15 pm", "language": "en", "expected": {"incident_datetime": "yesterday 11:15 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "koi aur nahi tha", "language": "hi", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "around 10:00", "language": "en", "expected": {"incident_datetime": "around 10:00"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "nahi, policy number QR7552795 hai", "language": "hinglish", "expected": {"policy_number": "QR7552795"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "policy number em ex nine two nine five seven two five", "language": "en", "expected": {"policy_number": "MX9295725"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "i dont remember", "language": "en", "expected": {"intent": "dont_know"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "the tail light is broken", "language": "en", "expected": {"damaged_parts": ["tail light"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "QR5019160", "language": "en", "expected": {"policy_number": "QR5019160"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "gaadi ka number hai GJ 24 K 8458", "language": "hi", "expected": {"vehicle_number": "GJ24K8458"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "KL 41 B 2562", "language": "en", "expected": {"vehicle_number": "KL41B2562"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "koi nahi ghayal hua", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "cancel this claim", "language": "en", "expected": {"intent": "cancel"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "today around seven forty five aam", "language": "en", "expected": {"incident_datetime": "today around 7:45 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "mera policy number hai q aar teen shunya teen saat shunya saat nau chhe", "language": "hi", "expected": {"policy_number": "QR30370796"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "haan chot lagi hai", "language": "hi", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "my policy number is MK7184361", "language": "en", "expected": {"policy_number": "MK7184361"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "koi aur nahi tha", "language": "hi", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "enikku ormayilla", "language": "ml", "expected": {"intent": "dont_know"}, "pending_field": "vehicle_number", "category": "edge_intent"}
+{"utterance": "yes", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "gaadi ka number hai RJ 29 S 8378", "language": "hi", "expected": {"vehicle_number": "RJ29S8378"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "the side mirror is broken", "language": "en", "expected": {"damaged_parts": ["mirror"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "start over", "language": "en", "expected": {"intent": "start_over"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "today around eight forty five aam", "language": "en", "expected": {"incident_datetime": "today around 8:45 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "registration number jee j eight nine el jee five five nine two", "language": "en", "expected": {"vehicle_number": "GJ89LG5592"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "policy number QR7045944, gaadi number GJ 61 X 8239", "language": "hinglish", "expected": {"policy_number": "QR7045944", "vehicle_number": "GJ61X8239"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "why do you need this", "language": "en", "expected": {"intent": "why"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "policy number pee el two eight one five zero one five four", "language": "en", "expected": {"policy_number": "PL28150154"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "signal pe car ne maara, door toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["door"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "skip for now", "language": "en", "expected": {"intent": "skip"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "signal pe peeche se car ne maara, bonnet toot gaya, around 8:40", "language": "hinglish", "expected": {"damaged_parts": ["bonnet"], "incident_datetime": "around 8:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "cancel this claim", "language": "en", "expected": {"intent": "cancel"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "vandi number TN 07 ZF 4574", "language": "ml", "expected": {"vehicle_number": "TN07ZF4574"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "IN92893581", "language": "en", "expected": {"policy_number": "IN92893581"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "TN 36 MS 3293", "language": "en", "expected": {"vehicle_number": "TN36MS3293"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "the tail light is broken", "language": "en", "expected": {"damaged_parts": ["tail light"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "sab theek hai", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "signal pe peeche se car ne maara, front bumper toot gaya, around 11:40", "language": "hinglish", "expected": {"damaged_parts": ["bumper"], "incident_datetime": "around 11:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "policy number em ex two zero two three six five three", "language": "en", "expected": {"policy_number": "MX2023653"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "mujhe yaad nahi", "language": "hi", "expected": {"intent": "dont_know"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "tail light damaged near Andheri toll", "language": "en", "expected": {"damaged_parts": ["tail light"], "location": "Andheri toll"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "mera policy number hai pee el chhe ek nau do do shunya teen ek", "language": "hi", "expected": {"policy_number": "PL61922031"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "AX28531413", "language": "en", "expected": {"policy_number": "AX28531413"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "this morning at eight thirty", "language": "en", "expected": {"incident_datetime": "this morning 8:30 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "no other vehicle was involved", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "registration number u pee three four zee es one six four nine", "language": "en", "expected": {"vehicle_number": "UP34ZS1649"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "no other vehicle was involved", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "mujhe yaad nahi", "language": "hi", "expected": {"intent": "dont_know"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "policy number PL97350367, gaadi number TN 88 E 7963", "language": "hinglish", "expected": {"policy_number": "PL97350367", "vehicle_number": "TN88E7963"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "my policy number is AX947573", "language": "en", "expected": {"policy_number": "AX947573"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "the door is broken", "language": "en", "expected": {"damaged_parts": ["door"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "baad mein bataunga", "language": "hi", "expected": {"intent": "skip"}, "pending_field": "incident_datetime", "category": "edge_intent"}
+{"utterance": "KA 52 KX 2032", "language": "en", "expected": {"vehicle_number": "KA52KX2032"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "no", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "vehicle number is AP 12  E322", "language": "en", "expected": {"vehicle_number": "AP12E322"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "IN336195", "language": "en", "expected": {"policy_number": "IN336195"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "DL 44 XG 7495", "language": "en", "expected": {"vehicle_number": "DL44XG7495"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "policy number MX66801680, gaadi number MH 22 J 2619", "language": "hinglish", "expected": {"policy_number": "MX66801680", "vehicle_number": "MH22J2619"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "vehicle number is MP 26  E514", "language": "en", "expected": {"vehicle_number": "MP26E514"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "no", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "yesterday at 7:00 pm", "language": "en", "expected": {"incident_datetime": "yesterday 7:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "cancel this claim", "language": "en", "expected": {"intent": "cancel"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "third party was involved", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "no other vehicle was involved", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "today around eight  aam", "language": "en", "expected": {"incident_datetime": "today around 8:00 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "the windshield is broken", "language": "en", "expected": {"damaged_parts": ["windshield"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "no other vehicle was involved", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "vehicle number is WB 54 KT 2321", "language": "en", "expected": {"vehicle_number": "WB54KT2321"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "aarkkum parikkilla", "language": "ml", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "sab theek hai", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "signal pe peeche se car ne maara, bonnet toot gaya, around 10:40", "language": "hinglish", "expected": {"damaged_parts": ["bonnet"], "incident_datetime": "around 10:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "gaadi ka number hai AP 39 V 7990", "language": "hi", "expected": {"vehicle_number": "AP39V7990"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "vehicle number is TS 46 ET 3561", "language": "en", "expected": {"vehicle_number": "TS46ET3561"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "signal pe peeche se car ne maara, tyre toot gaya, around 10:40", "language": "hinglish", "expected": {"damaged_parts": ["tyre"], "incident_datetime": "around 10:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "gaadi ka number hai UP 33 MC 9193", "language": "hi", "expected": {"vehicle_number": "UP33MC9193"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "yes", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "IN150894", "language": "en", "expected": {"policy_number": "IN150894"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "mera policy number hai i en nau teen chhe chhe aath nau nau paanch", "language": "hi", "expected": {"policy_number": "IN93668995"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "my policy is MX6973248 and vehicle number UP 53 E 8420", "language": "en", "expected": {"policy_number": "MX6973248", "vehicle_number": "UP53E8420"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "vandi number KL 89 AT 9799", "language": "ml", "expected": {"vehicle_number": "KL89AT9799"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "signal pe peeche se car ne maara, tail light toot gaya, around 6:40", "language": "hinglish", "expected": {"damaged_parts": ["tail light"], "incident_datetime": "around 6:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "policy number MK6491372, gaadi number DL 25 CK 4256", "language": "hinglish", "expected": {"policy_number": "MK6491372", "vehicle_number": "DL25CK4256"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "registration number tee es two three zee seven three seven nine", "language": "en", "expected": {"vehicle_number": "TS23Z7379"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "IN125485", "language": "en", "expected": {"policy_number": "IN125485"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "nobody was hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "haan chot lagi hai", "language": "hi", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "my policy number is AX628623", "language": "en", "expected": {"policy_number": "AX628623"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "yesterday at 9:45 pm", "language": "en", "expected": {"incident_datetime": "yesterday 9:45 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "mera policy number hai i en chaar chhe do saat teen nau chaar", "language": "hi", "expected": {"policy_number": "IN4627394"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "enikku ormayilla", "language": "ml", "expected": {"intent": "dont_know"}, "pending_field": "vehicle_number", "category": "edge_intent"}
+{"utterance": "another car hit us from behind", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "TN 04  S556", "language": "en", "expected": {"vehicle_number": "TN04S556"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "my policy number is MX3591000", "language": "en", "expected": {"policy_number": "MX3591000"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "policy number q aar nine three five two four zero", "language": "en", "expected": {"policy_number": "QR935240"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "my policy is AX63111893 and vehicle number KA 66 EL 5090", "language": "en", "expected": {"policy_number": "AX63111893", "vehicle_number": "KA66EL5090"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "signal pe car ne maara, tail light toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["tail light"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "RJ 18 MH 2859", "language": "en", "expected": {"vehicle_number": "RJ18MH2859"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "i dont remember", "language": "en", "expected": {"intent": "dont_know"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "everyone is fine", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "nobody was hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "TS 75 P 5675", "language": "en", "expected": {"vehicle_number": "TS75P5675"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "vehicle number is AP 05 K 3807", "language": "en", "expected": {"vehicle_number": "AP05K3807"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "vehicle number is GJ 56 F 4572", "language": "en", "expected": {"vehicle_number": "GJ56F4572"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "signal pe car ne maara, tail light toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["tail light"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "ente policy number em kay poojyam ezhu aaru onpathu moonnu moonnu aaru naalu", "language": "ml", "expected": {"policy_number": "MK07693364"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "registration number aar j zero seven ef aar nine eight seven two", "language": "en", "expected": {"vehicle_number": "RJ07FR9872"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "why do you need this", "language": "en", "expected": {"intent": "why"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "headlight damaged near Edappally bridge", "language": "en", "expected": {"damaged_parts": ["headlight"], "location": "Edappally bridge"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "nahi, policy number MX850807 hai", "language": "hinglish", "expected": {"policy_number": "MX850807"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "gaadi ka number hai TN 23 YB 8140", "language": "hi", "expected": {"vehicle_number": "TN23YB8140"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "the windshield is broken", "language": "en", "expected": {"damaged_parts": ["windshield"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "AX573329", "language": "en", "expected": {"policy_number": "AX573329"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "around 8:45", "language": "en", "expected": {"incident_datetime": "around 8:45"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "vehicle number is KL 01 R 3954", "language": "en", "expected": {"vehicle_number": "KL01R3954"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "wrong, vehicle number is AP 12 ER 9328", "language": "en", "expected": {"vehicle_number": "AP12ER9328"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "yes", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "signal pe peeche se car ne maara, door toot gaya, around 7:40", "language": "hinglish", "expected": {"damaged_parts": ["door"], "incident_datetime": "around 7:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "no one is hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "baad mein bataunga", "language": "hi", "expected": {"intent": "skip"}, "pending_field": "incident_datetime", "category": "edge_intent"}
+{"utterance": "today around nine thirty aam", "language": "en", "expected": {"incident_datetime": "today around 9:30 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "this morning at six forty five", "language": "en", "expected": {"incident_datetime": "this morning 6:45 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "why do you need this", "language": "en", "expected": {"intent": "why"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "signal pe peeche se car ne maara, tyre toot gaya, around 9:40", "language": "hinglish", "expected": {"damaged_parts": ["tyre"], "incident_datetime": "around 9:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "why do you need this", "language": "en", "expected": {"intent": "why"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "another car hit us from behind", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "KL 67 FR 4472", "language": "en", "expected": {"vehicle_number": "KL67FR4472"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "no other vehicle was involved", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "haan chot lagi hai", "language": "hi", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "signal pe car ne maara, bonnet toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["bonnet"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "policy PL7999811, vehicle DL 02 KA 9505", "language": "en", "expected": {"policy_number": "PL7999811", "vehicle_number": "DL02KA9505"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "policy number MX18042117, gaadi number KA 05 T 6105", "language": "hinglish", "expected": {"policy_number": "MX18042117", "vehicle_number": "KA05T6105"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "ente policy number q aar randu moonnu onnu onpathu onpathu aaru ezhu poojyam", "language": "ml", "expected": {"policy_number": "QR23199670"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "the bonnet is broken", "language": "en", "expected": {"damaged_parts": ["bonnet"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "today around seven  aam", "language": "en", "expected": {"incident_datetime": "today around 7:00 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "signal pe peeche se car ne maara, headlight toot gaya, around 6:40", "language": "hinglish", "expected": {"damaged_parts": ["headlight"], "incident_datetime": "around 6:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "signal pe car ne maara, door toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["door"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "yes my friend is hurt", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "vandi number AP 99 K 6488", "language": "ml", "expected": {"vehicle_number": "AP99K6488"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "koi aur nahi tha", "language": "hi", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "policy IN2198827, vehicle GJ 86 JZ 2383", "language": "en", "expected": {"policy_number": "IN2198827", "vehicle_number": "GJ86JZ2383"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "single vehicle, hit a divider", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "policy number em kay two three five zero seven eight four", "language": "en", "expected": {"policy_number": "MK2350784"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "MX62692502", "language": "en", "expected": {"policy_number": "MX62692502"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "signal pe car ne maara, tyre toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["tyre"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "tail light damaged near Salt Lake junction", "language": "en", "expected": {"damaged_parts": ["tail light"], "location": "Salt Lake junction"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "this morning at seven fifteen", "language": "en", "expected": {"incident_datetime": "this morning 7:15 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "yesterday at 8:45 pm", "language": "en", "expected": {"incident_datetime": "yesterday 8:45 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "today around eight forty five aam", "language": "en", "expected": {"incident_datetime": "today around 8:45 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "third party was involved", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "signal pe peeche se car ne maara, front bumper toot gaya, around 11:40", "language": "hinglish", "expected": {"damaged_parts": ["bumper"], "incident_datetime": "around 11:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "headlight damaged near Edappally bridge", "language": "en", "expected": {"damaged_parts": ["headlight"], "location": "Edappally bridge"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "haan chot lagi hai", "language": "hi", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "policy IN76760039, vehicle TN 44 GM 5072", "language": "en", "expected": {"policy_number": "IN76760039", "vehicle_number": "TN44GM5072"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "mujhe yaad nahi", "language": "hi", "expected": {"intent": "dont_know"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "no", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "nobody was hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "why do you need this", "language": "en", "expected": {"intent": "why"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "koi nahi ghayal hua", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "this morning at ten forty five", "language": "en", "expected": {"incident_datetime": "this morning 10:45 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "the windshield is broken", "language": "en", "expected": {"damaged_parts": ["windshield"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "policy number MX748398, gaadi number KA 05 MT 8994", "language": "hinglish", "expected": {"policy_number": "MX748398", "vehicle_number": "KA05MT8994"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "aarkkum parikkilla", "language": "ml", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "everyone is fine", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "koi aur nahi tha", "language": "hi", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "no one is hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "signal pe peeche se car ne maara, side mirror toot gaya, around 8:40", "language": "hinglish", "expected": {"damaged_parts": ["mirror"], "incident_datetime": "around 8:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "around 11:45", "language": "en", "expected": {"incident_datetime": "around 11:45"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "nahi, policy number MK898230 hai", "language": "hinglish", "expected": {"policy_number": "MK898230"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "no", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "no other vehicle was involved", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "ente policy number i en onpathu onnu poojyam anju onpathu anju aaru naalu", "language": "ml", "expected": {"policy_number": "IN91059564"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "mera policy number hai em ex chaar chaar nau paanch chhe nau chaar", "language": "hi", "expected": {"policy_number": "MX4495694"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "single vehicle, hit a divider", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "another car hit us from behind", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "koi aur nahi tha", "language": "hi", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "ente policy number em kay onpathu onnu aaru naalu aaru moonnu onpathu aaru", "language": "ml", "expected": {"policy_number": "MK91646396"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "third party was involved", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "vandi number GJ 86 CM 3470", "language": "ml", "expected": {"vehicle_number": "GJ86CM3470"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "skip for now", "language": "en", "expected": {"intent": "skip"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "no one is hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "TS 41 R 1059", "language": "en", "expected": {"vehicle_number": "TS41R1059"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "signal pe car ne maara, bonnet toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["bonnet"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "signal pe peeche se car ne maara, mudguard toot gaya, around 11:40", "language": "hinglish", "expected": {"damaged_parts": ["mudguard"], "incident_datetime": "around 11:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "mera policy number hai em ex aath chaar saat saat aath nau shunya nau", "language": "hi", "expected": {"policy_number": "MX84778909"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "policy number i en two six six zero nine zero", "language": "en", "expected": {"policy_number": "IN266090"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "the front bumper is broken", "language": "en", "expected": {"damaged_parts": ["bumper"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "haan chot lagi hai", "language": "hi", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "IN320913", "language": "en", "expected": {"policy_number": "IN320913"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "WB 47 RG 2058", "language": "en", "expected": {"vehicle_number": "WB47RG2058"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "start over", "language": "en", "expected": {"intent": "start_over"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "everyone is fine", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "baad mein bataunga", "language": "hi", "expected": {"intent": "skip"}, "pending_field": "incident_datetime", "category": "edge_intent"}
+{"utterance": "signal pe peeche se car ne maara, door toot gaya, around 7:40", "language": "hinglish", "expected": {"damaged_parts": ["door"], "incident_datetime": "around 7:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "GJ 95 GM 1477", "language": "en", "expected": {"vehicle_number": "GJ95GM1477"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "yes my friend is hurt", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "QR6161563", "language": "en", "expected": {"policy_number": "QR6161563"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "start over", "language": "en", "expected": {"intent": "start_over"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "single vehicle, hit a divider", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "signal pe peeche se car ne maara, side mirror toot gaya, around 7:40", "language": "hinglish", "expected": {"damaged_parts": ["mirror"], "incident_datetime": "around 7:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "today around nine fifteen aam", "language": "en", "expected": {"incident_datetime": "today around 9:15 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "wrong, vehicle number is RJ 94 S 1155", "language": "en", "expected": {"vehicle_number": "RJ94S1155"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "registration number em pee one six em aar six three nine nine", "language": "en", "expected": {"vehicle_number": "MP16MR6399"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "signal pe car ne maara, door toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["door"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "policy number em kay zero three one five four nine", "language": "en", "expected": {"policy_number": "MK031549"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "gaadi ka number hai KA 93 Z 8718", "language": "hi", "expected": {"vehicle_number": "KA93Z8718"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "yes my friend is hurt", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "aarkkum parikkilla", "language": "ml", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "yesterday at 11:15 pm", "language": "en", "expected": {"incident_datetime": "yesterday 11:15 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "this morning at eight", "language": "en", "expected": {"incident_datetime": "this morning 8:00 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "this morning at seven", "language": "en", "expected": {"incident_datetime": "this morning 7:00 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "signal pe peeche se car ne maara, windshield toot gaya, around 11:40", "language": "hinglish", "expected": {"damaged_parts": ["windshield"], "incident_datetime": "around 11:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "around 10:15", "language": "en", "expected": {"incident_datetime": "around 10:15"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "haan chot lagi hai", "language": "hi", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "skip for now", "language": "en", "expected": {"intent": "skip"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "policy number ay ex eight six seven zero seven seven five three", "language": "en", "expected": {"policy_number": "AX86707753"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "gaadi ka number hai RJ 59 R 4375", "language": "hi", "expected": {"vehicle_number": "RJ59R4375"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "vehicle number is MP 48 K 9385", "language": "en", "expected": {"vehicle_number": "MP48K9385"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "koi aur nahi tha", "language": "hi", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "mera policy number hai em ex ek do nau do saat paanch", "language": "hi", "expected": {"policy_number": "MX129275"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "the windshield is broken", "language": "en", "expected": {"damaged_parts": ["windshield"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "yes", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "vandi number UP 60 R 9252", "language": "ml", "expected": {"vehicle_number": "UP60R9252"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "policy MX25270214, vehicle MH 37 N 1115", "language": "en", "expected": {"policy_number": "MX25270214", "vehicle_number": "MH37N1115"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "mera policy number hai q aar aath nau chaar teen chhe aath chaar", "language": "hi", "expected": {"policy_number": "QR8943684"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "vehicle number is UP 52 T R808", "language": "en", "expected": {"vehicle_number": "UP52TR808"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "mera policy number hai em ex saat shunya chaar chhe chhe shunya", "language": "hi", "expected": {"policy_number": "MX704660"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "ente policy number em ex onpathu ezhu moonnu moonnu onnu onnu anju onpathu", "language": "ml", "expected": {"policy_number": "MX97331159"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "my policy is IN299872 and vehicle number DL 56 X 5614", "language": "en", "expected": {"policy_number": "IN299872", "vehicle_number": "DL56X5614"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "nahi, policy number QR48775969 hai", "language": "hinglish", "expected": {"policy_number": "QR48775969"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "vandi number MH 72 Z 4698", "language": "ml", "expected": {"vehicle_number": "MH72Z4698"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "single vehicle, hit a divider", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "ente policy number ay ex ettu aaru naalu poojyam ettu aaru poojyam", "language": "ml", "expected": {"policy_number": "AX8640860"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "signal pe peeche se car ne maara, tail light toot gaya, around 7:40", "language": "hinglish", "expected": {"damaged_parts": ["tail light"], "incident_datetime": "around 7:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "signal pe car ne maara, front bumper toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["bumper"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "policy PL80588908, vehicle MP 09 YK 7140", "language": "en", "expected": {"policy_number": "PL80588908", "vehicle_number": "MP09YK7140"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "registration number tee es one six zee vee two three three seven", "language": "en", "expected": {"vehicle_number": "TS16ZV2337"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "signal pe peeche se car ne maara, door toot gaya, around 8:40", "language": "hinglish", "expected": {"damaged_parts": ["door"], "incident_datetime": "around 8:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "gaadi ka number hai MP 85 PJ 4467", "language": "hi", "expected": {"vehicle_number": "MP85PJ4467"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "mera policy number hai ay ex shunya aath paanch shunya saat aath", "language": "hi", "expected": {"policy_number": "AX085078"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "nahi, policy number QR35425279 hai", "language": "hinglish", "expected": {"policy_number": "QR35425279"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "vandi number AP 80 P 8541", "language": "ml", "expected": {"vehicle_number": "AP80P8541"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "yes", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "today around eight thirty aam", "language": "en", "expected": {"incident_datetime": "today around 8:30 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "policy number em ex three four two two nine seven", "language": "en", "expected": {"policy_number": "MX342297"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "registration number aar j eight four aitch vee three two three three", "language": "en", "expected": {"vehicle_number": "RJ84HV3233"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "this morning at eleven forty five", "language": "en", "expected": {"incident_datetime": "this morning 11:45 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "koi nahi ghayal hua", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "the front bumper is broken", "language": "en", "expected": {"damaged_parts": ["bumper"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "wrong, vehicle number is UP 93 V 9883", "language": "en", "expected": {"vehicle_number": "UP93V9883"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "mera policy number hai ay ex ek chhe teen chaar do ek do shunya", "language": "hi", "expected": {"policy_number": "AX16342120"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "my policy is MK5976475 and vehicle number UP 45 X 1290", "language": "en", "expected": {"policy_number": "MK5976475", "vehicle_number": "UP45X1290"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "policy number ay ex four four five seven one seven one five", "language": "en", "expected": {"policy_number": "AX44571715"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "signal pe peeche se car ne maara, front bumper toot gaya, around 9:40", "language": "hinglish", "expected": {"damaged_parts": ["bumper"], "incident_datetime": "around 9:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "signal pe peeche se car ne maara, tyre toot gaya, around 6:40", "language": "hinglish", "expected": {"damaged_parts": ["tyre"], "incident_datetime": "around 6:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "yes", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "another car hit us from behind", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "policy QR19029024, vehicle WB 88 XJ 3360", "language": "en", "expected": {"policy_number": "QR19029024", "vehicle_number": "WB88XJ3360"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "this morning at ten fifteen", "language": "en", "expected": {"incident_datetime": "this morning 10:15 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "bonnet damaged near MG Road", "language": "en", "expected": {"damaged_parts": ["bonnet"], "location": "MG Road"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "the tail light is broken", "language": "en", "expected": {"damaged_parts": ["tail light"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "today around eight fifteen aam", "language": "en", "expected": {"incident_datetime": "today around 8:15 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "vehicle number is MH 47 P 7039", "language": "en", "expected": {"vehicle_number": "MH47P7039"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "signal pe peeche se car ne maara, side mirror toot gaya, around 7:40", "language": "hinglish", "expected": {"damaged_parts": ["mirror"], "incident_datetime": "around 7:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "signal pe car ne maara, windshield toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["windshield"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "registration number w bee five nine vee six three three six", "language": "en", "expected": {"vehicle_number": "WB59V6336"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "wrong, vehicle number is RJ 89 BC 2441", "language": "en", "expected": {"vehicle_number": "RJ89BC2441"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "gaadi ka number hai KA 06 LP 9379", "language": "hi", "expected": {"vehicle_number": "KA06LP9379"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "policy number em kay four two four nine one eight", "language": "en", "expected": {"policy_number": "MK424918"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "vehicle number is KL 29 V 7041", "language": "en", "expected": {"vehicle_number": "KL29V7041"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "everyone is fine", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "AX42686536", "language": "en", "expected": {"policy_number": "AX42686536"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "today around seven fifteen aam", "language": "en", "expected": {"incident_datetime": "today around 7:15 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "the bonnet is broken", "language": "en", "expected": {"damaged_parts": ["bonnet"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "yesterday at 7:30 pm", "language": "en", "expected": {"incident_datetime": "yesterday 7:30 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "yesterday at 11:30 pm", "language": "en", "expected": {"incident_datetime": "yesterday 11:30 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "policy number em kay eight zero four four six two four", "language": "en", "expected": {"policy_number": "MK8044624"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "koi nahi ghayal hua", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "mera policy number hai q aar chaar ek ek shunya ek chhe saat do", "language": "hi", "expected": {"policy_number": "QR41101672"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "MX902135", "language": "en", "expected": {"policy_number": "MX902135"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "signal pe peeche se car ne maara, tail light toot gaya, around 7:40", "language": "hinglish", "expected": {"damaged_parts": ["tail light"], "incident_datetime": "around 7:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "vehicle number is KL 19 VB 5297", "language": "en", "expected": {"vehicle_number": "KL19VB5297"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "policy number pee el six six two six four six eight six", "language": "en", "expected": {"policy_number": "PL66264686"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "the tyre is broken", "language": "en", "expected": {"damaged_parts": ["tyre"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "registration number em aitch six one aitch three five eight eight", "language": "en", "expected": {"vehicle_number": "MH61H3588"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "ente policy number ay ex ettu ezhu ettu ezhu poojyam ettu poojyam onnu", "language": "ml", "expected": {"policy_number": "AX87870801"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "why do you need this", "language": "en", "expected": {"intent": "why"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "mudguard damaged near MG Road", "language": "en", "expected": {"damaged_parts": ["mudguard"], "location": "MG Road"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "vandi number MH 90 AC 7770", "language": "ml", "expected": {"vehicle_number": "MH90AC7770"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "this morning at seven thirty", "language": "en", "expected": {"incident_datetime": "this morning 7:30 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "another car hit us from behind", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "gaadi ka number hai KA 61 Z 8137", "language": "hi", "expected": {"vehicle_number": "KA61Z8137"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "no", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "gaadi ka number hai KL 55 K 9968", "language": "hi", "expected": {"vehicle_number": "KL55K9968"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "signal pe car ne maara, tail light toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["tail light"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "vehicle number is TN 15 ZV 2584", "language": "en", "expected": {"vehicle_number": "TN15ZV2584"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "IN7503239", "language": "en", "expected": {"policy_number": "IN7503239"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "today around eleven fifteen aam", "language": "en", "expected": {"incident_datetime": "today around 11:15 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "gaadi ka number hai MH 93 F 5960", "language": "hi", "expected": {"vehicle_number": "MH93F5960"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "signal pe peeche se car ne maara, front bumper toot gaya, around 6:40", "language": "hinglish", "expected": {"damaged_parts": ["bumper"], "incident_datetime": "around 6:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "sab theek hai", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "wrong, vehicle number is WB 58 LL 5472", "language": "en", "expected": {"vehicle_number": "WB58LL5472"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "policy IN61522312, vehicle TS 12 ZS 7299", "language": "en", "expected": {"policy_number": "IN61522312", "vehicle_number": "TS12ZS7299"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "MP 35 XD 3908", "language": "en", "expected": {"vehicle_number": "MP35XD3908"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "please repeat that", "language": "en", "expected": {"intent": "repeat"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "sab theek hai", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "gaadi ka number hai TS 70 ET 6706", "language": "hi", "expected": {"vehicle_number": "TS70ET6706"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "my policy is MX18059815 and vehicle number TS 67  E826", "language": "en", "expected": {"policy_number": "MX18059815", "vehicle_number": "TS67E826"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "wrong, vehicle number is GJ 45 FJ 9649", "language": "en", "expected": {"vehicle_number": "GJ45FJ9649"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "today around six thirty aam", "language": "en", "expected": {"incident_datetime": "today around 6:30 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "vehicle number is UP 79 ZA 3255", "language": "en", "expected": {"vehicle_number": "UP79ZA3255"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "policy number em kay two four nine one nine four seven", "language": "en", "expected": {"policy_number": "MK2491947"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "signal pe car ne maara, mudguard toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["mudguard"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "mera policy number hai pee el shunya do chhe nau chaar do aath nau", "language": "hi", "expected": {"policy_number": "PL02694289"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "policy number pee el eight five three six zero two", "language": "en", "expected": {"policy_number": "PL853602"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "the windshield is broken", "language": "en", "expected": {"damaged_parts": ["windshield"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "signal pe peeche se car ne maara, mudguard toot gaya, around 7:40", "language": "hinglish", "expected": {"damaged_parts": ["mudguard"], "incident_datetime": "around 7:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "signal pe car ne maara, door toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["door"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "front bumper damaged near MG Road", "language": "en", "expected": {"damaged_parts": ["bumper"], "location": "MG Road"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "RJ 53 EG 4313", "language": "en", "expected": {"vehicle_number": "RJ53EG4313"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "ente policy number ay ex onnu onnu onpathu onpathu ezhu naalu onnu", "language": "ml", "expected": {"policy_number": "AX1199741"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "nahi", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "the door is broken", "language": "en", "expected": {"damaged_parts": ["door"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "vehicle number is DL 34  V922", "language": "en", "expected": {"vehicle_number": "DL34V922"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "AX2070844", "language": "en", "expected": {"policy_number": "AX2070844"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "policy number em ex seven zero seven one nine six three one", "language": "en", "expected": {"policy_number": "MX70719631"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "policy number IN57068668, gaadi number UP 52 YE 5669", "language": "hinglish", "expected": {"policy_number": "IN57068668", "vehicle_number": "UP52YE5669"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "signal pe peeche se car ne maara, windshield toot gaya, around 9:40", "language": "hinglish", "expected": {"damaged_parts": ["windshield"], "incident_datetime": "around 9:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "signal pe peeche se car ne maara, door toot gaya, around 10:40", "language": "hinglish", "expected": {"damaged_parts": ["door"], "incident_datetime": "around 10:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "signal pe car ne maara, bonnet toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["bonnet"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "gaadi ka number hai MH 77 B 3198", "language": "hi", "expected": {"vehicle_number": "MH77B3198"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "registration number em aitch seven seven bee bee three six two five", "language": "en", "expected": {"vehicle_number": "MH77BB3625"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "my policy number is MX715161", "language": "en", "expected": {"policy_number": "MX715161"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "signal pe car ne maara, tyre toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["tyre"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "tail light damaged near Kaloor signal", "language": "en", "expected": {"damaged_parts": ["tail light"], "location": "Kaloor signal"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "vehicle number is MH 14 L 1470", "language": "en", "expected": {"vehicle_number": "MH14L1470"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "my policy is IN185344 and vehicle number GJ 30 GC 6996", "language": "en", "expected": {"policy_number": "IN185344", "vehicle_number": "GJ30GC6996"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "enikku ormayilla", "language": "ml", "expected": {"intent": "dont_know"}, "pending_field": "vehicle_number", "category": "edge_intent"}
+{"utterance": "signal pe car ne maara, tyre toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["tyre"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "no other vehicle was involved", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "windshield damaged near Kaloor signal", "language": "en", "expected": {"damaged_parts": ["windshield"], "location": "Kaloor signal"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "the front bumper is broken", "language": "en", "expected": {"damaged_parts": ["bumper"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "help me", "language": "en", "expected": {"intent": "help"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "no", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "no one is hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "yes my friend is hurt", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "door damaged near Edappally bridge", "language": "en", "expected": {"damaged_parts": ["door"], "location": "Edappally bridge"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "around 11:45", "language": "en", "expected": {"incident_datetime": "around 11:45"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "today around nine thirty aam", "language": "en", "expected": {"incident_datetime": "today around 9:30 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "this morning at ten thirty", "language": "en", "expected": {"incident_datetime": "this morning 10:30 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "tail light damaged near Silk Board junction", "language": "en", "expected": {"damaged_parts": ["tail light"], "location": "Silk Board junction"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "wrong, vehicle number is WB 40 UA 6536", "language": "en", "expected": {"vehicle_number": "WB40UA6536"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "registration number w bee three two ay eight one six two", "language": "en", "expected": {"vehicle_number": "WB32A8162"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "my policy number is MK351911", "language": "en", "expected": {"policy_number": "MK351911"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "vandi number KA 64 C Y515", "language": "ml", "expected": {"vehicle_number": "KA64CY515"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "no", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "yesterday at 11:45 pm", "language": "en", "expected": {"incident_datetime": "yesterday 11:45 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "this morning at nine", "language": "en", "expected": {"incident_datetime": "this morning 9:00 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "my policy is PL639534 and vehicle number TN 37 Z 5168", "language": "en", "expected": {"policy_number": "PL639534", "vehicle_number": "TN37Z5168"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "the side mirror is broken", "language": "en", "expected": {"damaged_parts": ["mirror"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "wrong, vehicle number is RJ 08 UM 8143", "language": "en", "expected": {"vehicle_number": "RJ08UM8143"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "registration number kay ay eight three en j one six six three", "language": "en", "expected": {"vehicle_number": "KA83NJ1663"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "my policy number is MK156128", "language": "en", "expected": {"policy_number": "MK156128"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "sab theek hai", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "everyone is fine", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "TN 27 A 2287", "language": "en", "expected": {"vehicle_number": "TN27A2287"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "yes", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "bonnet damaged near MG Road", "language": "en", "expected": {"damaged_parts": ["bonnet"], "location": "MG Road"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "nobody was hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "signal pe car ne maara, headlight toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["headlight"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "single vehicle, hit a divider", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "policy number em kay zero nine eight six seven eight", "language": "en", "expected": {"policy_number": "MK098678"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "the tyre is broken", "language": "en", "expected": {"damaged_parts": ["tyre"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "my policy is PL1987384 and vehicle number KL 63 G 6732", "language": "en", "expected": {"policy_number": "PL1987384", "vehicle_number": "KL63G6732"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "everyone is fine", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "the door is broken", "language": "en", "expected": {"damaged_parts": ["door"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "gaadi ka number hai GJ 95 D 1375", "language": "hi", "expected": {"vehicle_number": "GJ95D1375"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "gaadi ka number hai DL 24 JF 2951", "language": "hi", "expected": {"vehicle_number": "DL24JF2951"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "koi nahi ghayal hua", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "ente policy number q aar naalu moonnu ezhu aaru onpathu aaru randu ettu", "language": "ml", "expected": {"policy_number": "QR43769628"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "gaadi ka number hai DL 22 KR 3415", "language": "hi", "expected": {"vehicle_number": "DL22KR3415"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "signal pe peeche se car ne maara, bonnet toot gaya, around 10:40", "language": "hinglish", "expected": {"damaged_parts": ["bonnet"], "incident_datetime": "around 10:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "windshield damaged near Kaloor signal", "language": "en", "expected": {"damaged_parts": ["windshield"], "location": "Kaloor signal"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "bonnet damaged near Anna Nagar signal", "language": "en", "expected": {"damaged_parts": ["bonnet"], "location": "Anna Nagar signal"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "vandi number KA 87 S 1797", "language": "ml", "expected": {"vehicle_number": "KA87S1797"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "policy number i en seven one seven eight seven eight one six", "language": "en", "expected": {"policy_number": "IN71787816"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "policy MX310517, vehicle WB 90 K 5542", "language": "en", "expected": {"policy_number": "MX310517", "vehicle_number": "WB90K5542"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "my policy number is QR64721306", "language": "en", "expected": {"policy_number": "QR64721306"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "cancel this claim", "language": "en", "expected": {"intent": "cancel"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "nahi, policy number QR22173850 hai", "language": "hinglish", "expected": {"policy_number": "QR22173850"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "no other vehicle was involved", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "third party was involved", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "sab theek hai", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "nahi, policy number QR787556 hai", "language": "hinglish", "expected": {"policy_number": "QR787556"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "enikku ormayilla", "language": "ml", "expected": {"intent": "dont_know"}, "pending_field": "vehicle_number", "category": "edge_intent"}
+{"utterance": "no", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "registration number ay pee eight zero tee one seven one three", "language": "en", "expected": {"vehicle_number": "AP80T1713"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "around 6:15", "language": "en", "expected": {"incident_datetime": "around 6:15"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "policy number IN170950, gaadi number KA 77 H 6328", "language": "hinglish", "expected": {"policy_number": "IN170950", "vehicle_number": "KA77H6328"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "sab theek hai", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "no one is hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "cancel this claim", "language": "en", "expected": {"intent": "cancel"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "today around nine fifteen aam", "language": "en", "expected": {"incident_datetime": "today around 9:15 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "nobody was hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "ente policy number ay ex ettu ezhu onnu aaru moonnu onnu moonnu ettu", "language": "ml", "expected": {"policy_number": "AX87163138"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "yes", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "please repeat that", "language": "en", "expected": {"intent": "repeat"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "my policy is IN442938 and vehicle number MH 98 V 7448", "language": "en", "expected": {"policy_number": "IN442938", "vehicle_number": "MH98V7448"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "no one is hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "signal pe car ne maara, headlight toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["headlight"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "signal pe car ne maara, headlight toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["headlight"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "no", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "registration number tee es one nine tee pee nine zero six", "language": "en", "expected": {"vehicle_number": "TS19TP906"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "start over", "language": "en", "expected": {"intent": "start_over"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "yes", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "vehicle number is AP 66 TL 2669", "language": "en", "expected": {"vehicle_number": "AP66TL2669"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "signal pe car ne maara, tail light toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["tail light"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "registration number kay ay seven nine kay five four four six", "language": "en", "expected": {"vehicle_number": "KA79K5446"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "policy AX068886, vehicle WB 98 DN 2895", "language": "en", "expected": {"policy_number": "AX068886", "vehicle_number": "WB98DN2895"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "PL4879791", "language": "en", "expected": {"policy_number": "PL4879791"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "today around six forty five aam", "language": "en", "expected": {"incident_datetime": "today around 6:45 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "policy number MK179586, gaadi number WB 45 J 3289", "language": "hinglish", "expected": {"policy_number": "MK179586", "vehicle_number": "WB45J3289"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "signal pe car ne maara, side mirror toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["mirror"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "my policy number is PL36066360", "language": "en", "expected": {"policy_number": "PL36066360"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "this morning at ten", "language": "en", "expected": {"incident_datetime": "this morning 10:00 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "registration number em aitch two five ay one five five two", "language": "en", "expected": {"vehicle_number": "MH25A1552"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "vehicle number is WB 06 CD 5109", "language": "en", "expected": {"vehicle_number": "WB06CD5109"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "help me", "language": "en", "expected": {"intent": "help"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "ente policy number i en aaru aaru naalu ettu ezhu ettu onnu", "language": "ml", "expected": {"policy_number": "IN6648781"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "haan chot lagi hai", "language": "hi", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "tail light damaged near Anna Nagar signal", "language": "en", "expected": {"damaged_parts": ["tail light"], "location": "Anna Nagar signal"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "signal pe car ne maara, tyre toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["tyre"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "yesterday at 7:15 pm", "language": "en", "expected": {"incident_datetime": "yesterday 7:15 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "gaadi ka number hai MP 56 VE 5484", "language": "hi", "expected": {"vehicle_number": "MP56VE5484"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "signal pe car ne maara, bonnet toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["bonnet"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "i dont remember", "language": "en", "expected": {"intent": "dont_know"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "around 10:45", "language": "en", "expected": {"incident_datetime": "around 10:45"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "nahi", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "signal pe peeche se car ne maara, tail light toot gaya, around 11:40", "language": "hinglish", "expected": {"damaged_parts": ["tail light"], "incident_datetime": "around 11:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "nahi, policy number PL4873254 hai", "language": "hinglish", "expected": {"policy_number": "PL4873254"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "ente policy number em kay poojyam moonnu anju ezhu moonnu moonnu ezhu poojyam", "language": "ml", "expected": {"policy_number": "MK03573370"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "my policy is AX483470 and vehicle number AP 61 UX 9355", "language": "en", "expected": {"policy_number": "AX483470", "vehicle_number": "AP61UX9355"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "yesterday at 11:30 pm", "language": "en", "expected": {"incident_datetime": "yesterday 11:30 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "everyone is fine", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "wrong, vehicle number is TS 66  N165", "language": "en", "expected": {"vehicle_number": "TS66N165"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "my policy is QR316578 and vehicle number KA 40 M H886", "language": "en", "expected": {"policy_number": "QR316578", "vehicle_number": "KA40MH886"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "around 7:30", "language": "en", "expected": {"incident_datetime": "around 7:30"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "policy number QR75803288, gaadi number RJ 50 UZ 9251", "language": "hinglish", "expected": {"policy_number": "QR75803288", "vehicle_number": "RJ50UZ9251"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "vehicle number is RJ 20 EU 2888", "language": "en", "expected": {"vehicle_number": "RJ20EU2888"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "around 6:15", "language": "en", "expected": {"incident_datetime": "around 6:15"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "ente policy number em ex onpathu aaru aaru randu onpathu aaru onnu", "language": "ml", "expected": {"policy_number": "MX9662961"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "wrong, vehicle number is KL 97 H 7411", "language": "en", "expected": {"vehicle_number": "KL97H7411"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "no", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "another car hit us from behind", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "the bonnet is broken", "language": "en", "expected": {"damaged_parts": ["bonnet"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "i dont remember", "language": "en", "expected": {"intent": "dont_know"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "ente policy number q aar aaru anju aaru ezhu ezhu onnu aaru onnu", "language": "ml", "expected": {"policy_number": "QR65677161"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "yesterday at 11:00 pm", "language": "en", "expected": {"incident_datetime": "yesterday 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "enikku ormayilla", "language": "ml", "expected": {"intent": "dont_know"}, "pending_field": "vehicle_number", "category": "edge_intent"}
+{"utterance": "gaadi ka number hai TS 13 MB 5354", "language": "hi", "expected": {"vehicle_number": "TS13MB5354"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "registration number aar j four seven jee es seven nine two nine", "language": "en", "expected": {"vehicle_number": "RJ47GS7929"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "signal pe peeche se car ne maara, tyre toot gaya, around 9:40", "language": "hinglish", "expected": {"damaged_parts": ["tyre"], "incident_datetime": "around 9:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "my policy is QR8554447 and vehicle number MP 04 A 6931", "language": "en", "expected": {"policy_number": "QR8554447", "vehicle_number": "MP04A6931"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "no other vehicle was involved", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "DL 72 KT 7522", "language": "en", "expected": {"vehicle_number": "DL72KT7522"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "mera policy number hai pee el nau paanch paanch ek paanch saat chhe chaar", "language": "hi", "expected": {"policy_number": "PL95515764"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "my policy number is QR736133", "language": "en", "expected": {"policy_number": "QR736133"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "policy IN6172756, vehicle RJ 06 BL 4043", "language": "en", "expected": {"policy_number": "IN6172756", "vehicle_number": "RJ06BL4043"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "signal pe peeche se car ne maara, bonnet toot gaya, around 8:40", "language": "hinglish", "expected": {"damaged_parts": ["bonnet"], "incident_datetime": "around 8:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "mujhe yaad nahi", "language": "hi", "expected": {"intent": "dont_know"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "nahi, policy number PL5866843 hai", "language": "hinglish", "expected": {"policy_number": "PL5866843"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "nahi, policy number MK907551 hai", "language": "hinglish", "expected": {"policy_number": "MK907551"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "my policy number is MX48868392", "language": "en", "expected": {"policy_number": "MX48868392"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "ente policy number pee el ettu anju naalu naalu onpathu aaru randu", "language": "ml", "expected": {"policy_number": "PL8544962"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "policy IN1687777, vehicle DL 11 HL 4226", "language": "en", "expected": {"policy_number": "IN1687777", "vehicle_number": "DL11HL4226"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "signal pe car ne maara, windshield toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["windshield"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "this morning at eight forty five", "language": "en", "expected": {"incident_datetime": "this morning 8:45 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "mera policy number hai q aar aath chhe teen aath ek do", "language": "hi", "expected": {"policy_number": "QR863812"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "signal pe peeche se car ne maara, tyre toot gaya, around 7:40", "language": "hinglish", "expected": {"damaged_parts": ["tyre"], "incident_datetime": "around 7:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "registration number u pee four one pee five eight five three", "language": "en", "expected": {"vehicle_number": "UP41P5853"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "signal pe peeche se car ne maara, mudguard toot gaya, around 11:40", "language": "hinglish", "expected": {"damaged_parts": ["mudguard"], "incident_datetime": "around 11:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "wrong, vehicle number is DL 51 R T747", "language": "en", "expected": {"vehicle_number": "DL51RT747"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "signal pe peeche se car ne maara, side mirror toot gaya, around 6:40", "language": "hinglish", "expected": {"damaged_parts": ["mirror"], "incident_datetime": "around 6:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "the front bumper is broken", "language": "en", "expected": {"damaged_parts": ["bumper"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "yes my friend is hurt", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "around 7:15", "language": "en", "expected": {"incident_datetime": "around 7:15"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "gaadi ka number hai RJ 28 E 8906", "language": "hi", "expected": {"vehicle_number": "RJ28E8906"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "policy IN54313171, vehicle KL 23 E 9028", "language": "en", "expected": {"policy_number": "IN54313171", "vehicle_number": "KL23E9028"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "this morning at seven", "language": "en", "expected": {"incident_datetime": "this morning 7:00 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "koi aur nahi tha", "language": "hi", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "third party was involved", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "vandi number MP 29 K 1319", "language": "ml", "expected": {"vehicle_number": "MP29K1319"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "yesterday at 10:30 pm", "language": "en", "expected": {"incident_datetime": "yesterday 10:30 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "my policy number is MK57368205", "language": "en", "expected": {"policy_number": "MK57368205"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "registration number tee es three seven vee el three five five six", "language": "en", "expected": {"vehicle_number": "TS37VL3556"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "enikku ormayilla", "language": "ml", "expected": {"intent": "dont_know"}, "pending_field": "vehicle_number", "category": "edge_intent"}
+{"utterance": "mera policy number hai em kay aath teen nau chaar paanch chaar", "language": "hi", "expected": {"policy_number": "MK839454"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "registration number ay pee one four kay six zero three zero", "language": "en", "expected": {"vehicle_number": "AP14K6030"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "koi nahi ghayal hua", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "QR36477028", "language": "en", "expected": {"policy_number": "QR36477028"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "signal pe car ne maara, windshield toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["windshield"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "wrong, vehicle number is MH 49 D 5268", "language": "en", "expected": {"vehicle_number": "MH49D5268"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "signal pe car ne maara, windshield toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["windshield"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "mera policy number hai em ex nau chhe ek paanch ek teen ek shunya", "language": "hi", "expected": {"policy_number": "MX96151310"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "wrong, vehicle number is MP 04 ZT 2202", "language": "en", "expected": {"vehicle_number": "MP04ZT2202"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "my policy number is AX800242", "language": "en", "expected": {"policy_number": "AX800242"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "single vehicle, hit a divider", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "sab theek hai", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "single vehicle, hit a divider", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "yes", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "mera policy number hai ay ex aath shunya chhe chaar chaar paanch", "language": "hi", "expected": {"policy_number": "AX806445"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "vandi number MH 60 RR 3635", "language": "ml", "expected": {"vehicle_number": "MH60RR3635"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "signal pe car ne maara, bonnet toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["bonnet"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "third party was involved", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "haan chot lagi hai", "language": "hi", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "aarkkum parikkilla", "language": "ml", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "ente policy number em kay naalu randu ezhu onpathu poojyam poojyam aaru", "language": "ml", "expected": {"policy_number": "MK4279006"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "vehicle number is GJ 12 L 4377", "language": "en", "expected": {"vehicle_number": "GJ12L4377"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "yesterday at 8:00 pm", "language": "en", "expected": {"incident_datetime": "yesterday 8:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "signal pe car ne maara, side mirror toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["mirror"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "the mudguard is broken", "language": "en", "expected": {"damaged_parts": ["mudguard"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "no", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "aarkkum parikkilla", "language": "ml", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "signal pe peeche se car ne maara, tyre toot gaya, around 10:40", "language": "hinglish", "expected": {"damaged_parts": ["tyre"], "incident_datetime": "around 10:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "my policy number is PL159224", "language": "en", "expected": {"policy_number": "PL159224"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "baad mein bataunga", "language": "hi", "expected": {"intent": "skip"}, "pending_field": "incident_datetime", "category": "edge_intent"}
+{"utterance": "the door is broken", "language": "en", "expected": {"damaged_parts": ["door"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "the windshield is broken", "language": "en", "expected": {"damaged_parts": ["windshield"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "ente policy number i en ettu naalu ettu ezhu onnu moonnu", "language": "ml", "expected": {"policy_number": "IN848713"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "policy number IN26884888, gaadi number DL 34 F 3838", "language": "hinglish", "expected": {"policy_number": "IN26884888", "vehicle_number": "DL34F3838"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "ente policy number q aar ettu onnu moonnu anju ezhu aaru randu randu", "language": "ml", "expected": {"policy_number": "QR81357622"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "single vehicle, hit a divider", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "ente policy number q aar anju naalu onpathu moonnu onnu onnu ezhu onpathu", "language": "ml", "expected": {"policy_number": "QR54931179"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "gaadi ka number hai GJ 84 U V784", "language": "hi", "expected": {"vehicle_number": "GJ84UV784"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "AX1373881", "language": "en", "expected": {"policy_number": "AX1373881"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "policy AX585883, vehicle RJ 03 AZ 7478", "language": "en", "expected": {"policy_number": "AX585883", "vehicle_number": "RJ03AZ7478"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "mudguard damaged near Edappally bridge", "language": "en", "expected": {"damaged_parts": ["mudguard"], "location": "Edappally bridge"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "the tail light is broken", "language": "en", "expected": {"damaged_parts": ["tail light"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "yes", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "yesterday at 10:00 pm", "language": "en", "expected": {"incident_datetime": "yesterday 10:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "DL 89 YF 5052", "language": "en", "expected": {"vehicle_number": "DL89YF5052"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "policy MK97268394, vehicle RJ 21 GM 2948", "language": "en", "expected": {"policy_number": "MK97268394", "vehicle_number": "RJ21GM2948"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "baad mein bataunga", "language": "hi", "expected": {"intent": "skip"}, "pending_field": "incident_datetime", "category": "edge_intent"}
+{"utterance": "signal pe peeche se car ne maara, front bumper toot gaya, around 10:40", "language": "hinglish", "expected": {"damaged_parts": ["bumper"], "incident_datetime": "around 10:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "AP 75 RS 2702", "language": "en", "expected": {"vehicle_number": "AP75RS2702"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "nahi, policy number IN74428323 hai", "language": "hinglish", "expected": {"policy_number": "IN74428323"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "wrong, vehicle number is MH 68 TR 4459", "language": "en", "expected": {"vehicle_number": "MH68TR4459"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "signal pe peeche se car ne maara, mudguard toot gaya, around 9:40", "language": "hinglish", "expected": {"damaged_parts": ["mudguard"], "incident_datetime": "around 9:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "signal pe car ne maara, tyre toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["tyre"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "vehicle number is TN 14 P 2855", "language": "en", "expected": {"vehicle_number": "TN14P2855"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "yesterday at 10:00 pm", "language": "en", "expected": {"incident_datetime": "yesterday 10:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "no", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "yes", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "yes", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "this morning at six thirty", "language": "en", "expected": {"incident_datetime": "this morning 6:30 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "ente policy number em kay ettu naalu naalu moonnu ettu poojyam", "language": "ml", "expected": {"policy_number": "MK844380"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "my policy number is QR508059", "language": "en", "expected": {"policy_number": "QR508059"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "another car hit us from behind", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "MP 79 TC 8883", "language": "en", "expected": {"vehicle_number": "MP79TC8883"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "yes", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "windshield damaged near Salt Lake junction", "language": "en", "expected": {"damaged_parts": ["windshield"], "location": "Salt Lake junction"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "nahi", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "koi nahi ghayal hua", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "aarkkum parikkilla", "language": "ml", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "signal pe peeche se car ne maara, bonnet toot gaya, around 8:40", "language": "hinglish", "expected": {"damaged_parts": ["bonnet"], "incident_datetime": "around 8:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "AP 37 X 7075", "language": "en", "expected": {"vehicle_number": "AP37X7075"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "signal pe peeche se car ne maara, tail light toot gaya, around 8:40", "language": "hinglish", "expected": {"damaged_parts": ["tail light"], "incident_datetime": "around 8:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "gaadi ka number hai KA 20 Z 4222", "language": "hi", "expected": {"vehicle_number": "KA20Z4222"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "no", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "yes", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "no", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "nahi", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "nahi, policy number MK4775593 hai", "language": "hinglish", "expected": {"policy_number": "MK4775593"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "nobody was hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "my policy number is AX5541844", "language": "en", "expected": {"policy_number": "AX5541844"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "third party was involved", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "wrong, vehicle number is MP 42 V 2808", "language": "en", "expected": {"vehicle_number": "MP42V2808"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "mujhe yaad nahi", "language": "hi", "expected": {"intent": "dont_know"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "vandi number WB 79 AR 7917", "language": "ml", "expected": {"vehicle_number": "WB79AR7917"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "cancel this claim", "language": "en", "expected": {"intent": "cancel"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "my policy is IN34726604 and vehicle number KA 36 ZT 5764", "language": "en", "expected": {"policy_number": "IN34726604", "vehicle_number": "KA36ZT5764"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "around 7:00", "language": "en", "expected": {"incident_datetime": "around 7:00"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "mera policy number hai q aar chhe paanch chhe paanch paanch chaar", "language": "hi", "expected": {"policy_number": "QR656554"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "mera policy number hai q aar ek saat aath ek paanch paanch ek paanch", "language": "hi", "expected": {"policy_number": "QR17815515"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "signal pe peeche se car ne maara, mudguard toot gaya, around 10:40", "language": "hinglish", "expected": {"damaged_parts": ["mudguard"], "incident_datetime": "around 10:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "policy MX960178, vehicle KL 48 SG 2586", "language": "en", "expected": {"policy_number": "MX960178", "vehicle_number": "KL48SG2586"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "everyone is fine", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "today around eleven fifteen aam", "language": "en", "expected": {"incident_datetime": "today around 11:15 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "help me", "language": "en", "expected": {"intent": "help"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "yesterday at 6:15 pm", "language": "en", "expected": {"incident_datetime": "yesterday 6:15 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "this morning at ten fifteen", "language": "en", "expected": {"incident_datetime": "this morning 10:15 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "policy number em ex two eight four two six five", "language": "en", "expected": {"policy_number": "MX284265"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "my policy number is PL76706833", "language": "en", "expected": {"policy_number": "PL76706833"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "yes", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "please repeat that", "language": "en", "expected": {"intent": "repeat"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "signal pe car ne maara, front bumper toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["bumper"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "gaadi ka number hai RJ 22 J 3058", "language": "hi", "expected": {"vehicle_number": "RJ22J3058"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "policy number em ex three five eight zero four nine one two", "language": "en", "expected": {"policy_number": "MX35804912"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "MX4548920", "language": "en", "expected": {"policy_number": "MX4548920"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "vehicle number is UP 04 JR 8692", "language": "en", "expected": {"vehicle_number": "UP04JR8692"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "signal pe peeche se car ne maara, door toot gaya, around 9:40", "language": "hinglish", "expected": {"damaged_parts": ["door"], "incident_datetime": "around 9:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "policy MK20173666, vehicle AP 89  U678", "language": "en", "expected": {"policy_number": "MK20173666", "vehicle_number": "AP89U678"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "yes", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "no one is hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "policy PL8463121, vehicle MP 81 RX 5667", "language": "en", "expected": {"policy_number": "PL8463121", "vehicle_number": "MP81RX5667"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "please repeat that", "language": "en", "expected": {"intent": "repeat"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "wrong, vehicle number is GJ 11 J 7647", "language": "en", "expected": {"vehicle_number": "GJ11J7647"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "my policy is MX08988422 and vehicle number RJ 58 C 7375", "language": "en", "expected": {"policy_number": "MX08988422", "vehicle_number": "RJ58C7375"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "WB 35 Z 5402", "language": "en", "expected": {"vehicle_number": "WB35Z5402"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "mudguard damaged near Kaloor signal", "language": "en", "expected": {"damaged_parts": ["mudguard"], "location": "Kaloor signal"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "door damaged near Silk Board junction", "language": "en", "expected": {"damaged_parts": ["door"], "location": "Silk Board junction"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "wrong, vehicle number is KL 05 LU 4312", "language": "en", "expected": {"vehicle_number": "KL05LU4312"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "my policy number is IN0084711", "language": "en", "expected": {"policy_number": "IN0084711"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "signal pe peeche se car ne maara, tail light toot gaya, around 8:40", "language": "hinglish", "expected": {"damaged_parts": ["tail light"], "incident_datetime": "around 8:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "nahi", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "single vehicle, hit a divider", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "policy number QR2907185, gaadi number DL 86 H 7387", "language": "hinglish", "expected": {"policy_number": "QR2907185", "vehicle_number": "DL86H7387"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "wrong, vehicle number is TN 81 Z 3262", "language": "en", "expected": {"vehicle_number": "TN81Z3262"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "nahi, policy number QR266097 hai", "language": "hinglish", "expected": {"policy_number": "QR266097"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "signal pe peeche se car ne maara, headlight toot gaya, around 6:40", "language": "hinglish", "expected": {"damaged_parts": ["headlight"], "incident_datetime": "around 6:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "vehicle number is DL 98 XK 9571", "language": "en", "expected": {"vehicle_number": "DL98XK9571"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "no other vehicle was involved", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "cancel this claim", "language": "en", "expected": {"intent": "cancel"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "my policy number is IN79716301", "language": "en", "expected": {"policy_number": "IN79716301"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "vehicle number is WB 38 XK 4225", "language": "en", "expected": {"vehicle_number": "WB38XK4225"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "start over", "language": "en", "expected": {"intent": "start_over"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "another car hit us from behind", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "MH 67 E 7825", "language": "en", "expected": {"vehicle_number": "MH67E7825"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "GJ 92 BE 1749", "language": "en", "expected": {"vehicle_number": "GJ92BE1749"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "koi aur nahi tha", "language": "hi", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "signal pe car ne maara, door toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["door"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "skip for now", "language": "en", "expected": {"intent": "skip"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "gaadi ka number hai TN 43 PS 7665", "language": "hi", "expected": {"vehicle_number": "TN43PS7665"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "my policy is MX9162669 and vehicle number TS 13 EX 6834", "language": "en", "expected": {"policy_number": "MX9162669", "vehicle_number": "TS13EX6834"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "MX72731141", "language": "en", "expected": {"policy_number": "MX72731141"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "nahi, policy number MK80943968 hai", "language": "hinglish", "expected": {"policy_number": "MK80943968"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "QR7067338", "language": "en", "expected": {"policy_number": "QR7067338"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "no", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "the windshield is broken", "language": "en", "expected": {"damaged_parts": ["windshield"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "skip for now", "language": "en", "expected": {"intent": "skip"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "mujhe yaad nahi", "language": "hi", "expected": {"intent": "dont_know"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "my policy number is MX3746686", "language": "en", "expected": {"policy_number": "MX3746686"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "policy IN7843022, vehicle MH 18 S 3278", "language": "en", "expected": {"policy_number": "IN7843022", "vehicle_number": "MH18S3278"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "mujhe yaad nahi", "language": "hi", "expected": {"intent": "dont_know"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "koi nahi ghayal hua", "language": "hi", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "signal pe peeche se car ne maara, door toot gaya, around 11:40", "language": "hinglish", "expected": {"damaged_parts": ["door"], "incident_datetime": "around 11:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "signal pe peeche se car ne maara, front bumper toot gaya, around 8:40", "language": "hinglish", "expected": {"damaged_parts": ["bumper"], "incident_datetime": "around 8:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "this morning at eleven", "language": "en", "expected": {"incident_datetime": "this morning 11:00 am"}, "pending_field": "incident_datetime", "category": "datetime_morning"}
+{"utterance": "ente policy number ay ex anju aaru onnu ezhu ezhu anju", "language": "ml", "expected": {"policy_number": "AX561775"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "MK24811121", "language": "en", "expected": {"policy_number": "MK24811121"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "policy PL181665, vehicle TN 96 EC 3727", "language": "en", "expected": {"policy_number": "PL181665", "vehicle_number": "TN96EC3727"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "third party was involved", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "policy number em kay three two zero four four eight three", "language": "en", "expected": {"policy_number": "MK3204483"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "no", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "ente policy number em kay ettu randu ezhu ettu moonnu aaru", "language": "ml", "expected": {"policy_number": "MK827836"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "yesterday at 7:15 pm", "language": "en", "expected": {"incident_datetime": "yesterday 7:15 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "the windshield is broken", "language": "en", "expected": {"damaged_parts": ["windshield"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "signal pe peeche se car ne maara, side mirror toot gaya, around 7:40", "language": "hinglish", "expected": {"damaged_parts": ["mirror"], "incident_datetime": "around 7:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "help me", "language": "en", "expected": {"intent": "help"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "my policy number is QR02495604", "language": "en", "expected": {"policy_number": "QR02495604"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "policy MK395854, vehicle TN 46 SL 4343", "language": "en", "expected": {"policy_number": "MK395854", "vehicle_number": "TN46SL4343"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "UP 43 M 1171", "language": "en", "expected": {"vehicle_number": "UP43M1171"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "signal pe car ne maara, windshield toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["windshield"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "registration number u pee six two see el seven three three four", "language": "en", "expected": {"vehicle_number": "UP62CL7334"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "mujhe yaad nahi", "language": "hi", "expected": {"intent": "dont_know"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "vehicle number is KA 51 U 3638", "language": "en", "expected": {"vehicle_number": "KA51U3638"}, "pending_field": "vehicle_number", "category": "vehicle_labelled"}
+{"utterance": "please repeat that", "language": "en", "expected": {"intent": "repeat"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "please repeat that", "language": "en", "expected": {"intent": "repeat"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "signal pe peeche se car ne maara, door toot gaya, around 9:40", "language": "hinglish", "expected": {"damaged_parts": ["door"], "incident_datetime": "around 9:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "my policy is MK54403914 and vehicle number WB 77 AJ 5732", "language": "en", "expected": {"policy_number": "MK54403914", "vehicle_number": "WB77AJ5732"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "today around eleven forty five aam", "language": "en", "expected": {"incident_datetime": "today around 11:45 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "registration number em aitch four zero ex one three six seven", "language": "en", "expected": {"vehicle_number": "MH40X1367"}, "pending_field": "vehicle_number", "category": "vehicle_spoken_en"}
+{"utterance": "ente policy number q aar onpathu onnu onnu onnu ettu onnu onnu", "language": "ml", "expected": {"policy_number": "QR9111811"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "skip for now", "language": "en", "expected": {"intent": "skip"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "signal pe peeche se car ne maara, headlight toot gaya, around 9:40", "language": "hinglish", "expected": {"damaged_parts": ["headlight"], "incident_datetime": "around 9:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "aarkkum parikkilla", "language": "ml", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "policy number PL20065558, gaadi number MP 80 MB 7453", "language": "hinglish", "expected": {"policy_number": "PL20065558", "vehicle_number": "MP80MB7453"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "yes my friend is hurt", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "policy number q aar six nine one eight zero nine six", "language": "en", "expected": {"policy_number": "QR6918096"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "signal pe peeche se car ne maara, mudguard toot gaya, around 9:40", "language": "hinglish", "expected": {"damaged_parts": ["mudguard"], "incident_datetime": "around 9:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "yes", "language": "en", "expected": {"third_party": "Yes"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "single vehicle, hit a divider", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "policy PL63458935, vehicle RJ 88 R 9006", "language": "en", "expected": {"policy_number": "PL63458935", "vehicle_number": "RJ88R9006"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "gaadi ka number hai AP 12 FZ 2574", "language": "hi", "expected": {"vehicle_number": "AP12FZ2574"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "no one is hurt", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "nahi, policy number MK0248248 hai", "language": "hinglish", "expected": {"policy_number": "MK0248248"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "signal pe peeche se car ne maara, bonnet toot gaya, around 8:40", "language": "hinglish", "expected": {"damaged_parts": ["bonnet"], "incident_datetime": "around 8:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "signal pe peeche se car ne maara, headlight toot gaya, around 11:40", "language": "hinglish", "expected": {"damaged_parts": ["headlight"], "incident_datetime": "around 11:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "signal pe car ne maara, side mirror toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["mirror"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "wrong, vehicle number is MP 21 RB 2799", "language": "en", "expected": {"vehicle_number": "MP21RB2799"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "today around nine thirty aam", "language": "en", "expected": {"incident_datetime": "today around 9:30 am"}, "pending_field": "incident_datetime", "category": "datetime_spoken"}
+{"utterance": "signal pe peeche se car ne maara, windshield toot gaya, around 8:40", "language": "hinglish", "expected": {"damaged_parts": ["windshield"], "incident_datetime": "around 8:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "policy MX03767230, vehicle KL 37 F 3756", "language": "en", "expected": {"policy_number": "MX03767230", "vehicle_number": "KL37F3756"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "the mudguard is broken", "language": "en", "expected": {"damaged_parts": ["mudguard"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "wrong, vehicle number is DL 06 X 4116", "language": "en", "expected": {"vehicle_number": "DL06X4116"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "the tyre is broken", "language": "en", "expected": {"damaged_parts": ["tyre"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "MX756367", "language": "en", "expected": {"policy_number": "MX756367"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "GJ 49 P H500", "language": "en", "expected": {"vehicle_number": "GJ49PH500"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "vandi number GJ 52 EP 5216", "language": "ml", "expected": {"vehicle_number": "GJ52EP5216"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "signal pe peeche se car ne maara, tyre toot gaya, around 10:40", "language": "hinglish", "expected": {"damaged_parts": ["tyre"], "incident_datetime": "around 10:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "policy number IN874393, gaadi number MP 26 SJ 3636", "language": "hinglish", "expected": {"policy_number": "IN874393", "vehicle_number": "MP26SJ3636"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "policy number em ex six two five four four eight one one", "language": "en", "expected": {"policy_number": "MX62544811"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "mera policy number hai i en do shunya aath paanch do chaar chhe", "language": "hi", "expected": {"policy_number": "IN2085246"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "vandi number TN 23 J 2431", "language": "ml", "expected": {"vehicle_number": "TN23J2431"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "gaadi ka number hai TS 58 B 9941", "language": "hi", "expected": {"vehicle_number": "TS58B9941"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "my policy number is MX261023", "language": "en", "expected": {"policy_number": "MX261023"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "help me", "language": "en", "expected": {"intent": "help"}, "pending_field": null, "category": "edge_intent"}
+{"utterance": "my policy number is MK56723166", "language": "en", "expected": {"policy_number": "MK56723166"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "ente policy number ay ex moonnu anju onpathu moonnu moonnu randu ettu onnu", "language": "ml", "expected": {"policy_number": "AX35933281"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "ente policy number em kay poojyam ezhu onnu anju naalu randu onnu", "language": "ml", "expected": {"policy_number": "MK0715421"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "saade das baje", "language": "hi", "expected": {"incident_datetime": "10:30"}, "pending_field": "incident_datetime", "category": "datetime_hi_half"}
+{"utterance": "policy QR48529871, vehicle TN 96 MA 8169", "language": "en", "expected": {"policy_number": "QR48529871", "vehicle_number": "TN96MA8169"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "no other vehicle was involved", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "mudguard damaged near Baner road", "language": "en", "expected": {"damaged_parts": ["mudguard"], "location": "Baner road"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "signal pe peeche se car ne maara, tyre toot gaya, around 6:40", "language": "hinglish", "expected": {"damaged_parts": ["tyre"], "incident_datetime": "around 6:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "no", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "mera policy number hai ay ex chhe do nau ek shunya nau saat teen", "language": "hi", "expected": {"policy_number": "AX62910973"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "gaadi ka number hai DL 39 UP 4217", "language": "hi", "expected": {"vehicle_number": "DL39UP4217"}, "pending_field": "vehicle_number", "category": "vehicle_hi"}
+{"utterance": "policy number pee el one eight four seven five two four", "language": "en", "expected": {"policy_number": "PL1847524"}, "pending_field": "policy_number", "category": "policy_spoken_en"}
+{"utterance": "no other vehicle was involved", "language": "en", "expected": {"third_party": "No"}, "pending_field": "third_party", "category": "third_party"}
+{"utterance": "kal raat gyarah baje", "language": "hi", "expected": {"incident_datetime": "kal raat 11:00 pm"}, "pending_field": "incident_datetime", "category": "datetime_hi"}
+{"utterance": "yesterday at 8:15 pm", "language": "en", "expected": {"incident_datetime": "yesterday 8:15 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "my policy number is IN29746413", "language": "en", "expected": {"policy_number": "IN29746413"}, "pending_field": "policy_number", "category": "policy_labelled"}
+{"utterance": "nahi, policy number MX40549921 hai", "language": "hinglish", "expected": {"policy_number": "MX40549921"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "i dont remember", "language": "en", "expected": {"intent": "dont_know"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "vandi number TN 52 NX 5520", "language": "ml", "expected": {"vehicle_number": "TN52NX5520"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "AP 87 J 7128", "language": "en", "expected": {"vehicle_number": "AP87J7128"}, "pending_field": "vehicle_number", "category": "vehicle_written"}
+{"utterance": "signal pe peeche se car ne maara, headlight toot gaya, around 11:40", "language": "hinglish", "expected": {"damaged_parts": ["headlight"], "incident_datetime": "around 11:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "nahi, policy number MK3886176 hai", "language": "hinglish", "expected": {"policy_number": "MK3886176"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "signal pe peeche se car ne maara, mudguard toot gaya, around 8:40", "language": "hinglish", "expected": {"damaged_parts": ["mudguard"], "incident_datetime": "around 8:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "everyone is fine", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "vandi number WB 51 M 7253", "language": "ml", "expected": {"vehicle_number": "WB51M7253"}, "pending_field": "vehicle_number", "category": "vehicle_ml"}
+{"utterance": "yesterday at 7:15 pm", "language": "en", "expected": {"incident_datetime": "yesterday 7:15 pm"}, "pending_field": "incident_datetime", "category": "datetime_written"}
+{"utterance": "signal pe peeche se car ne maara, headlight toot gaya, around 11:40", "language": "hinglish", "expected": {"damaged_parts": ["headlight"], "incident_datetime": "around 11:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "signal pe peeche se car ne maara, bonnet toot gaya, around 7:40", "language": "hinglish", "expected": {"damaged_parts": ["bonnet"], "incident_datetime": "around 7:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "haan chot lagi hai", "language": "hi", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "why do you need this", "language": "en", "expected": {"intent": "why"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "door damaged near Kaloor signal", "language": "en", "expected": {"damaged_parts": ["door"], "location": "Kaloor signal"}, "pending_field": null, "category": "damage_location"}
+{"utterance": "nahi, policy number IN92756964 hai", "language": "hinglish", "expected": {"policy_number": "IN92756964"}, "pending_field": "policy_number", "category": "correction_policy"}
+{"utterance": "wrong, vehicle number is KL 02 PH 4487", "language": "en", "expected": {"vehicle_number": "KL02PH4487"}, "pending_field": "vehicle_number", "category": "correction_vehicle"}
+{"utterance": "around 7:30", "language": "en", "expected": {"incident_datetime": "around 7:30"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "signal pe car ne maara, headlight toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["headlight"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "no", "language": "en", "expected": {"anyone_hurt": false}, "pending_field": "anyone_hurt", "category": "injury"}
+{"utterance": "MX414278", "language": "en", "expected": {"policy_number": "MX414278"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "IN14554403", "language": "en", "expected": {"policy_number": "IN14554403"}, "pending_field": "policy_number", "category": "policy_bare"}
+{"utterance": "ente policy number pee el moonnu poojyam randu ettu anju onpathu", "language": "ml", "expected": {"policy_number": "PL302859"}, "pending_field": "policy_number", "category": "policy_spoken_ml"}
+{"utterance": "policy AX2858248, vehicle GJ 36 T 5446", "language": "en", "expected": {"policy_number": "AX2858248", "vehicle_number": "GJ36T5446"}, "pending_field": null, "category": "both_ids"}
+{"utterance": "baad mein bataunga", "language": "hi", "expected": {"intent": "skip"}, "pending_field": "incident_datetime", "category": "edge_intent"}
+{"utterance": "mera policy number hai pee el saat aath shunya shunya do saat", "language": "hi", "expected": {"policy_number": "PL780027"}, "pending_field": "policy_number", "category": "policy_spoken_hi"}
+{"utterance": "around 10:00", "language": "en", "expected": {"incident_datetime": "around 10:00"}, "pending_field": "incident_datetime", "category": "datetime_bare"}
+{"utterance": "signal pe car ne maara, mudguard toot gaya", "language": "hinglish", "expected": {"damaged_parts": ["mudguard"]}, "pending_field": null, "category": "damage_hinglish"}
+{"utterance": "the side mirror is broken", "language": "en", "expected": {"damaged_parts": ["mirror"]}, "pending_field": "damaged_parts", "category": "damage_only"}
+{"utterance": "signal pe peeche se car ne maara, side mirror toot gaya, around 11:40", "language": "hinglish", "expected": {"damaged_parts": ["mirror"], "incident_datetime": "around 11:40"}, "pending_field": null, "category": "narrative_hinglish"}
+{"utterance": "skip for now", "language": "en", "expected": {"intent": "skip"}, "pending_field": "policy_number", "category": "edge_intent"}
+{"utterance": "yes my friend is hurt", "language": "en", "expected": {"anyone_hurt": true}, "pending_field": "anyone_hurt", "category": "injury"}

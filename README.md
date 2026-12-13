@@ -84,3 +84,42 @@ redaction), and the full flow to read-back.
    ("K A zero five M X four three two one"), location, third party.
 3. Confirm each ID when read back — or correct one: "nahi, MX nahi, MK".
 4. Say "submit" after the full read-back.
+
+## Adaption track — synthetic dataset & evaluation
+
+ClaimVoice's runtime AI is **Gnani-only** (Prisma STT, Evon LLM, Timbre TTS),
+per the Gnani PS2 rules. Adaption is used **offline**, where it genuinely
+helps: building and optimising the dataset of messy roadside claim utterances
+that our deterministic extraction layer (IDs, dates, yes/no, intents — the
+fields where a wrong value costs double) is measured against.
+
+- `data/generate_dataset.py` — reproducible generator (seeded, synthetic
+  only: invented policy/vehicle numbers, no real registrations or personal
+  details).
+- `data/claim_utterances.jsonl` / `.csv` — **1,074 utterances** in English,
+  Hindi, Hinglish and romanised Malayalam: written/spoken policy and vehicle
+  numbers, both IDs in one utterance, spoken dates/times (including STT
+  artefacts like "ten thirty aam"), injury/third-party yes-no, damage +
+  location, full Hinglish narratives, corrections, and edge replies
+  (don't-know, skip, repeat, why, cancel, start-over). Each row carries the
+  expected fields JSON and the pending question context. Upload-ready for
+  Adaption dataset optimisation.
+- `eval/evaluate.py` — runs deterministic extraction
+  (`app.claim.regex_extract` + intent detection) against the dataset and
+  reports field accuracy overall, by field and by language.
+
+Measured results (`python3 eval/evaluate.py`):
+
+- Baseline before dataset-driven fixes: **80.5%** field accuracy
+  (policy numbers only 37.4% — spoken IDs truncated, policy segment
+  overrunning into the vehicle number).
+- After fixing the failure patterns the dataset exposed (policy-segment
+  trimming, spoken letter aliases, pending-field ID choice, injury phrases,
+  plate spacing variants, Malayalam don't-know): **100%** on the 1,274
+  field checks in this synthetic set, with the existing 49-test suite green.
+
+Honest caveat: the dataset is template-generated, so 100% is regression
+coverage of known utterance shapes, not a real-world accuracy claim. Its
+value is catching parser regressions across languages and formats before
+judges do; Adaption optimisation is the path to widening coverage beyond
+these templates.
