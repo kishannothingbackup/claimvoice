@@ -1,4 +1,4 @@
-"""ClaimVoice backend: FastAPI + in-memory / client-held claim sessions."""
+"""Dhwani backend: FastAPI + in-memory / client-held claim sessions."""
 from __future__ import annotations
 
 import json
@@ -49,7 +49,7 @@ from .claim import (  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 app = FastAPI(
-    title="ClaimVoice — Gnani PS2",
+    title="Dhwani — Gnani PS2",
     docs_url=None,
     redoc_url=None,
     openapi_url=None,

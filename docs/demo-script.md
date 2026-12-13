@@ -1,4 +1,4 @@
-# ClaimVoice demo script — 60–90 seconds
+# Dhwani demo script — 60–90 seconds
 
 Live: https://claimvoice-backup20.vercel.app ·
 Insurer / noise / benchmark demo: https://claimvoice-backup20.vercel.app/demo
@@ -24,7 +24,7 @@ it drives the exact same state machine.
 
 ### 0:00–0:08 — The problem (welcome screen)
 
-> "After a crash, nobody can type a form. ClaimVoice takes the whole
+> "After a crash, nobody can type a form. Dhwani takes the whole
 > motor insurance claim by voice — no typing, in the caller's language."
 
 Tap through language selection (English / code-mix is fine) and the
@@ -115,7 +115,7 @@ reproduce with `python3 eval/benchmark.py`):
 
 Final line, no new claims:
 
-> "ClaimVoice: the claim is taken at the roadside, by voice, with the
+> "Dhwani: the claim is taken at the roadside, by voice, with the
 > IDs proven before submit."
 
 ## If something breaks

@@ -1,8 +1,12 @@
-# ClaimVoice — Voice Motor Insurance Claim Intake
+# DHWANI — Voice Insurance Assistance
+
+<p align="center"><img src="static/logo.svg" alt="Dhwani — Voice Insurance Assistance" width="320"></p>
+
+*Formerly ClaimVoice (renamed 13 Dec 2026; repo and live URL unchanged).*
 
 HackOdisha 6.0 · Gnani Problem Statement 2 (Insurance)
 
-**After a crash, nobody can type a form.** ClaimVoice takes the complete
+**After a crash, nobody can type a form.** Dhwani takes the complete
 motor insurance claim at the roadside, by voice, with no typing: the
 policyholder holds one big button, speaks in any supported language
 (English code-mix welcome), and watches the claim card fill in live.
@@ -30,7 +34,7 @@ when connectivity returns.
 
 ## Tracks
 
-| Track | How ClaimVoice uses it |
+| Track | How Dhwani uses it |
 |---|---|
 | **Gnani** (runtime) | Prisma v3.0 code-mix STT with insurance keyword biasing, Evon v3.5 for free-text extraction, Timbre v3.0 TTS read-back. API platform only, key server-side. |
 | **Adaption** (offline) | Dataset optimisation on our 1,074 synthetic claim utterances: deduplicated to 679 rows, quality 6.0 → 6.4. Enhanced completions are prose, not extraction JSON, so the original expected fields stay ground truth — see [`docs/adaption-dataset.md`](docs/adaption-dataset.md). Runtime stays Gnani-only. |
@@ -63,7 +67,7 @@ a wrong ID stored.
 
 ## How it maps to the judging criteria
 
-| Judged on | How ClaimVoice handles it |
+| Judged on | How Dhwani handles it |
 |---|---|
 | IDs/numbers under noise (wrong policy/vehicle number costs double) | Prisma v3.0 code-mix STT with insurance **keyword biasing** + topic context; deterministic normalisation of spoken IDs (English + Hindi number words, Devanagari digits, "double three"); Indian plate format validation (incl. BH series); every ID is **read back character-by-character** and must be explicitly confirmed before submit |
 | Structured claim + read-back + voice corrections | Claim state machine (client-held, serverless-safe); deterministic-first extraction for IDs/dates/yes-no/injury, Evon v3.5 only for free-text (location/damage/third-party) with few-shot examples + conversation history; corrections ("nahi, MX nahi, MK") replace the value and force re-confirmation; full read-back via Timbre TTS before submission |
@@ -138,7 +142,7 @@ redaction), and the full flow to read-back.
 
 ## Adaption track — synthetic dataset & evaluation
 
-ClaimVoice's runtime AI is **Gnani-only** (Prisma STT, Evon LLM, Timbre TTS),
+Dhwani's runtime AI is **Gnani-only** (Prisma STT, Evon LLM, Timbre TTS),
 per the Gnani PS2 rules. Adaption is used **offline**, where it genuinely
 helps: building and optimising the dataset of messy roadside claim utterances
 that our deterministic extraction layer (IDs, dates, yes/no, intents — the
@@ -177,7 +181,7 @@ these templates.
 
 ### Adaption run result (13 Dec 2026)
 
-The 1,074-row dataset was uploaded to Adaption ("ClaimVoice claim
+The 1,074-row dataset was uploaded to Adaption ("Dhwani claim
 utterances"). Adaption diagnosed it **6/10, "Poor quality"** — valid JSON
 and a clear task, but sparse completions and repeated prompt patterns.
 The adaptation cost **11 credits** on the Free plan and finished
@@ -185,12 +189,12 @@ successfully: Adaption's Measure tab reports quality **6.0 → 6.4
 (+6.7%)**, and deduplication cut the set to **679 rows**.
 
 The free-plan public export is saved at
-`data/adapted/ClaimVoice_claim_utterances_adapted.csv` and evaluated by
+`data/adapted/Dhwani_claim_utterances_adapted.csv` and evaluated by
 `eval/evaluate_adapted.py` (results: `data/adapted/evaluation.json`).
 Honest finding: the `enhanced_completion` column is verbose assistant
 prose (median 125 words; **0/679 rows parse as JSON**), and expected
 field values survive in it in 615/824 checks (74.6%). That optimises for
-a chatty answer, not the terse JSON extraction ClaimVoice needs, so the
+a chatty answer, not the terse JSON extraction Dhwani needs, so the
 original `expected_json` stays the ground truth for `eval/evaluate.py`.
 The useful outputs of the run are the deduplication and the diagnosis.
 Full details: `docs/adaption-dataset.md`.

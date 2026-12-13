@@ -1,4 +1,4 @@
-"""Claim state machine + deterministic normalisation for ClaimVoice.
+"""Claim state machine + deterministic normalisation for Dhwani.
 
 Design rule (judging): a wrong policy/vehicle number costs double, so IDs are
 never trusted from the LLM alone. They are normalised deterministically,
@@ -1567,7 +1567,7 @@ def handle_intent(
                 f"{(lang or 'your language').title()} in the language "
                 f"selector above so my voice matches. {nxt}"), notes
     if intent == "identity":
-        return ("I'm ClaimVoice, an automated assistant that records motor "
+        return ("I'm Dhwani, an automated assistant that records motor "
                 f"insurance claim details by voice. {nxt}"), notes
     if intent == "joke":
         return ("Ha — I'll leave the comedy to you; my jokes are not "

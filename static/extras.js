@@ -1,4 +1,4 @@
-/* ClaimVoice judge demo & insurer page (/demo).
+/* Dhwani judge demo & insurer page (/demo).
    CSP-safe: no inline script/style, no innerHTML — every server or user
    string reaches the page through textContent. */
 (function () {
