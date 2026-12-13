@@ -58,7 +58,7 @@
   let busy = false;
   let voiceOn = true;
   let highContrast = false;
-  let handsFree = false;
+  let handsFree = true; // hands-free is the default mode
   let hfHeardSpeech = false;
   let hfLastLoudAt = 0;
   let selectedLang = 'indic-auto';
@@ -1877,20 +1877,32 @@
   window.addEventListener('pagehide', () => stopAllAudio());
 
   // Bind Push-to-Talk buttons across Screens 4, 5, 6
+  function syncHandsFreeUI() {
+    const t = $('handsFreeToggle');
+    if (t) {
+      t.setAttribute('aria-checked', String(handsFree));
+      t.classList.toggle('is-on', handsFree);
+    }
+    const hint = $('handsFreeHint');
+    if (hint) hint.textContent = handsFree
+      ? 'Auto-listen after each reply — just speak after the question. Tap the mic to stop.'
+      : 'Off — tap and hold the mic for each reply.';
+    $('micStatusTitle').textContent = handsFree
+      ? 'Hands-free listening' : 'Tap and hold to speak';
+    $('micStatusSub').textContent = handsFree
+      ? 'Speak after each question — tap mic to stop'
+      : 'Release when finished speaking';
+  }
   const hfToggle = $('handsFreeToggle');
   if (hfToggle) {
-    hfToggle.addEventListener('change', () => {
-      handsFree = hfToggle.checked;
-      $('handsFreeHint').hidden = !handsFree;
-      $('micStatusTitle').textContent = handsFree
-        ? 'Hands-free listening' : 'Tap and hold to speak';
-      $('micStatusSub').textContent = handsFree
-        ? 'Speak after each question — tap mic to stop'
-        : 'Release when finished speaking';
+    hfToggle.addEventListener('click', () => {
+      handsFree = !handsFree;
+      syncHandsFreeUI();
       saveLocalState();
       if (handsFree) maybeHandsFreeListen();
     });
   }
+  syncHandsFreeUI();
   bindPushToTalk('micPrimaryBtn', 'voice');
   bindPushToTalk('detailsMicBtn', 'details');
   bindPushToTalk('readbackMicBtn', 'readback');
@@ -1915,11 +1927,8 @@
         selectedLang = saved.selectedLang || 'indic-auto';
         voiceOn = saved.voiceOn !== undefined ? Boolean(saved.voiceOn) : true;
         highContrast = Boolean(saved.highContrast);
-        handsFree = Boolean(saved.handsFree);
-        if ($('handsFreeToggle')) {
-          $('handsFreeToggle').checked = handsFree;
-          $('handsFreeHint').hidden = !handsFree;
-        }
+        handsFree = saved.handsFree !== undefined ? Boolean(saved.handsFree) : true;
+        syncHandsFreeUI();
         document.body.classList.toggle('high-contrast', highContrast);
         updateLanguageUI();
 

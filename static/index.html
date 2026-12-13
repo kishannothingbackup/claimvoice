@@ -591,11 +591,16 @@
           Release when finished speaking
         </p>
         <p id="recTimer" hidden class="font-mono text-[13px] font-semibold text-err-red tabular-nums">● 0:00</p>
-        <label class="inline-flex items-center gap-2 mt-1 cursor-pointer">
-          <input id="handsFreeToggle" type="checkbox" class="w-5 h-5 rounded text-forest focus:ring-emerald">
-          <span class="text-[13px] font-semibold text-charcoal">Hands-free: auto-listen after each reply</span>
-        </label>
-        <p id="handsFreeHint" hidden class="text-[12px] text-slate-muted">Hands-free on — just speak after the question. Tap the mic to stop.</p>
+      </div>
+
+      <div class="hf-card w-full" >
+        <div class="hf-card-text">
+          <p id="handsFreeLabel" class="hf-card-title">Hands-free</p>
+          <p id="handsFreeHint" class="hf-card-sub">Auto-listen after each reply — just speak after the question. Tap the mic to stop.</p>
+        </div>
+        <button id="handsFreeToggle" type="button" role="switch" aria-checked="true" aria-labelledby="handsFreeLabel" aria-describedby="handsFreeHint" class="hf-switch is-on">
+          <span class="hf-switch-knob" aria-hidden="true"></span>
+        </button>
       </div>
 
       <!-- Collapsible / Always-Ready Typed Fallback Bar -->
