@@ -226,11 +226,49 @@ class Claim:
 
 AFFIRM = re.compile(r"\b(correct|yes|haan|ha|right|sahi|theek hai|ok|okay|submit|file|confirm)\b|हाँ|सही|ठीक")
 CORRECTION_HINT = re.compile(r"\b(nahi|nahin|not|wrong|galat|correction|change)\b|नहीं|गलत")
+POLICY_MENTION = re.compile(r"\bpolicy\b", re.I)
+VEHICLE_MENTION = re.compile(r"\b(vehicle|registration|reg\.?\s*no|number plate|plate)\b", re.I)
+# Words that may surround a bare ID answer without being part of the ID.
+ID_FILLER = {
+    "my", "the", "is", "hai", "policy", "vehicle", "registration", "number",
+    "no", "plate", "mera", "meri", "yeh", "ye", "it", "its", "this", "that",
+}
 
 
-def apply_extraction(claim: Claim, extracted: dict, raw_text: str) -> list[str]:
-    """Merge LLM/regex-extracted fields into claim. Returns notes for UI."""
+def bare_id_candidate(raw_text: str) -> str | None:
+    """ID from a bare answer ('MX456789', 'em ex four five...'), else None.
+
+    Only fires when every token is ID-like or known filler, so ordinary
+    sentences never assemble into a fake ID.
+    """
+    tokens = re.findall(r"[a-z0-9]+", raw_text.translate(DEVANAGARI_DIGITS).lower())
+    core = [t for t in tokens if t not in ID_FILLER]
+    if not core:
+        return None
+    for tok in core:
+        if tok in DIGIT_WORDS or tok in LETTER_WORDS or len(tok) == 1 \
+                or tok.isdigit() or any(c.isdigit() for c in tok) \
+                or (tok.isalpha() and len(tok) <= 3):
+            continue
+        return None
+    candidate = spoken_to_alnum(" ".join(core))
+    return candidate if 6 <= len(candidate) <= 20 else None
+
+
+def apply_extraction(claim: Claim, extracted: dict, raw_text: str,
+                     pending_field: str | None = None) -> list[str]:
+    """Merge LLM/regex-extracted fields into claim. Returns notes for UI.
+
+    pending_field is the field the assistant just asked for. A bare ID
+    answering that question belongs to that field, whatever the extractor
+    labelled it — and a value that is not a valid Indian plate is never
+    stored as a vehicle number.
+    """
     notes = []
+    extracted = dict(extracted or {})
+    if pending_field is None:
+        missing_now = claim.missing()
+        pending_field = missing_now[0] if missing_now else None
     # Injury: deterministic check on raw words beats the LLM.
     if detect_injury(raw_text):
         claim.fields["anyone_hurt"] = True
@@ -244,21 +282,62 @@ def apply_extraction(claim: Claim, extracted: dict, raw_text: str) -> list[str]:
         else:
             return notes
 
-    for key, value in (extracted or {}).items():
+    # --- ID disambiguation: pending question + format beat extractor label.
+    veh_raw, pol_raw = extracted.get("vehicle_number"), extracted.get("policy_number")
+    if veh_raw and not pol_raw:
+        _, veh_valid = normalize_vehicle_number(str(veh_raw))
+        _, pol_valid = normalize_policy_number(str(veh_raw))
+        if not claim.fields["policy_number"] and not VEHICLE_MENTION.search(raw_text) \
+                and not CORRECTION_HINT.search(raw_text.lower()) \
+                and pol_valid and (not veh_valid or (
+                    pending_field == "policy_number"
+                    and not claim.fields["vehicle_number"])):
+            # e.g. asked for policy, extractor labelled MX456789 a vehicle.
+            extracted["policy_number"] = extracted.pop("vehicle_number")
+            notes.append("id_reclassified_to_policy")
+    elif pol_raw and not veh_raw:
+        _, veh_valid = normalize_vehicle_number(str(pol_raw))
+        if pending_field == "vehicle_number" and veh_valid \
+                and not claim.fields["vehicle_number"] \
+                and not CORRECTION_HINT.search(raw_text.lower()) \
+                and not POLICY_MENTION.search(raw_text):
+            extracted["vehicle_number"] = extracted.pop("policy_number")
+            notes.append("id_reclassified_to_vehicle")
+    if pending_field in ("policy_number", "vehicle_number") \
+            and not extracted.get("policy_number") \
+            and not extracted.get("vehicle_number") \
+            and not claim.fields[pending_field]:
+        candidate = bare_id_candidate(raw_text)
+        if candidate:
+            if pending_field == "policy_number" \
+                    and normalize_policy_number(candidate)[1]:
+                extracted["policy_number"] = candidate
+            elif pending_field == "vehicle_number" \
+                    and normalize_vehicle_number(candidate)[1]:
+                extracted["vehicle_number"] = candidate
+
+    for key, value in extracted.items():
         if key not in FIELDS or value in (None, "", []):
             continue
         if key == "vehicle_number":
             formatted, valid = normalize_vehicle_number(str(value))
-            if formatted and formatted != claim.fields[key]:
+            if not valid:
+                # Not an Indian plate (e.g. MX456789): never store it as a
+                # vehicle number; the assistant re-asks instead of looping
+                # on a wrong field.
+                notes.append("vehicle_number_rejected_format")
+            elif formatted != claim.fields[key]:
                 claim.fields[key] = formatted
                 claim.confirmed_ids.discard(key)
-                notes.append("vehicle_number_updated" if valid else "vehicle_number_unverified_format")
+                notes.append("vehicle_number_updated")
         elif key == "policy_number":
             formatted, valid = normalize_policy_number(str(value))
-            if formatted and formatted != claim.fields[key]:
+            if not valid:
+                notes.append("policy_number_rejected_format")
+            elif formatted != claim.fields[key]:
                 claim.fields[key] = formatted
                 claim.confirmed_ids.discard(key)
-                notes.append("policy_number_updated" if valid else "policy_number_unverified_format")
+                notes.append("policy_number_updated")
         elif key == "anyone_hurt":
             claim.fields[key] = bool(value)
             if value:
@@ -293,7 +372,7 @@ PART_WORDS = ["mudguard", "bumper", "headlight", "taillight", "mirror", "door",
               "fender", "indicator", "grille", "roof", "boot"]
 
 
-def regex_extract(text: str) -> dict:
+def regex_extract(text: str, pending_field: str | None = None) -> dict:
     out: dict = {}
     t = text.translate(DEVANAGARI_DIGITS)
     m = PLATE_IN_TEXT.search(t)
@@ -310,6 +389,16 @@ def regex_extract(text: str) -> dict:
         cand = spoken_to_alnum(pm.group(1))
         if len(cand) >= 6:
             out["policy_number"] = cand
+    if pending_field in ("policy_number", "vehicle_number") \
+            and "policy_number" not in out and "vehicle_number" not in out:
+        candidate = bare_id_candidate(text)
+        if candidate:
+            if pending_field == "policy_number" \
+                    and normalize_policy_number(candidate)[1]:
+                out["policy_number"] = candidate
+            elif pending_field == "vehicle_number" \
+                    and normalize_vehicle_number(candidate)[1]:
+                out["vehicle_number"] = candidate
     tm = TIME_RE.search(t)
     if tm:
         out["incident_datetime"] = tm.group(0)

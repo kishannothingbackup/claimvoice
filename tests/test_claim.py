@@ -91,3 +91,68 @@ def test_regex_fallback_extraction():
     assert out["vehicle_number"] == "KA05MX4321"
     assert "mudguard" in out["damaged_parts"]
     assert out["anyone_hurt"] is False
+
+
+def test_policy_answer_mislabelled_as_vehicle_is_reclassified():
+    # Regression (13 Dec live): asked policy, user said MX456789, extractor
+    # labelled it vehicle_number, policy stayed empty and looped.
+    c = Claim()
+    c.fields["anyone_hurt"] = False
+    notes = apply_extraction(c, {"vehicle_number": "MX456789"}, "MX456789",
+                             pending_field="policy_number")
+    assert c.fields["policy_number"] == "MX456789"
+    assert c.fields["vehicle_number"] is None
+    assert "id_reclassified_to_policy" in notes
+
+
+def test_bare_policy_answer_without_extraction():
+    c = Claim()
+    apply_extraction(c, {}, "em ex four five six seven eight nine",
+                     pending_field="policy_number")
+    assert c.fields["policy_number"] == "MX456789"
+    assert c.fields["vehicle_number"] is None
+
+
+def test_vehicle_only_turn():
+    c = Claim()
+    c.fields["policy_number"] = "MX456789"
+    apply_extraction(c, {"vehicle_number": "KL07AB1234"}, "KL 07 AB 1234",
+                     pending_field="vehicle_number")
+    assert c.fields["vehicle_number"] == "KL 07 AB 1234"
+    assert c.fields["policy_number"] == "MX456789"
+
+
+def test_both_ids_in_one_turn():
+    c = Claim()
+    apply_extraction(
+        c, {"policy_number": "MX456789", "vehicle_number": "KL07AB1234"},
+        "policy MX456789, vehicle KL 07 AB 1234",
+        pending_field="policy_number")
+    assert c.fields["policy_number"] == "MX456789"
+    assert c.fields["vehicle_number"] == "KL 07 AB 1234"
+
+
+def test_invalid_plate_never_stored_as_vehicle():
+    c = Claim()
+    c.fields["policy_number"] = "POL123456"
+    notes = apply_extraction(c, {"vehicle_number": "MX456789"}, "MX456789",
+                             pending_field="vehicle_number")
+    assert c.fields["vehicle_number"] is None
+    assert "vehicle_number_rejected_format" in notes
+
+
+def test_policy_correction_replaces_and_unconfirms():
+    c = Claim()
+    apply_extraction(c, {"vehicle_number": "MX456789"}, "MX456789",
+                     pending_field="policy_number")
+    c.confirmed_ids.add("policy_number")
+    apply_extraction(c, {"policy_number": "MK456789"},
+                     "nahi, MX nahi, MK456789", pending_field=None)
+    assert c.fields["policy_number"] == "MK456789"
+    assert "policy_number" not in c.confirmed_ids
+    assert c.fields["vehicle_number"] is None
+
+
+def test_regex_bare_policy_answer():
+    out = regex_extract("MX456789", pending_field="policy_number")
+    assert out == {"policy_number": "MX456789"}

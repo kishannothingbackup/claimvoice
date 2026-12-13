@@ -63,6 +63,12 @@ Rules:
 - For corrections ("nahi, MX nahi, MK"), output the CORRECTED value only.
 - Copy policy/vehicle numbers exactly as spoken, keeping letters and digits;
   do not invent characters. If unsure, omit the field.
+- The assistant just asked for the field named in "Assistant just asked for".
+  A bare ID in reply to that question belongs to THAT field.
+- vehicle_number must be an Indian registration plate: 2 letters, 1-2 digits,
+  1-3 letters, 1-4 digits (e.g. KA05MX4321), or BH series (22BH1234AA).
+  An alphanumeric ID without that pattern (e.g. MX456789) is a policy
+  number, never a vehicle number.
 - anyone_hurt: true only if someone is actually hurt/injured.
 - Never promise claim approval, amount, or fault. Extraction only.
 - Omit fields not mentioned. Output {} if nothing extractable."""
@@ -74,7 +80,8 @@ def _proxy() -> str | None:
     return os.getenv("https_proxy") or os.getenv("HTTPS_PROXY")
 
 
-def extract_fields(utterance: str, claim_state: dict) -> dict:
+def extract_fields(utterance: str, claim_state: dict,
+                   pending_field: str | None = None) -> dict:
     resp = httpx.post(
         f"{BASE_URL}/v1/chat/completions",
         proxy=_proxy(), trust_env=False,
@@ -87,6 +94,7 @@ def extract_fields(utterance: str, claim_state: dict) -> dict:
                 {"role": "system", "content": EXTRACTION_SYSTEM},
                 {"role": "user", "content":
                     f"Current claim: {json.dumps(claim_state)}\n"
+                    f"Assistant just asked for: {pending_field or 'unknown'}\n"
                     f"Latest utterance: {utterance}"},
             ],
         },

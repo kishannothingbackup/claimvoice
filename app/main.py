@@ -118,15 +118,17 @@ def process_utterance(claim: Claim, text: str,
             "Please keep photos of the damage and the other vehicle.")
         return resp
 
+    missing_now = claim.missing()
+    pending_field = missing_now[0] if missing_now else None
     extracted: dict = {}
     if gnani.has_key() and text:
         try:
-            extracted = gnani.extract_fields(text, claim.fields)
+            extracted = gnani.extract_fields(text, claim.fields, pending_field)
         except Exception:
-            extracted = regex_extract(text)  # never dead-end the caller
+            extracted = regex_extract(text, pending_field)  # never dead-end
     else:
-        extracted = regex_extract(text)
-    notes = apply_extraction(claim, extracted, text)
+        extracted = regex_extract(text, pending_field)
+    notes = apply_extraction(claim, extracted, text, pending_field)
     return turn_response(claim, text, notes, detected_language)
 
 
