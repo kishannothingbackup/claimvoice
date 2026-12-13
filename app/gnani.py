@@ -68,9 +68,16 @@ Rules:
 - Omit fields not mentioned. Output {} if nothing extractable."""
 
 
+def _proxy() -> str | None:
+    # Explicit proxy + trust_env=False: some environments set NO_PROXY with
+    # bracketed IPv6 entries that httpx's URL parser rejects (InvalidURL).
+    return os.getenv("https_proxy") or os.getenv("HTTPS_PROXY")
+
+
 def extract_fields(utterance: str, claim_state: dict) -> dict:
     resp = httpx.post(
         f"{BASE_URL}/v1/chat/completions",
+        proxy=_proxy(), trust_env=False,
         headers={"X-API-Key-ID": API_KEY, "Content-Type": "application/json"},
         json={
             "model": "evon-v3.5",

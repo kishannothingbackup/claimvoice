@@ -140,6 +140,9 @@ def detect_injury(text: str) -> bool:
     instruction is not.
     """
     t = text.lower()
+    # Interrogative mentions ("is anyone hurt?") are questions, not injuries.
+    t = re.sub(r"\b(is|are|was|were) (anyone|anybody|someone|he|she|they) "
+               r"(hurt|injured)\b", "", t)
     for pat in INJURY_PATTERNS:
         for m in re.finditer(pat, t):
             window = t[max(0, m.start() - 30):m.end() + 10]
@@ -247,6 +250,8 @@ def apply_extraction(claim: Claim, extracted: dict, raw_text: str) -> list[str]:
             parts = value if isinstance(value, list) else [value]
             merged = list(dict.fromkeys((claim.fields[key] or []) + [str(p) for p in parts]))
             claim.fields[key] = merged
+        elif key == "third_party" and isinstance(value, bool):
+            claim.fields[key] = "Yes" if value else "No"
         else:
             claim.fields[key] = str(value).strip()
 
