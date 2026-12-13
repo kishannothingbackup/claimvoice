@@ -2,13 +2,56 @@
 
 HackOdisha 6.0 · Gnani Problem Statement 2 (Insurance)
 
-A voice agent that takes a complete motor insurance claim at the roadside,
-with no typing. The policyholder holds one big button, speaks in any
-supported language (English code-mix welcome), and watches the claim card
-fill in live. Built **only** on the Gnani API Platform — no Agent Builder.
+**After a crash, nobody can type a form.** ClaimVoice takes the complete
+motor insurance claim at the roadside, by voice, with no typing: the
+policyholder holds one big button, speaks in any supported language
+(English code-mix welcome), and watches the claim card fill in live.
+IDs are normalised deterministically, validated, and read back
+character-by-character for explicit confirmation before submit — a wrong
+policy or vehicle number costs double, so it is never trusted from the
+model alone. Injury pauses the claim with 112 first; approval, amount
+and fault are never promised. Built **only** on the Gnani API Platform —
+no Agent Builder.
+
+**Live:** https://claimvoice-backup20.vercel.app ·
+**Insurer / noise / benchmark demo:** https://claimvoice-backup20.vercel.app/demo ·
+**Demo script (60–90 s):** [`docs/demo-script.md`](docs/demo-script.md)
 
 > Synthetic policies and vehicles only. No real registration numbers or
 > personal details are used anywhere in this project or its tests.
+
+## Tracks
+
+| Track | How ClaimVoice uses it |
+|---|---|
+| **Gnani** (runtime) | Prisma v3.0 code-mix STT with insurance keyword biasing, Evon v3.5 for free-text extraction, Timbre v3.0 TTS read-back. API platform only, key server-side. |
+| **Adaption** (offline) | Dataset optimisation on our 1,074 synthetic claim utterances: deduplicated to 679 rows, quality 6.0 → 6.4. Enhanced completions are prose, not extraction JSON, so the original expected fields stay ground truth — see [`docs/adaption-dataset.md`](docs/adaption-dataset.md). Runtime stays Gnani-only. |
+| **ArgosX** | Security 100, Performance 100, **overall 94**. All 8 findings fixed and live; re-scan to confirm still pending, so 94 is the honest number until it lands. |
+
+## Benchmark (measured, reproducible)
+
+`python3 eval/benchmark.py` — 1,074 synthetic utterances, 1,274 field
+checks, 540 ID checks. Full pipeline = `regex_extract` + `detect_intent`
++ `apply_extraction`; noisy variants are deterministic STT-artefact
+corruptions. Full method, failure analysis and caveats:
+[`docs/benchmark-results.md`](docs/benchmark-results.md).
+
+| Pipeline / variant | Field accuracy | ID accuracy |
+|---|---|---|
+| Baseline (regex only), clean | 1194/1274 — 93.7% | 540/540 — 100% |
+| Full, clean | 1274/1274 — 100% | 540/540 — 100% |
+| Full, plate spaces | 100% | 100% |
+| Full, number-word swap (en→hi) | 99.1% | 100% |
+| Full, aam/peem | 98.1% | 100% |
+| Full, filler ("uh, um, …, like") | 88.7% | 93.7% |
+| Full, combined noise | 85.9% | 93.7% |
+
+Local deterministic turn: median 0.568 ms, p95 0.999 ms. Live typed turn
+≈ 0.65 s; TTS ≈ 1.8–2.8 s uncached, ≈ 0.47 s cached. Honest caveat:
+the dataset is template-generated, so clean 100% is regression coverage
+of known utterance shapes, not a real-world accuracy claim — and every
+ID failure under noise is a missing value that triggers a re-ask, never
+a wrong ID stored.
 
 ## How it maps to the judging criteria
 
