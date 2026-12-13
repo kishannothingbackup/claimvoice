@@ -299,7 +299,11 @@ def process_utterance(
     claim.transcript_log.append(text)
     low = text.lower()
     active_lang = _active_language(language, detected_language, claim)
-    explicit_target = target_field if target_field in FIELDS else None
+    explicit_target = (
+        target_field
+        if (target_field in FIELDS or target_field == "third_party_vehicle_registration")
+        else None
+    )
 
     if sensitive:
         return _intent_response(
@@ -356,6 +360,12 @@ def process_utterance(
                 "accident_date": claim.accident_date,
                 "accident_time": claim.accident_time,
                 "accident_datetime_meta": claim.accident_datetime_meta,
+                "third_party_involved": claim.third_party_involved,
+                "third_party_vehicle_registration": claim.third_party_vehicle_registration,
+                "third_party_vehicle_registration_confirmed": bool(
+                    claim.third_party_vehicle_registration_confirmed
+                    or "third_party_vehicle_registration" in claim.confirmed_ids
+                ),
                 "fields": {
                     k: (list(v) if isinstance(v, list) else v)
                     for k, v in claim.fields.items()
@@ -399,7 +409,10 @@ def process_utterance(
 
     pending_field = explicit_target or claim.pending_field()
     explicit_target_correction = bool(
-        explicit_target and claim.fields.get(explicit_target) not in (None, "", [])
+        explicit_target and (
+            (explicit_target == "third_party_vehicle_registration" and claim.third_party_vehicle_registration)
+            or claim.fields.get(explicit_target) not in (None, "", [])
+        )
     )
 
     # 1) Conversational intent before extraction ("i dont remember", help,
@@ -495,7 +508,7 @@ def process_utterance(
         if (
             det_probe
             and intent in ("dont_know", "skip")
-            and pending_field not in (None, "anyone_hurt")
+            and pending_field not in (None, "anyone_hurt", "third_party_vehicle_registration")
         ):
             claim.skipped.add(pending_field)
             extra_ack = (
@@ -891,17 +904,23 @@ def _extract_and_reply(
                 if explicit_target and key != explicit_target and key not in ("policy_number", "vehicle_number"):
                     continue
                 if (
-                    pending_field == "third_party"
+                    (pending_field in ("third_party", "third_party_vehicle_registration")
+                     or (not claim.missing() and claim.unconfirmed_ids()[:1] == ["third_party_vehicle_registration"]))
                     and not effective_corr
                     and key in ("vehicle_number", "policy_number")
                 ):
                     plt_fmt, plt_ok = normalize_vehicle_number(str(value))
-                    if plt_ok and (
-                        not extracted.get("third_party")
-                        or extracted.get("third_party") in ("Yes", "No")
-                    ):
-                        extracted["third_party"] = f"Yes, other vehicle {plt_fmt}"
-                        llm_fields_used["third_party"] = extracted["third_party"]
+                    if plt_ok:
+                        if pending_field == "third_party_vehicle_registration" or claim.unconfirmed_ids()[:1] == ["third_party_vehicle_registration"]:
+                            if "third_party_vehicle_registration" not in extracted:
+                                extracted["third_party_vehicle_registration"] = plt_fmt
+                                llm_fields_used["third_party_vehicle_registration"] = plt_fmt
+                        elif (
+                            not extracted.get("third_party")
+                            or extracted.get("third_party") in ("Yes", "No")
+                        ):
+                            extracted["third_party"] = f"Yes, other vehicle {plt_fmt}"
+                            llm_fields_used["third_party"] = extracted["third_party"]
                     continue
                 # If asking vehicle_number and LLM emitted policy_number without
                 # user mentioning "policy", validate strictly as vehicle_number.
@@ -928,9 +947,19 @@ def _extract_and_reply(
                         llm_fields_used["policy_number"] = p_fmt
                     continue
                 # Lock already-filled fields unless explicit CORRECTION or targeted update.
-                if claim.fields.get(key) not in (None, "", []) and not effective_corr:
+                already_set = (
+                    claim.third_party_vehicle_registration
+                    if key == "third_party_vehicle_registration"
+                    else claim.fields.get(key)
+                )
+                if already_set not in (None, "", []) and not effective_corr:
                     continue
-                if key == "policy_number" and key not in extracted:
+                if key == "third_party_vehicle_registration" and key not in extracted:
+                    fmt, valid = normalize_vehicle_number(str(value))
+                    if valid and fmt:
+                        extracted["third_party_vehicle_registration"] = fmt
+                        llm_fields_used["third_party_vehicle_registration"] = fmt
+                elif key == "policy_number" and key not in extracted:
                     fmt, valid = normalize_policy_number(str(value))
                     if valid and fmt:
                         extracted["policy_number"] = fmt
@@ -985,8 +1014,14 @@ def _extract_and_reply(
 
     # A plate given while answering third-party is the OTHER vehicle,
     # never overwrite the caller's own vehicle or policy number with it.
+    unconf_top = claim.unconfirmed_ids()[:1] if not claim.missing() else []
     is_tp_context = (
-        pending_field == "third_party" and not (evon_is_correction or explicit_correction)
+        pending_field in ("third_party", "third_party_vehicle_registration")
+        and not (evon_is_correction or explicit_correction)
+    ) or (
+        unconf_top == ["third_party_vehicle_registration"]
+        and not POLICY_MENTION.search(extract_text)
+        and not re.search(r"\bmy\s+(?:own\s+)?(?:vehicle|car|bike)\b", extract_text, re.I)
     ) or any(
         w in extract_text.lower()
         for w in (
@@ -1004,18 +1039,26 @@ def _extract_and_reply(
         if extracted.get("vehicle_number"):
             other = extracted.pop("vehicle_number")
             formatted, valid = normalize_vehicle_number(str(other))
-            extracted["third_party"] = (
-                f"Yes, other vehicle {formatted}" if valid else "Yes"
-            )
-        if extracted.get("policy_number") and pending_field == "third_party":
+            if pending_field == "third_party_vehicle_registration" or unconf_top == ["third_party_vehicle_registration"]:
+                if valid and formatted:
+                    extracted["third_party_vehicle_registration"] = formatted
+            else:
+                extracted["third_party"] = (
+                    f"Yes, other vehicle {formatted}" if valid else "Yes"
+                )
+        if extracted.get("policy_number") and pending_field in ("third_party", "third_party_vehicle_registration"):
             other_pol = extracted.pop("policy_number")
             formatted, valid = normalize_vehicle_number(str(other_pol))
-            if valid and "third_party" not in extracted:
-                extracted["third_party"] = f"Yes, other vehicle {formatted}"
+            if valid:
+                if pending_field == "third_party_vehicle_registration":
+                    extracted.setdefault("third_party_vehicle_registration", formatted)
+                elif "third_party" not in extracted:
+                    extracted["third_party"] = f"Yes, other vehicle {formatted}"
 
     before = {
         k: (list(v) if isinstance(v, list) else v) for k, v in claim.fields.items()
     }
+    before_tp_plate = claim.third_party_vehicle_registration
     miss_before = claim.miss_streak if claim.last_miss_field == pending_field else 0
     is_corr_applied = bool(evon_is_correction or explicit_correction)
     notes = apply_extraction(
@@ -1034,8 +1077,8 @@ def _extract_and_reply(
         llm_fields=llm_fields_used,
         is_correction=is_corr_applied,
     )
-    progressed = before != claim.fields or any(
-        n.endswith("_confirmed") or n in ("resumed", "injury_detected")
+    progressed = before != claim.fields or before_tp_plate != claim.third_party_vehicle_registration or any(
+        n.endswith("_confirmed") or n in ("resumed", "injury_detected", "third_party_vehicle_updated", "third_party_vehicle_rejected_confirmation")
         for n in notes
     )
     if progressed:

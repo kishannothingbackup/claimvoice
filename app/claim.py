@@ -52,6 +52,7 @@ FIELD_LABELS = {
     "location": "Location",
     "damaged_parts": "Damaged parts",
     "third_party": "Third party involved",
+    "third_party_vehicle_registration": "Other vehicle registration number",
     "anyone_hurt": "Anyone hurt",
 }
 FOLLOW_UPS = {
@@ -60,7 +61,8 @@ FOLLOW_UPS = {
     "incident_datetime": "When did the accident happen? You can tell me the date and approximate time naturally. For example, you can say January 5th at 3 PM, yesterday evening, or around 10 days ago.",
     "location": "Where did the accident happen? Please tell me the place or nearest landmark.",
     "damaged_parts": "Which parts of your vehicle are damaged?",
-    "third_party": "Was another vehicle or person involved? If yes, please tell me their vehicle number if you have it.",
+    "third_party": "Was another vehicle or person involved?",
+    "third_party_vehicle_registration": "Please tell me the registration number of the other vehicle.",
     "anyone_hurt": "Is anyone hurt?",
 }
 # Ask about safety first (matches the greeting), then IDs, then details.
@@ -73,6 +75,7 @@ FIELD_EXAMPLES = {
     "location": "For example, 'near Kaloor signal, Kochi'.",
     "damaged_parts": "For example, 'front bumper and headlight'.",
     "third_party": "A simple yes or no is fine.",
+    "third_party_vehicle_registration": "For example, KA 05 AB 1234 — or say 'I don't know' if you didn't catch it.",
     "anyone_hurt": "A simple yes or no is fine.",
 }
 # Clear explanation of what each field is (used when caller asks "What is ...?")
@@ -83,6 +86,7 @@ FIELD_WHAT = {
     "location": "That is the road, junction, town, or nearest landmark where the accident happened.",
     "damaged_parts": "Those are the parts of your vehicle that were hit, dented, scratched, or broken.",
     "third_party": "Third party means any other vehicle, pedestrian, or property involved in the accident.",
+    "third_party_vehicle_registration": "That is the number plate of the other vehicle involved in the accident, if you saw it.",
     "anyone_hurt": "I am checking whether any driver, passenger, or bystander needs medical help.",
 }
 # Where to find each detail when the caller doesn't remember it.
@@ -101,6 +105,9 @@ FIELD_WHERE = {
                       "enough — bumper, headlight, mirror, door, and so on."),
     "third_party": ("I only need to know whether another vehicle or person "
                     "was involved."),
+    "third_party_vehicle_registration": ("If you saw or noted the other vehicle's "
+                                         "number plate, you can read it out — "
+                                         "otherwise just say you don't know it."),
     "anyone_hurt": "Please take a moment to check everyone with you.",
 }
 FIELD_WHY = {
@@ -118,6 +125,9 @@ FIELD_WHY = {
                       "assess the repair before inspection."),
     "third_party": ("If another vehicle or person was involved, the insurer "
                     "needs to know for the other party's claim as well."),
+    "third_party_vehicle_registration": ("Having the other vehicle's registration "
+                                         "number helps the insurer identify the "
+                                         "third-party vehicle for claim settlement."),
     "anyone_hurt": ("Safety comes first — if anyone is hurt, getting medical "
                     "help matters more than the claim."),
 }
@@ -375,15 +385,19 @@ def build_extraction_results(
     llm_keys = set((llm_fields or {}).keys())
     results: list[dict[str, Any]] = []
     for key, val in (extracted or {}).items():
-        if key not in FIELDS or val in (None, "", []):
+        if (key not in FIELDS and key != "third_party_vehicle_registration") or val in (None, "", []):
             continue
         if f"{key}_rejected_format" in notes:
             continue
-        stored_val = claim.fields.get(key)
+        stored_val = (
+            claim.third_party_vehicle_registration
+            if key == "third_party_vehicle_registration"
+            else claim.fields.get(key)
+        )
         canonical_val = stored_val if stored_val not in (None, "", []) else val
         src = "correction" if is_correction else ("llm" if key in llm_keys else "deterministic")
-        conf = "high" if (key == active_field or key in ("policy_number", "vehicle_number", "anyone_hurt")) else "medium"
-        req_conf = key in ("policy_number", "vehicle_number")
+        conf = "high" if (key == active_field or key in ("policy_number", "vehicle_number", "third_party_vehicle_registration", "anyone_hurt")) else "medium"
+        req_conf = key in ("policy_number", "vehicle_number", "third_party_vehicle_registration")
         results.append(
             ExtractionResult(
                 target_field=key,
@@ -424,9 +438,21 @@ class Claim:
     last_updated_field: str | None = None
     field_history: list = field(default_factory=list)
     provisional: dict = field(default_factory=dict)  # vague location/damage
+    third_party_involved: bool | None = None
+    third_party_vehicle_registration: str | None = None
+    third_party_vehicle_registration_confirmed: bool = False
+    third_party_vehicle_skipped: bool = False
 
     def missing(self) -> list[str]:
-        return [f for f in ASK_ORDER if self.fields.get(f) in (None, "", [])]
+        items = [f for f in ASK_ORDER if self.fields.get(f) in (None, "", [])]
+        if (
+            self.third_party_involved is True
+            and not self.third_party_vehicle_registration
+            and not self.third_party_vehicle_skipped
+            and "third_party" not in self.skipped
+        ):
+            items.append("third_party_vehicle_registration")
+        return items
 
     def askable_missing(self) -> list[str]:
         """Missing fields not skipped — what to ask about next."""
@@ -443,8 +469,17 @@ class Claim:
         return skipped[0] if skipped else None
 
     def unconfirmed_ids(self) -> list[str]:
-        return [f for f in ("policy_number", "vehicle_number")
-                if self.fields.get(f) and f not in self.confirmed_ids]
+        out: list[str] = []
+        if (
+            self.third_party_vehicle_registration
+            and not self.third_party_vehicle_registration_confirmed
+            and "third_party_vehicle_registration" not in self.confirmed_ids
+        ):
+            out.append("third_party_vehicle_registration")
+        for f in ("policy_number", "vehicle_number"):
+            if self.fields.get(f) and f not in self.confirmed_ids:
+                out.append(f)
+        return out
 
     def next_prompt(self) -> str:
         if self.cancelled:
@@ -461,10 +496,15 @@ class Claim:
         if skipped:
             f = skipped[0]
             return (f"Now let's come back to the {FIELD_LABELS[f].lower()} "
-                    f"we skipped. {FIELD_WHERE[f]} {FOLLOW_UPS[f]}")
+                    f"we skipped. {FIELD_WHERE.get(f, '')} {FOLLOW_UPS[f]}").strip()
         unconfirmed = self.unconfirmed_ids()
         if unconfirmed:
             f = unconfirmed[0]
+            if f == "third_party_vehicle_registration":
+                return (
+                    f"I heard {self.third_party_vehicle_registration} for the "
+                    "other vehicle. Is that correct?"
+                )
             return (f"Please confirm your {FIELD_LABELS[f].lower()}: "
                     f"{spell_out(self.fields[f])}. Say 'correct' if this is "
                     f"right, or say the correct {FIELD_LABELS[f].lower()}.")
@@ -479,6 +519,9 @@ class Claim:
             self.accident_datetime_meta,
             fallback_text=f.get("incident_datetime"),
         )
+        tp_display = f.get("third_party")
+        if self.third_party_involved is True and self.third_party_vehicle_registration:
+            tp_display = f"Yes, other vehicle {spell_out(self.third_party_vehicle_registration)}"
         return (
             "Here is your claim. "
             f"Policy number: {spell_out(f['policy_number'] or '')}. "
@@ -486,7 +529,7 @@ class Claim:
             f"Accident date and time: {dt_read}. "
             f"Location: {f.get('location')}. "
             f"Damaged parts: {', '.join(f.get('damaged_parts') or [])}. "
-            f"Third party: {f.get('third_party')}. "
+            f"Third party: {tp_display}. "
             f"Anyone hurt: {hurt}. "
             "Say 'submit' to file this claim, or tell me what to correct."
         )
@@ -508,12 +551,12 @@ class Claim:
                 else:
                     c.fields[f] = val
         c.confirmed_ids = {x for x in (d.get("confirmed_ids") or [])
-                           if x in ("policy_number", "vehicle_number")}
+                           if x in ("policy_number", "vehicle_number", "third_party_vehicle_registration")}
         c.paused_for_injury = bool(d.get("paused_for_injury"))
         c.completed = bool(d.get("completed"))
         c.reference = d.get("reference")
         c.transcript_log = list(d.get("transcript_log") or [])[-50:]
-        c.skipped = {x for x in (d.get("skipped") or []) if x in FIELDS}
+        c.skipped = {x for x in (d.get("skipped") or []) if x in FIELDS or x == "third_party_vehicle_registration"}
         partial = d.get("partial_id")
         c.partial_id = partial if isinstance(partial, dict) \
             and partial.get("field") in ("policy_number", "vehicle_number") \
@@ -538,9 +581,22 @@ class Claim:
         c.cancelled = bool(d.get("cancelled"))
         c.last_updated_field = d.get("last_updated_field") or None
         c.field_history = [x for x in (d.get("field_history") or [])
-                           if x in FIELDS][-20:]
+                           if x in FIELDS or x == "third_party_vehicle_registration"][-20:]
         c.provisional = d.get("provisional") \
             if isinstance(d.get("provisional"), dict) else {}
+        if "third_party_involved" in d:
+            tp_inv = d.get("third_party_involved")
+            c.third_party_involved = tp_inv if isinstance(tp_inv, bool) else None
+            c.third_party_vehicle_registration = d.get("third_party_vehicle_registration") or None
+            c.third_party_vehicle_registration_confirmed = bool(
+                d.get("third_party_vehicle_registration_confirmed")
+                or "third_party_vehicle_registration" in c.confirmed_ids
+            )
+            c.third_party_vehicle_skipped = bool(d.get("third_party_vehicle_skipped"))
+        elif c.fields.get("third_party"):
+            _sync_third_party_from_value(c, c.fields["third_party"])
+        if c.third_party_vehicle_registration_confirmed:
+            c.confirmed_ids.add("third_party_vehicle_registration")
         return c
 
     def to_dict(self) -> dict:
@@ -549,6 +605,10 @@ class Claim:
         d["skipped"] = sorted(self.skipped)
         d["missing"] = self.missing()
         d["unconfirmed_ids"] = self.unconfirmed_ids()
+        d["third_party_vehicle_registration_confirmed"] = bool(
+            self.third_party_vehicle_registration_confirmed
+            or "third_party_vehicle_registration" in self.confirmed_ids
+        )
         return d
 
 
@@ -603,6 +663,8 @@ def _is_field_targeted_for_correction(
     low = (raw_text or "").lower()
     if pending_field == key:
         return True
+    if key == "third_party" and pending_field == "third_party_vehicle_registration":
+        return True
     field_cues = {
         "policy_number": r"\b(policy|pol)\b",
         "vehicle_number": r"\b(vehicle|car|bike|scooter|plate|registration|reg)\b",
@@ -610,18 +672,88 @@ def _is_field_targeted_for_correction(
         "location": r"\b(location|place|road|signal|junction|where|street|highway)\b",
         "damaged_parts": r"\b(damage|damaged|part|parts|bumper|headlight|mirror|door|bonnet|mudguard|tyre|wheel|dent|scratch)\b",
         "third_party": r"\b(third\s*party|other\s*(vehicle|car|person|bike)|another)\b",
+        "third_party_vehicle_registration": r"\b(third\s*party|other\s*(vehicle|car|person|bike)|another)\b",
         "anyone_hurt": r"\b(hurt|injur|injured|safe)\b",
     }
     if key in field_cues and re.search(field_cues[key], low):
         return True
     # Short single-field corrections like "nahi, MX nahi, MK" where old value shares tokens/prefix.
-    if extracted_count == 1 and key in ("policy_number", "vehicle_number"):
+    if extracted_count == 1 and key in ("policy_number", "vehicle_number", "third_party_vehicle_registration"):
         return True
     if old_val:
         old_tokens = re.findall(r"[A-Za-z0-9]{2,}", str(old_val).upper())
         if any(tok in raw_text.upper() for tok in old_tokens):
             return True
     return False
+
+
+def _find_plate_in_text(text: str) -> str | None:
+    if not text:
+        return None
+    for m in PLATE_IN_TEXT.finditer(text):
+        fmt, ok = normalize_vehicle_number(m.group(0))
+        if ok and fmt:
+            return fmt
+    bm = re.search(r"\b\d{2}[\s-]*BH[\s-]*\d{4}[\s-]*[A-Za-z]{1,2}\b", text, re.I)
+    if bm:
+        fmt, ok = normalize_vehicle_number(bm.group(0))
+        if ok and fmt:
+            return fmt
+    return None
+
+
+def _sync_third_party_from_value(claim: Claim, raw_val: Any) -> None:
+    """Keep third_party summary and structured third-party vehicle fields in sync."""
+    if isinstance(raw_val, bool):
+        if raw_val:
+            claim.third_party_involved = True
+            claim.third_party_vehicle_skipped = False
+            claim.fields["third_party"] = "Yes"
+        else:
+            claim.third_party_involved = False
+            claim.third_party_vehicle_registration = None
+            claim.third_party_vehicle_registration_confirmed = False
+            claim.confirmed_ids.discard("third_party_vehicle_registration")
+            claim.third_party_vehicle_skipped = False
+            claim.fields["third_party"] = "No"
+        return
+
+    sval = str(raw_val or "").strip()
+    if not sval:
+        return
+    low = sval.lower()
+    if re.fullmatch(r"(no|none|no one|nobody|nope|nahi|nahin)", low) or low.startswith("no ") or "no third party" in low or "no other vehicle" in low:
+        claim.third_party_involved = False
+        claim.third_party_vehicle_registration = None
+        claim.third_party_vehicle_registration_confirmed = False
+        claim.confirmed_ids.discard("third_party_vehicle_registration")
+        claim.third_party_vehicle_skipped = False
+        claim.fields["third_party"] = "No"
+        return
+
+    plate = _find_plate_in_text(sval)
+    if plate:
+        prev_plate = claim.third_party_vehicle_registration
+        claim.third_party_involved = True
+        claim.third_party_vehicle_registration = plate
+        claim.third_party_vehicle_skipped = False
+        if prev_plate != plate:
+            claim.third_party_vehicle_registration_confirmed = False
+            claim.confirmed_ids.discard("third_party_vehicle_registration")
+        claim.fields["third_party"] = (
+            sval if plate in sval else f"Yes, other vehicle {plate}"
+        )
+        return
+
+    if re.search(r"\b(unknown|not sure|dont know|don't know|didn'?t see|did not see|not known|not provided|fled|ran away|hit and run|pedestrian)\b", low):
+        claim.third_party_involved = False if low == "not sure" else True
+        claim.third_party_vehicle_skipped = True
+        claim.fields["third_party"] = sval
+        return
+
+    claim.third_party_involved = True
+    claim.third_party_vehicle_skipped = False
+    claim.fields["third_party"] = sval
 
 
 def apply_extraction(claim: Claim, extracted: dict, raw_text: str,
@@ -657,30 +789,88 @@ def apply_extraction(claim: Claim, extracted: dict, raw_text: str,
         )
     )
 
-    if strict_target_only and pending_field in FIELDS:
+    if strict_target_only and (pending_field in FIELDS or pending_field == "third_party_vehicle_registration"):
         # When caller explicitly targeted a field (e.g., clicked a field chip on
         # Review/Follow-up), reject unrelated fields unless clearly compatible.
         allowed = {pending_field}
         if pending_field in ("policy_number", "vehicle_number"):
             allowed.update(("policy_number", "vehicle_number"))
+        elif pending_field == "third_party_vehicle_registration":
+            allowed.update(("third_party_vehicle_registration", "third_party", "vehicle_number"))
         extracted = {k: v for k, v in extracted.items() if k in allowed}
 
-    # --- Active-field routing for third_party: never overwrite caller's own
-    #     vehicle_number or policy_number when answering third-party question.
-    if pending_field == "third_party" and not own_id_explicit:
+    unconfirmed_before = claim.unconfirmed_ids()
+    confirming_tp_plate = bool(
+        not claim.missing()
+        and unconfirmed_before
+        and unconfirmed_before[0] == "third_party_vehicle_registration"
+        and not own_id_explicit
+    )
+    tp_plate_ctx = pending_field in ("third_party", "third_party_vehicle_registration") or confirming_tp_plate
+
+    # --- Active-field routing for third_party / third_party_vehicle_registration:
+    #     never overwrite caller's own vehicle_number or policy_number.
+    if tp_plate_ctx and not own_id_explicit:
         for id_key in ("vehicle_number", "policy_number"):
             if extracted.get(id_key):
                 cand_fmt, cand_ok = normalize_vehicle_number(str(extracted[id_key]))
                 extracted.pop(id_key)
-                if cand_ok:
-                    existing_tp = str(extracted.get("third_party") or "").strip()
-                    if not existing_tp or existing_tp.lower() in ("yes", "no"):
-                        extracted["third_party"] = f"Yes, other vehicle {cand_fmt}"
-                    elif cand_fmt not in existing_tp:
-                        extracted["third_party"] = f"{existing_tp} ({cand_fmt})"
+                if cand_ok and cand_fmt:
+                    if pending_field == "third_party_vehicle_registration" or confirming_tp_plate:
+                        extracted["third_party_vehicle_registration"] = cand_fmt
+                    else:
+                        existing_tp = str(extracted.get("third_party") or "").strip()
+                        if not existing_tp or existing_tp.lower() in ("yes", "no"):
+                            extracted["third_party"] = f"Yes, other vehicle {cand_fmt}"
+                        elif cand_fmt not in existing_tp:
+                            extracted["third_party"] = f"{existing_tp} ({cand_fmt})"
+
+    if pending_field == "third_party_vehicle_registration":
+        # Any third_party plate string extracted for this question updates
+        # third_party_vehicle_registration directly.
+        if extracted.get("third_party") and "third_party_vehicle_registration" not in extracted:
+            tp_plate = _find_plate_in_text(str(extracted["third_party"]))
+            if tp_plate:
+                extracted["third_party_vehicle_registration"] = tp_plate
+        if "third_party_vehicle_registration" not in extracted:
+            cand = bare_id_candidate(raw_text)
+            if cand:
+                fmt, ok = normalize_vehicle_number(cand)
+                if ok and fmt:
+                    extracted["third_party_vehicle_registration"] = fmt
+                elif not _looks_like_prose(raw_text):
+                    notes.append("third_party_vehicle_rejected_format")
+            elif (
+                not _looks_like_prose(raw_text)
+                and not AFFIRM.search(raw_text.lower())
+                and not re.search(r"^\s*(no|nope|nahi|nahin)\s*$", raw_text.lower())
+                and any(c.isdigit() for c in raw_text)
+            ):
+                notes.append("third_party_vehicle_rejected_format")
+
+    if confirming_tp_plate:
+        if "third_party" in extracted and "third_party_vehicle_registration" not in extracted:
+            tp_plate = _find_plate_in_text(str(extracted["third_party"]))
+            if tp_plate:
+                extracted["third_party_vehicle_registration"] = tp_plate
+        if (
+            "third_party_vehicle_registration" not in extracted
+            and (NO_RE.search(raw_text.lower()) or is_corr)
+        ):
+            cand = bare_id_candidate(raw_text)
+            if cand and normalize_vehicle_number(cand)[1]:
+                extracted["third_party_vehicle_registration"] = normalize_vehicle_number(cand)[0]
+            elif not cand:
+                claim.third_party_vehicle_registration = None
+                claim.third_party_vehicle_registration_confirmed = False
+                claim.confirmed_ids.discard("third_party_vehicle_registration")
+                claim.third_party_vehicle_skipped = False
+                claim.fields["third_party"] = "Yes"
+                notes.append("third_party_vehicle_rejected_confirmation")
+                return notes
 
     # --- ID disambiguation: active question strictly governs ambiguous IDs.
-    if pending_field != "third_party" or own_id_explicit:
+    if not tp_plate_ctx or own_id_explicit:
         veh_raw, pol_raw = extracted.get("vehicle_number"), extracted.get("policy_number")
         if veh_raw and not pol_raw:
             _, veh_valid = normalize_vehicle_number(str(veh_raw))
@@ -718,20 +908,39 @@ def apply_extraction(claim: Claim, extracted: dict, raw_text: str,
                     extracted["vehicle_number"] = candidate
 
     extracted_count = len([k for k, v in extracted.items()
-                           if k in FIELDS and v not in (None, "", [])])
+                           if (k in FIELDS or k == "third_party_vehicle_registration") and v not in (None, "", [])])
 
     for key, value in extracted.items():
-        if key not in FIELDS or value in (None, "", []):
+        if (key not in FIELDS and key != "third_party_vehicle_registration") or value in (None, "", []):
             continue
-        existing = claim.fields.get(key)
+        existing = (
+            claim.third_party_vehicle_registration
+            if key == "third_party_vehicle_registration"
+            else claim.fields.get(key)
+        )
         already_filled = existing not in (None, "", [])
         if already_filled:
-            if not (is_corr and _is_field_targeted_for_correction(
+            if not (is_corr or confirming_tp_plate) or not _is_field_targeted_for_correction(
                 key, existing, value, raw_text, pending_field, extracted_count
-            )):
+            ):
                 continue
 
-        if key == "vehicle_number":
+        if key == "third_party_vehicle_registration":
+            formatted, valid = normalize_vehicle_number(str(value))
+            if not valid or not formatted:
+                notes.append("third_party_vehicle_rejected_format")
+            else:
+                changed = (formatted != claim.third_party_vehicle_registration)
+                claim.third_party_involved = True
+                claim.third_party_vehicle_skipped = False
+                claim.third_party_vehicle_registration = formatted
+                claim.fields["third_party"] = f"Yes, other vehicle {formatted}"
+                claim.skipped.discard("third_party")
+                if changed:
+                    claim.third_party_vehicle_registration_confirmed = False
+                    claim.confirmed_ids.discard("third_party_vehicle_registration")
+                    notes.append("third_party_vehicle_updated")
+        elif key == "vehicle_number":
             formatted, valid = normalize_vehicle_number(str(value))
             if not valid:
                 notes.append("vehicle_number_rejected_format")
@@ -761,8 +970,8 @@ def apply_extraction(claim: Claim, extracted: dict, raw_text: str,
                 else:
                     merged = list(dict.fromkeys((claim.fields[key] or []) + cleaned))
                     claim.fields[key] = merged
-        elif key == "third_party" and isinstance(value, bool):
-            claim.fields[key] = "Yes" if value else "No"
+        elif key == "third_party":
+            _sync_third_party_from_value(claim, value)
         else:
             sval = str(value).strip()
             if sval:
@@ -779,6 +988,8 @@ def apply_extraction(claim: Claim, extracted: dict, raw_text: str,
             and not CORRECTION_HINT.search(raw_text.lower())
             and not any(n.endswith("_updated") for n in notes)):
         claim.confirmed_ids.add(unconfirmed[0])
+        if unconfirmed[0] == "third_party_vehicle_registration":
+            claim.third_party_vehicle_registration_confirmed = True
         notes.append(f"{unconfirmed[0]}_confirmed")
     return notes
 
@@ -864,15 +1075,24 @@ def acknowledgement(before: dict, claim: Claim, notes: list[str],
         sentences.append(f"Got it — {'; '.join(new_items)}.")
     if updated_items:
         sentences.append(f"Updated — {'; '.join(updated_items)}.")
-    for f in ("policy_number", "vehicle_number"):
+    if "third_party_vehicle_rejected_confirmation" in notes:
+        return "No problem, let's fix the other vehicle registration number."
+    for f in ("third_party_vehicle_registration", "policy_number", "vehicle_number"):
         if f"{f}_confirmed" in notes:
             sentences.append(f"Thank you — {FIELD_LABELS[f].lower()} confirmed.")
+    if "third_party_vehicle_rejected_format" in notes and not new_items:
+        sentences.append(
+            "I couldn't clearly understand the other vehicle's registration number. "
+            "Could you repeat it slowly? For example, KA 05 AB 1234 — or say 'I don't know' if you didn't catch it."
+        )
     if "vehicle_number_rejected_format" in notes and not new_items:
         sentences.append("Sorry, that does not look like a valid vehicle "
                          "registration number. " + FIELD_EXAMPLES["vehicle_number"])
     if "policy_number_rejected_format" in notes and not new_items:
         sentences.append("Sorry, that does not look like a valid policy "
                          "number. " + FIELD_EXAMPLES["policy_number"])
+    if not sentences and "third_party_vehicle_updated" in notes and claim.third_party_vehicle_registration:
+        sentences.append(f"Got it — other vehicle {claim.third_party_vehicle_registration}.")
     if not sentences:
         sentences.append(_miss_message(pending_field, miss_streak))
     return " ".join(sentences)
@@ -1008,6 +1228,7 @@ SIMPLE_PROMPTS = {
     "location": "Where did it happen? A nearby landmark is enough.",
     "damaged_parts": "What is damaged? For example, bumper or headlight.",
     "third_party": "Was another vehicle involved? Please say yes or no.",
+    "third_party_vehicle_registration": "Please say the other vehicle's registration number, like KA 05 AB 1234 — or say 'I don't know'.",
 }
 
 SKIP_TRANSLATIONS = {
@@ -1133,6 +1354,13 @@ def handle_intent(
         unconfirmed = claim.unconfirmed_ids()
         if unconfirmed and not claim.missing():
             f = unconfirmed[0]
+            if f == "third_party_vehicle_registration":
+                claim.third_party_vehicle_registration = None
+                claim.third_party_vehicle_registration_confirmed = False
+                claim.confirmed_ids.discard("third_party_vehicle_registration")
+                claim.fields["third_party"] = "Yes"
+                return ("No problem — please say the correct registration number "
+                        "of the other vehicle, slowly, character by character."), notes
             return (f"Thank you for catching that. Please say the correct "
                     f"{FIELD_LABELS[f].lower()}, slowly, character by "
                     f"character."), notes
@@ -1249,6 +1477,18 @@ def handle_intent(
             return ("That's okay — please take a moment to check if anyone "
                     "is hurt. If someone is, call 112 first. "
                     "Is anyone hurt, yes or no?"), notes
+        if pending_field == "third_party_vehicle_registration":
+            claim.third_party_involved = True
+            claim.third_party_vehicle_skipped = True
+            if not claim.fields.get("third_party") or claim.fields.get("third_party") == "Yes":
+                claim.fields["third_party"] = "Yes, vehicle number unknown"
+            claim.miss_streak = 0
+            notes.append("third_party_vehicle_skipped")
+            return (
+                "No problem at all — I have noted that another vehicle was involved "
+                "and skipped the registration number. "
+                f"{claim.next_prompt()}"
+            ), notes
         if pending_field is None:
             return ("No problem. " + claim.next_prompt()), notes
         revisit_stage = pending_field in claim.skipped \
@@ -2215,7 +2455,7 @@ _LOC_PREP_RE = re.compile(
     re.I,
 )
 _NON_LOCATION_WORD_RE = re.compile(
-    r"\b(?:i|im|i'm|my|me|we|you|the|is|are|was|were|am|have|has|had|do|does|did|"
+    r"\b(?:i|im|i'm|my|me|we|you|is|are|was|were|am|have|has|had|do|does|did|"
     r"getting|feeling|want|need|sorry|hello|thanks|thank|yes|no|yeah|nope|ok|"
     r"okay|skip|blah|hmm|uh|um|weather|battery|phone|raining|rain|lunch|shop|"
     r"closing|started|maybe|sometime|wet|what|why|how|when|who|policy|vehicle|"
@@ -2228,6 +2468,11 @@ def _extract_location(text: str, pending_field: str | None) -> str | None:
     t = (text or "").strip().strip(".?!")
     if not t or is_vague_location(t):
         return None
+    # Never mistake a standalone vehicle plate or policy number for a place name.
+    if PLATE_IN_TEXT.fullmatch(t) or BH_PLATE_RE.fullmatch(re.sub(r"[\s-]+", "", t).upper()):
+        return None
+    if bare_id_candidate(t) and (normalize_vehicle_number(t)[1] or normalize_policy_number(t)[1]):
+        return None
     # Strip leading non-place filler ("it happened at MG Road").
     t_clean = re.sub(r"\b(?:happened|occurred|took place|it was|was)\b", " ", t, flags=re.I)
     t_clean = re.sub(r"\s+", " ", t_clean).strip(" ,.-")
@@ -2238,6 +2483,8 @@ def _extract_location(text: str, pending_field: str | None) -> str | None:
             cand = pm.group(1).strip(" ,.-")
             if cand.lower() not in ("the", "a", "an", "morning", "evening", "night",
                                     "afternoon") and not _NON_LOCATION_WORD_RE.search(cand):
+                if cand.lower().startswith("the "):
+                    return pm.group(0).strip(" ,.-")
                 return cand
 
     lm = _LANDMARK_RE.search(t_clean)
@@ -2251,7 +2498,7 @@ def _extract_location(text: str, pending_field: str | None) -> str | None:
         words = re.findall(r"[A-Za-z0-9][A-Za-z0-9'.-]*", t_clean)
         if 1 <= len(words) <= 5 and not _NON_LOCATION_WORD_RE.search(t_clean):
             cand = " ".join(words)
-            if any(c.isalpha() for c in cand) and len(cand) >= 3:
+            if cand.lower() not in ("the", "a", "an") and any(c.isalpha() for c in cand) and len(cand) >= 3:
                 return cand
     return None
 
@@ -2272,7 +2519,10 @@ def deterministic_extract(text: str,
             or re.search(r"\bmy\s+(?:own\s+)?(?:vehicle|car|bike|policy)\b", low)
         )
     )
-    tp_plate_ctx = (pending_field == "third_party" and not is_own_corr) or any(
+    tp_plate_ctx = (
+        pending_field in ("third_party", "third_party_vehicle_registration")
+        and not is_own_corr
+    ) or any(
         w in low for w in ("other vehicle", "another car", "other car",
                            "another vehicle", "third party", "his car",
                            "her car", "their car")
@@ -2292,7 +2542,8 @@ def deterministic_extract(text: str,
     if m:
         plate_found = "".join(m.groups()).replace(" ", "").replace("-", "")
     elif not is_prose_guard and not skip_unlabelled_plate and (
-        pending_field in ("vehicle_number", "third_party") or VEHICLE_MENTION.search(t)
+        pending_field in ("vehicle_number", "third_party", "third_party_vehicle_registration")
+        or VEHICLE_MENTION.search(t)
         or (len(low.split()) <= 8 and pending_field != "policy_number")
     ):
         compact = spoken_to_alnum(t)
@@ -2301,17 +2552,20 @@ def deterministic_extract(text: str,
             plate_found = m2.group(0)
 
     if plate_found:
-        if tp_plate_ctx and not NO_RE.search(low):
+        if tp_plate_ctx and (pending_field == "third_party_vehicle_registration" or not NO_RE.search(low)):
             fmt, valid = normalize_vehicle_number(plate_found)
             if valid:
-                out["third_party"] = f"Yes, other vehicle {fmt}"
+                if pending_field == "third_party_vehicle_registration":
+                    out["third_party_vehicle_registration"] = fmt
+                else:
+                    out["third_party"] = f"Yes, other vehicle {fmt}"
         elif not tp_plate_ctx:
             out["vehicle_number"] = plate_found
 
     # Policy number, labelled.
     pm = re.search(
         r"policy(?: number| no\.?)?\s*(?:is|hai|expired)?\s*[:#,]?\s*(.+)$", t, re.I)
-    if pm and not CLARIFICATION_QUESTION_RE.search(t) and pending_field != "third_party":
+    if pm and not CLARIFICATION_QUESTION_RE.search(t) and pending_field not in ("third_party", "third_party_vehicle_registration"):
         raw_pol_seg = re.split(
             r",|\band\b|\bvehicle\b|\bgaadi\b|\bregistration\b",
             pm.group(1), flags=re.I)[0]
@@ -2332,6 +2586,7 @@ def deterministic_extract(text: str,
     dt_early = _deterministic_datetime(text, pending_field)
     if "policy_number" not in out and "vehicle_number" not in out \
             and "third_party" not in out \
+            and "third_party_vehicle_registration" not in out \
             and not dt_early and pending_field != "incident_datetime":
         candidate = bare_id_candidate(text)
         if candidate:
@@ -2345,6 +2600,10 @@ def deterministic_extract(text: str,
                 if normalize_vehicle_number(candidate)[1] and not NO_RE.search(low):
                     fmt, _ = normalize_vehicle_number(candidate)
                     out["third_party"] = f"Yes, other vehicle {fmt}"
+            elif pending_field == "third_party_vehicle_registration":
+                if normalize_vehicle_number(candidate)[1]:
+                    fmt, _ = normalize_vehicle_number(candidate)
+                    out["third_party_vehicle_registration"] = fmt
             else:
                 if normalize_vehicle_number(candidate)[1]:
                     out["vehicle_number"] = candidate

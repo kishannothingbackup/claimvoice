@@ -89,17 +89,18 @@ Return ONLY a valid JSON object with keys:
     "location": "...",
     "damaged_parts": ["..."],
     "third_party": "...",
+    "third_party_vehicle_registration": "...",
     "anyone_hurt": false
   },
   "reply": "Short, warm, spoken-friendly response in the caller's language."
 }
 
 Strict Rules:
-- ACTIVE-FIELD ROUTING: When current_target_field == "third_party", ANY
-  vehicle registration number or other-vehicle description spoken by the caller
-  is the THIRD PARTY vehicle — put it ONLY in "third_party" (e.g.
-  "Yes, other vehicle KL 07 CD 5678"), NEVER in "vehicle_number" or
-  "policy_number".
+- ACTIVE-FIELD ROUTING: When current_target_field is "third_party" or
+  "third_party_vehicle_registration", ANY vehicle registration number or
+  other-vehicle description spoken by the caller is the THIRD PARTY vehicle —
+  put it ONLY in "third_party_vehicle_registration" (and/or "third_party"),
+  NEVER in "vehicle_number" or "policy_number".
 - LOCK ALREADY-FILLED FIELDS: Never output or overwrite any field present in
   already_filled_fields UNLESS intent is explicitly "CORRECTION" targeting
   that specific field by name or clear correction context.
@@ -158,6 +159,7 @@ ALLOWED_ANALYZE_FIELDS = {
     "location",
     "damaged_parts",
     "third_party",
+    "third_party_vehicle_registration",
     "anyone_hurt",
 }
 
@@ -225,7 +227,7 @@ def analyze_turn(
                 },
             ],
         },
-        timeout=60,
+        timeout=20.0,
     )
     resp.raise_for_status()
     raw = resp.json()["choices"][0]["message"]["content"]
@@ -273,7 +275,7 @@ def extract_fields(
                 },
             ],
         },
-        timeout=60,
+        timeout=20.0,
     )
     resp.raise_for_status()
     content = _strip_json_fences(resp.json()["choices"][0]["message"]["content"])

@@ -1113,3 +1113,270 @@ def test_multilingual_datetime_and_multi_turn_clarification_flow(monkeypatch, tm
     assert c4.accident_date == "2026-12-12"
     assert c4.accident_time is None
     assert "evening" in (c4.fields["incident_datetime"] or "").lower()
+
+
+def test_third_party_no_yes_two_step_invalid_and_skip(monkeypatch):
+    """Tests 1, 2, invalid third-party plate handling, and third-party skip."""
+    from datetime import datetime
+    from app.claim import get_ist_timezone
+
+    main = _process(monkeypatch)
+    ref = datetime(2026, 12, 13, 18, 0, tzinfo=get_ist_timezone())
+
+    # TEST 1: Third-party involvement = No -> skips third-party vehicle ask
+    c_no = Claim()
+    for t in (
+        "No one is hurt.",
+        "POL123456.",
+        "KA05MK4321.",
+        "Yesterday around 9:40 AM.",
+        "Near the signal.",
+        "The mudguard and headlight.",
+        "No.",
+    ):
+        r = main.process_utterance(c_no, t, reference_dt=ref)
+    assert c_no.third_party_involved is False
+    assert c_no.third_party_vehicle_registration is None
+    assert c_no.fields["third_party"] == "No"
+    assert "third_party_vehicle_registration" not in c_no.missing()
+    assert "confirm your policy number" in r["agent_text"].lower()
+
+    # TEST 2: Third-party involvement = Yes -> asks for other vehicle registration number
+    c_yes = Claim()
+    for t in (
+        "No one is hurt.",
+        "POL123456.",
+        "KA05MK4321.",
+        "Yesterday around 9:40 AM.",
+        "Near the signal.",
+        "The mudguard and headlight.",
+    ):
+        main.process_utterance(c_yes, t, reference_dt=ref)
+    assert c_yes.pending_field() == "third_party"
+    r_yes = main.process_utterance(c_yes, "Yes.", reference_dt=ref)
+    assert c_yes.third_party_involved is True
+    assert c_yes.pending_field() == "third_party_vehicle_registration"
+    assert "registration number of the other vehicle" in r_yes["agent_text"].lower()
+
+    # Invalid/ambiguous third-party plate -> targeted retry without advancing or touching own IDs
+    r_bad = main.process_utterance(c_yes, "maybe 123", reference_dt=ref)
+    assert c_yes.third_party_vehicle_registration is None
+    assert "other vehicle's registration number" in r_bad["agent_text"].lower()
+    assert c_yes.fields["vehicle_number"] == "KA 05 MK 4321"
+
+    # Valid synthetic third-party plate -> stores cleanly without overwriting policyholder vehicle
+    r_tp = main.process_utterance(c_yes, "KA05AB1234.", reference_dt=ref)
+    assert c_yes.third_party_involved is True
+    assert c_yes.third_party_vehicle_registration == "KA 05 AB 1234"
+    assert c_yes.third_party_vehicle_registration_confirmed is False
+    assert c_yes.fields["vehicle_number"] == "KA 05 MK 4321"
+    assert c_yes.fields["policy_number"] == "POL123456"
+    assert "KA 05 AB 1234" in r_tp["agent_text"]
+    assert "is that correct" in r_tp["agent_text"].lower()
+
+    # Skipping third-party registration ("I don't know") does not stall the flow
+    c_skip = Claim()
+    for t in (
+        "No one is hurt.",
+        "POL123456.",
+        "KA05MK4321.",
+        "Yesterday around 9:40 AM.",
+        "Near the signal.",
+        "The mudguard and headlight.",
+        "Yes.",
+    ):
+        main.process_utterance(c_skip, t, reference_dt=ref)
+    r_sk = main.process_utterance(c_skip, "I don't know", reference_dt=ref)
+    assert c_skip.third_party_involved is True
+    assert c_skip.third_party_vehicle_skipped is True
+    assert not c_skip.missing()
+    assert "confirm your policy number" in r_sk["agent_text"].lower()
+
+
+def test_third_party_confirmation_correction_and_isolation(monkeypatch):
+    """Tests 3, 4, 5: confirmation, rejection/correction, and strict field isolation."""
+    from unittest.mock import patch
+    import app.main as main_mod
+    from datetime import datetime
+    from app.claim import get_ist_timezone
+
+    main = _process(monkeypatch)
+    ref = datetime(2026, 12, 13, 18, 0, tzinfo=get_ist_timezone())
+    c = Claim()
+    for t in (
+        "No one is hurt.",
+        "POL123456.",
+        "KA05MK4321.",
+        "Yesterday around 9:40 AM.",
+        "Near the signal.",
+        "The mudguard and headlight.",
+        "Yes.",
+        "KA05AB1234.",
+    ):
+        main.process_utterance(c, t, reference_dt=ref)
+
+    # TEST 4a: Reject confirmation with bare "No" -> re-asks third-party vehicle cleanly
+    r_rej = main.process_utterance(c, "No.", reference_dt=ref)
+    assert c.third_party_vehicle_registration is None
+    assert c.third_party_vehicle_registration_confirmed is False
+    assert c.pending_field() == "third_party_vehicle_registration"
+    assert "registration number of the other vehicle" in r_rej["agent_text"].lower()
+    assert c.fields["vehicle_number"] == "KA 05 MK 4321"
+
+    # TEST 4b: Re-enter and replace via direct correction "No, KA05AC9999"
+    main.process_utterance(c, "KA05AB1234.", reference_dt=ref)
+    r_fix = main.process_utterance(c, "No, KA05AC9999", reference_dt=ref)
+    assert c.third_party_vehicle_registration == "KA 05 AC 9999"
+    assert c.fields["vehicle_number"] == "KA 05 MK 4321"
+    assert c.fields["policy_number"] == "POL123456"
+    assert "KA 05 AC 9999" in r_fix["agent_text"]
+
+    # TEST 3: Confirm third-party vehicle -> moves to remaining unconfirmed policyholder IDs
+    r_conf = main.process_utterance(c, "Yes.", reference_dt=ref)
+    assert c.third_party_vehicle_registration_confirmed is True
+    assert "third_party_vehicle_registration" in c.confirmed_ids
+    assert "confirm your policy number" in r_conf["agent_text"].lower()
+
+    # TEST 5: Even if Evon mistakenly emits vehicle_number/policy_number on third_party turn,
+    # own vehicle & policy remain untouched and third-party plate is stored in its own field.
+    monkeypatch.setattr(main_mod.gnani, "API_KEY", "test-fake-key")
+    c_iso = Claim()
+    for t_key, t_val in (
+        ("anyone_hurt", False),
+        ("policy_number", "POL123456"),
+        ("vehicle_number", "KA 05 MK 4321"),
+        ("incident_datetime", "12 December 2026, 09:40"),
+        ("location", "Near the signal"),
+    ):
+        c_iso.fields[t_key] = t_val
+    c_iso.fields["damaged_parts"] = ["mudguard", "headlight"]
+    c_iso.fields["third_party"] = "Yes"
+    c_iso.third_party_involved = True
+    c_iso.confirmed_ids.update({"policy_number", "vehicle_number"})
+    with patch.object(
+        main_mod.gnani,
+        "analyze_turn",
+        return_value={
+            "intent": "ANSWER_PROVIDED",
+            "fields": {"vehicle_number": "KA05AB1234", "policy_number": "KA05AB1234"},
+            "reply": "Got it.",
+        },
+    ):
+        main_mod.process_utterance(c_iso, "the other car was KA05AB1234", reference_dt=ref)
+    assert c_iso.fields["policy_number"] == "POL123456"
+    assert c_iso.fields["vehicle_number"] == "KA 05 MK 4321"
+    assert c_iso.third_party_vehicle_registration == "KA 05 AB 1234"
+
+
+def test_third_party_resilience_and_section10_end_to_end_scenario(monkeypatch, tmp_path):
+    """Tests 6, 7, 8, 9, 10 + full Section 10 verification scenario via API."""
+    from pathlib import Path
+    from unittest.mock import patch
+    from fastapi.testclient import TestClient
+    import app.main as main_mod
+
+    monkeypatch.setattr(main_mod.gnani, "API_KEY", "")
+    monkeypatch.setenv("CLAIM_DB_PATH", str(tmp_path / "tp_claims.db"))
+    main_mod.sessions.clear()
+
+    client = TestClient(main_mod.app)
+    s = client.post("/api/session").json()
+    sid = s["session_id"]
+    state = s["claim"]
+
+    def send(msg: str, target_field: str | None = None):
+        payload = {"session_id": sid, "text": msg, "language": "en-IN", "claim_state": state}
+        if target_field:
+            payload["target_field"] = target_field
+        res = client.post("/api/turn/text", json=payload)
+        assert res.status_code == 200
+        data = res.json()
+        return data
+
+    # Reproduce exact Section 10 conversation step-by-step
+    # 1. Safety -> 2. Policy -> 3. Own Vehicle -> 4. DateTime -> 5. Location -> 6. Damage -> 7. Third Party Yes -> 8. Other Plate
+    turns = [
+        ("No one is hurt.", "policy_number"),
+        ("POL123456.", "vehicle_number"),
+        ("KA05MK4321.", "incident_datetime"),
+        ("Yesterday around 9:40 AM.", "location"),
+        ("Near the signal.", "damaged_parts"),
+        ("The mudguard and headlight.", "third_party"),
+    ]
+    for utterance, expected_next in turns:
+        res = send(utterance)
+        state = res["claim"]
+        assert state["missing"][0] == expected_next
+
+    # User says "Yes." to third party -> must transition to third_party_vehicle_registration
+    r_tp_yes = send("Yes.")
+    state = r_tp_yes["claim"]
+    assert state["third_party_involved"] is True
+    assert state["missing"][0] == "third_party_vehicle_registration"
+    assert "registration number of the other vehicle" in r_tp_yes["agent_text"].lower()
+
+    # TEST 6: Final required field collected ("KA05AB1234.") -> does not freeze, asks confirmation
+    r_tp_plate = send("KA05AB1234.")
+    state = r_tp_plate["claim"]
+    assert state["third_party_vehicle_registration"] == "KA 05 AB 1234"
+    assert state["fields"]["vehicle_number"] == "KA 05 MK 4321"
+    assert state["fields"]["policy_number"] == "POL123456"
+    assert "KA 05 AB 1234" in r_tp_plate["agent_text"]
+    assert "is that correct" in r_tp_plate["agent_text"].lower()
+
+    # User confirms third-party plate -> moves to policy confirmation
+    r_conf1 = send("Yes.")
+    state = r_conf1["claim"]
+    assert state["third_party_vehicle_registration_confirmed"] is True
+
+    # Confirm policy & own vehicle -> reaches claim read-back
+    r_conf2 = send("Yes.")
+    state = r_conf2["claim"]
+    r_conf3 = send("Yes.")
+    state = r_conf3["claim"]
+    assert r_conf3["ready_to_submit"] is True
+    assert "Here is your claim" in r_conf3["agent_text"]
+    assert "K, A, 0, 5, A, B, 1, 2, 3, 4" in r_conf3["agent_text"]
+
+    # Voice correction of third-party plate at read-back still works & requires re-confirm
+    r_corr = send("KA05CD5678", target_field="third_party_vehicle_registration")
+    state = r_corr["claim"]
+    assert state["third_party_vehicle_registration"] == "KA 05 CD 5678"
+    assert state["fields"]["vehicle_number"] == "KA 05 MK 4321"
+    r_reconf = send("Yes.")
+    state = r_reconf["claim"]
+    assert r_reconf["ready_to_submit"] is True
+
+    # TEST 7: TTS endpoint failure returns 502/503 without breaking text flow or frontend safety
+    monkeypatch.setattr(main_mod.gnani, "API_KEY", "fake-live-key")
+    with patch.object(main_mod.gnani, "synthesize", side_effect=RuntimeError("timbre timeout")):
+        tts_res = client.post("/api/tts", json={"text": "Hello", "language": "en-IN"})
+        assert tts_res.status_code == 502
+
+    # TEST 8 & TEST 9: Evon timeout/network error falls back safely without losing claim_state
+    with patch.object(main_mod.gnani, "analyze_turn", side_effect=TimeoutError("evon timeout")):
+        r_fallback = send("Near the signal", target_field="location")
+        assert r_fallback["claim"]["fields"]["location"] == "Near the signal"
+        assert r_fallback["claim"]["third_party_vehicle_registration"] == "KA 05 CD 5678"
+        state = r_fallback["claim"]
+    monkeypatch.setattr(main_mod.gnani, "API_KEY", "")
+
+    # TEST 10: Complete final submission & verify stored claim integrity
+    r_sub = send("submit")
+    assert r_sub["claim"]["completed"] is True
+    ref_id = r_sub["claim"]["reference"]
+    assert ref_id.startswith("CLM-")
+    assert r_sub["storage"]["persisted"] is True
+
+    fetched = client.get(f"/api/claim/{ref_id}").json()
+    assert fetched["fields"]["policy_number"] == "POL123456"
+    assert fetched["fields"]["vehicle_number"] == "KA 05 MK 4321"
+    assert fetched["third_party_involved"] is True
+    assert fetched["third_party_vehicle_registration"] == "KA 05 CD 5678"
+    assert fetched["third_party_vehicle_registration_confirmed"] is True
+
+    # Verify frontend JS explicitly includes third_party_vehicle_registration confirmation label & fetch timeouts
+    app_js = Path("static/app.js").read_text(encoding="utf-8")
+    assert "third_party_vehicle_registration" in app_js
+    assert "fetchWithTimeout" in app_js
+    assert "uk === 'third_party_vehicle_registration'" in app_js

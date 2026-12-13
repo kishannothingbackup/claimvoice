@@ -20,6 +20,7 @@
     location: 'Accident location',
     damaged_parts: 'Damaged parts',
     third_party: 'Third-party involvement',
+    third_party_vehicle_registration: 'Other vehicle registration',
     anyone_hurt: 'Anyone injured',
   };
 
@@ -29,7 +30,8 @@
     incident_datetime: 'Say date and time, e.g. today around 4:00 pm',
     location: 'Speak nearby landmark or road',
     damaged_parts: 'Describe which parts were damaged',
-    third_party: 'Say no or describe other vehicle/person',
+    third_party: 'Say yes or no; if yes, share other vehicle plate',
+    third_party_vehicle_registration: 'Say other vehicle plate e.g. KA 05 AB 1234',
     anyone_hurt: 'Confirm whether anyone is injured',
   };
 
@@ -166,6 +168,16 @@
       }
       return formatResolvedAccidentDateTime(claim, raw);
     }
+    if (key === 'third_party_vehicle_registration') {
+      return (claim && claim.third_party_vehicle_registration) || null;
+    }
+    if (key === 'third_party') {
+      if (claim && claim.third_party_involved === true && claim.third_party_vehicle_registration) {
+        return `Yes · Other vehicle: ${claim.third_party_vehicle_registration}`;
+      }
+      if (raw === null || raw === undefined || raw === '') return null;
+      return String(raw);
+    }
     if (Array.isArray(raw)) {
       return raw.length ? raw.join(', ') : null;
     }
@@ -235,6 +247,9 @@
     const hurt = f.anyone_hurt ? 'yes' : 'no';
     const parts = Array.isArray(f.damaged_parts) ? f.damaged_parts.join(', ') : f.damaged_parts || '';
     const dtDisplay = formatFieldValue('incident_datetime', f.incident_datetime, claim) || f.incident_datetime || '';
+    const tpRead = (claim.third_party_involved && claim.third_party_vehicle_registration)
+      ? `Yes, other vehicle ${spellOutValue(claim.third_party_vehicle_registration)}`
+      : (f.third_party || '');
     return (
       'Here is your claim. ' +
       `Policy number: ${spellOutValue(f.policy_number || '')}. ` +
@@ -242,7 +257,7 @@
       `Accident date and time: ${dtDisplay}. ` +
       `Location: ${f.location || ''}. ` +
       `Damaged parts: ${parts}. ` +
-      `Third party: ${f.third_party || ''}. ` +
+      `Third party: ${tpRead}. ` +
       `Anyone hurt: ${hurt}. ` +
       "Say 'submit' to file this claim, or tell me what to correct."
     );
@@ -359,11 +374,12 @@
         'ptt-btn w-20 h-20 rounded-full bg-err-red text-white flex items-center justify-center shadow-md';
       micIcon.textContent = 'mic_off';
       errorBanner.hidden = false;
+      const errMsg = customSub || 'Could not hear clearly — try again or type below';
       if (customSub) $('voiceErrorDetail').textContent = customSub;
       micTitle.textContent = 'Tap to try again';
-      micSub.textContent = 'Hold the mic closer or type below';
-      detailsMicTitle.textContent = 'Could not hear — try again or type below';
-      readbackMicStatus.textContent = 'Could not hear — try again or type below';
+      micSub.textContent = customSub || 'Hold the mic closer or type below';
+      detailsMicTitle.textContent = errMsg;
+      readbackMicStatus.textContent = errMsg;
     }
   }
 
@@ -407,13 +423,30 @@
 
   // --- Field Status Badge Helper --------------------------------------------
   function fieldStatusInfo(claim, key) {
-    const val = formatFieldValue(key, claim.fields[key], claim);
+    const rawVal = key === 'third_party_vehicle_registration'
+      ? claim.third_party_vehicle_registration
+      : (claim.fields && claim.fields[key]);
+    const val = formatFieldValue(key, rawVal, claim);
     const skipped = Array.isArray(claim.skipped) && claim.skipped.includes(key);
     const unconfirmed = Array.isArray(claim.unconfirmed_ids) && claim.unconfirmed_ids.includes(key);
+    const missing = Array.isArray(claim.missing) && claim.missing.includes(key);
+    if (key === 'third_party_vehicle_registration') {
+      if (!val) return { state: 'missing', label: 'Missing', val: null };
+      if (unconfirmed) return { state: 'confirm', label: 'Confirm ID', val };
+      return { state: 'verified', label: 'Verified', val };
+    }
+    if (key === 'third_party') {
+      if (claim.third_party_involved === true && Array.isArray(claim.missing) && claim.missing.includes('third_party_vehicle_registration')) {
+        return { state: 'missing', label: 'Other vehicle needed', val: 'Yes (other vehicle number needed)' };
+      }
+      if (claim.third_party_vehicle_registration && Array.isArray(claim.unconfirmed_ids) && claim.unconfirmed_ids.includes('third_party_vehicle_registration')) {
+        return { state: 'confirm', label: 'Needs confirmation', val };
+      }
+    }
     if (val === null && skipped) {
       return { state: 'skipped', label: 'Skipped — Tap to Revisit', val: 'Skipped for now' };
     }
-    if (val === null) {
+    if (val === null || (missing && !skipped)) {
       return { state: 'missing', label: 'Missing', val: null };
     }
     if ((key === 'policy_number' || key === 'vehicle_number') && unconfirmed) {
@@ -465,7 +498,10 @@
 
     let filled = 0;
     FIELD_ORDER.forEach((k) => {
-      if (formatFieldValue(k, c.fields[k]) !== null) filled += 1;
+      if (k === 'third_party' && Array.isArray(c.missing) && c.missing.includes('third_party_vehicle_registration')) {
+        return;
+      }
+      if (formatFieldValue(k, c.fields[k], c) !== null) filled += 1;
     });
     const pct = Math.round((filled / FIELD_ORDER.length) * 100);
     const missing = Array.isArray(c.missing) ? c.missing : [];
@@ -495,6 +531,9 @@
     const validationHint = $('detailsValidationHint');
     if (notes.includes('vehicle_number_rejected_format')) {
       validationHint.textContent = 'Vehicle registration did not match an Indian plate format (e.g. KA 05 MX 4321). Please repeat or type it clearly.';
+      validationHint.hidden = false;
+    } else if (notes.includes('third_party_vehicle_rejected_format')) {
+      validationHint.textContent = "Couldn't recognize the other vehicle's registration number (e.g. KA 05 AB 1234). Please repeat slowly or say 'I don't know'.";
       validationHint.hidden = false;
     } else if (notes.includes('policy_number_rejected_format')) {
       validationHint.textContent = 'Policy number needs 6–20 letters and numbers (e.g. MX456789). Please repeat slowly.';
@@ -608,9 +647,14 @@
     // Screen 6 Interactive ID Confirmation Callout
     if (unconfirmed.length > 0 && missing.length === 0 && !c.completed) {
       const uk = unconfirmed[0];
+      const uVal =
+        uk === 'third_party_vehicle_registration'
+          ? c.third_party_vehicle_registration || ''
+          : (c.fields && c.fields[uk]) || '';
+      const uLabel = FIELD_LABELS[uk] || 'ID';
       $('correctionCallout').hidden = false;
-      $('correctionTitle').textContent = `Confirm ${FIELD_LABELS[uk].toLowerCase()}: ${spellOutValue(c.fields[uk])}`;
-      $('correctionDetail').textContent = `Tap confirm if "${c.fields[uk]}" is accurate, or speak/type a correction.`;
+      $('correctionTitle').textContent = `Confirm ${uLabel.toLowerCase()}: ${spellOutValue(uVal)}`;
+      $('correctionDetail').textContent = `Tap confirm if "${uVal}" is accurate, or speak/type a correction.`;
       $('confirmCorrectionBtn').hidden = false;
     } else {
       $('correctionCallout').hidden = true;
@@ -726,6 +770,7 @@
     const myPlaybackId = playbackId;
     const abortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
     currentTtsAbort = abortCtrl;
+    const ttsTimeout = abortCtrl ? setTimeout(() => { try { abortCtrl.abort(); } catch (_) {} }, 12000) : null;
 
     try {
       const meta = LANG_META[selectedLang] || LANG_META['indic-auto'];
@@ -735,15 +780,22 @@
         body: JSON.stringify({ text: cleanText, language: meta.tts }),
         signal: abortCtrl ? abortCtrl.signal : undefined,
       });
+      if (ttsTimeout) clearTimeout(ttsTimeout);
       if (myPlaybackId !== playbackId || recStream || recStarting) return;
       if (!res.ok) {
         if (!busy) setVoiceState('IDLE');
+        if (!demoMode && $('playbackStatus') && currentScreen === 'readback') {
+          $('playbackStatus').textContent = 'Voice playback unavailable — text summary is shown below';
+        }
         return;
       }
 
       const blob = await res.blob();
       if (myPlaybackId !== playbackId || recStream || recStarting || !blob || !blob.size) {
         if (!busy && !recStream && !recStarting) setVoiceState('IDLE');
+        if (!demoMode && $('playbackStatus') && currentScreen === 'readback') {
+          $('playbackStatus').textContent = 'Ready to read back your policy & claim summary';
+        }
         return;
       }
 
@@ -804,20 +856,38 @@
         cleanupFinished();
       }
     } catch (_) {
+      if (ttsTimeout) clearTimeout(ttsTimeout);
       if (currentTtsAbort === abortCtrl) currentTtsAbort = null;
       if (myPlaybackId === playbackId && !busy && !recStream && !recStarting) {
         setVoiceState('IDLE');
+        if (!demoMode && $('playbackStatus') && currentScreen === 'readback') {
+          $('playbackStatus').textContent = 'Voice playback unavailable — text summary is shown below';
+        }
       }
     }
   }
 
   // --- REST Helpers ----------------------------------------------------------
+  async function fetchWithTimeout(url, fetchOpts, timeoutMs) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl && timeoutMs ? setTimeout(() => { try { ctrl.abort(); } catch (_) {} }, timeoutMs) : null;
+    try {
+      return await fetch(url, { ...(fetchOpts || {}), signal: ctrl ? ctrl.signal : undefined });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   async function postJSON(url, body) {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
+    const res = await fetchWithTimeout(
+      url,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      },
+      25000
+    );
     if (!res.ok) throw new Error((await res.text()).slice(0, 300));
     return res.json();
   }
@@ -936,7 +1006,7 @@
       fd.append('target_field', reqTarget);
     }
     fd.append('audio', blob, 'audio.wav');
-    const res = await fetch('/api/turn/audio', { method: 'POST', body: fd });
+    const res = await fetchWithTimeout('/api/turn/audio', { method: 'POST', body: fd }, 30000);
     if (!res.ok) throw new Error((await res.text()).slice(0, 300));
     const json = await res.json();
     if (reqTarget && reqTarget === activeTargetField) {
@@ -1058,33 +1128,37 @@
     const chunksCopy = recPcmChunks.slice();
     cleanupMic();
 
-    let totalSamples = 0;
-    let maxAbs = 0;
-    for (const c of chunksCopy) {
-      totalSamples += c.length;
-      for (let i = 0; i < c.length; i += 8) {
-        const a = c[i] < 0 ? -c[i] : c[i];
-        if (a > maxAbs) maxAbs = a;
-      }
-    }
-    if (totalSamples < 3200 || maxAbs < 25) {
-      setVoiceState('ERROR', "I couldn't hear that clearly, please hold the mic and speak again.");
-      return;
-    }
-
-    stopAllAudio({ keepVoiceState: true });
-    const myTurnId = ++turnSeq;
-    setBusy(true, 'Transcribing...');
     try {
-      const res = await uploadWav(chunksCopy);
-      if (myTurnId !== turnSeq) return;
-      setBusy(false);
-      render(res);
-    } catch (_) {
-      if (myTurnId === turnSeq) {
-        setBusy(false);
-        setVoiceState('ERROR', "Sorry, I couldn't process that. Please try again or type below.");
+      let totalSamples = 0;
+      let maxAbs = 0;
+      for (const c of chunksCopy) {
+        totalSamples += c.length;
+        for (let i = 0; i < c.length; i += 8) {
+          const a = c[i] < 0 ? -c[i] : c[i];
+          if (a > maxAbs) maxAbs = a;
+        }
       }
+      if (totalSamples < 3200 || maxAbs < 25) {
+        setVoiceState('ERROR', "I couldn't hear that clearly, please hold the mic and speak again.");
+        return;
+      }
+
+      stopAllAudio({ keepVoiceState: true });
+      const myTurnId = ++turnSeq;
+      setBusy(true, 'Transcribing...');
+      try {
+        const res = await uploadWav(chunksCopy);
+        if (myTurnId !== turnSeq) return;
+        setBusy(false);
+        render(res);
+      } catch (_) {
+        if (myTurnId === turnSeq) {
+          setBusy(false);
+          setVoiceState('ERROR', "Sorry, I couldn't process that. Please try again or type below.");
+        }
+      }
+    } finally {
+      recStopping = false;
     }
   }
 
@@ -1137,6 +1211,9 @@
     const container = $('readbackFieldChips');
     if (!container) return;
     const editableFields = FIELD_ORDER.filter((k) => k !== 'anyone_hurt');
+    if (lastClaim && lastClaim.third_party_involved) {
+      editableFields.push('third_party_vehicle_registration');
+    }
     container.innerHTML = editableFields
       .map(
         (k) =>
