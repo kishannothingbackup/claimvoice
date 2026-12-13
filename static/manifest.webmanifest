@@ -1,0 +1,23 @@
+{
+  "name": "DHWANI — Voice Insurance Assistance",
+  "short_name": "DHWANI",
+  "description": "Speak · Claim · Drive Safe. Multilingual voice-powered motor insurance claim assistant.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F8F9F7",
+  "theme_color": "#0F3D2E",
+  "icons": [
+    {
+      "src": "/static/dhwani-app-icon.png?v=2",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/static/dhwani-mark.png?v=2",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

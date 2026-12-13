@@ -1610,30 +1610,37 @@ def test_end_to_end_malayalam_and_english_date_collection_submission(monkeypatch
 
 
 def test_dhwani_brand_assets_and_harmonized_pages():
-    """Verify all 6 DHWANI SVG brand assets and harmonized HTML pages serve cleanly."""
+    """Verify exact DHWANI logo assets, manifest, and HTML pages serve cleanly without obsolete logos."""
     from fastapi.testclient import TestClient
     import app.main as main_mod
 
     client = TestClient(main_mod.app)
     for page, markers in (
-        ("/", ("DHWANI", "Speak", "Drive Safe", "dhwani-symbol-light.svg", "dhwani-favicon.svg")),
-        ("/privacy", ("DHWANI", "dhwani-logo-horizontal-light.svg")),
-        ("/demo", ("DHWANI", "dhwani-logo-horizontal-light.svg")),
+        ("/", ("DHWANI", "Speak", "Drive Safe", "/static/dhwani-mark.png", "/static/dhwani-logo.png", "/static/dhwani-favicon.png", "/static/manifest.webmanifest")),
+        ("/privacy", ("DHWANI", "Speak", "Drive Safe", "/static/dhwani-mark.png", "/static/dhwani-favicon.png", "/static/manifest.webmanifest")),
+        ("/demo", ("DHWANI", "Speak", "Drive Safe", "/static/dhwani-mark.png", "/static/dhwani-favicon.png", "/static/manifest.webmanifest")),
     ):
         resp = client.get(page)
         assert resp.status_code == 200, page
         for m in markers:
             assert m in resp.text, (page, m)
+        for stale in ("dhwani-symbol", "/static/brand/", "logo-mark.svg", "favicon.svg", "/static/logo.svg"):
+            assert stale not in resp.text, (page, stale)
 
-    for asset in (
-        "dhwani-logo-horizontal-light.svg",
-        "dhwani-logo-horizontal-dark.svg",
-        "dhwani-symbol-light.svg",
-        "dhwani-symbol-dark.svg",
-        "dhwani-app-icon.svg",
-        "dhwani-favicon.svg",
+    for asset, content_sub, magic in (
+        ("/static/dhwani-logo.png", "image/png", b"\x89PNG"),
+        ("/static/dhwani-mark.png", "image/png", b"\x89PNG"),
+        ("/static/dhwani-favicon.png", "image/png", b"\x89PNG"),
+        ("/static/dhwani-app-icon.png", "image/png", b"\x89PNG"),
+        ("/static/dhwani-logo-full.jpg", "image/jpeg", b"\xff\xd8\xff"),
     ):
-        r = client.get(f"/static/brand/{asset}")
+        r = client.get(asset)
         assert r.status_code == 200, asset
-        assert "svg" in r.headers.get("content-type", "")
-        assert "<svg" in r.text
+        assert content_sub in r.headers.get("content-type", ""), (asset, r.headers.get("content-type"))
+        assert r.content.startswith(magic), asset
+
+    manifest_resp = client.get("/static/manifest.webmanifest")
+    assert manifest_resp.status_code == 200
+    manifest_data = manifest_resp.json()
+    assert manifest_data["short_name"] == "DHWANI"
+    assert any("dhwani-app-icon.png" in icon["src"] for icon in manifest_data["icons"])

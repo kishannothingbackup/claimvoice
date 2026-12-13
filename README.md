@@ -1,6 +1,6 @@
 # DHWANI — Voice Insurance Assistance
 
-<p align="center"><img src="static/logo.svg" alt="Dhwani — Voice Insurance Assistance" width="320"></p>
+<p align="center"><img src="static/dhwani-logo.png" alt="DHWANI — Voice Insurance Assistance" width="220"></p>
 
 *Formerly ClaimVoice (renamed 13 Dec 2026; repo and live URL unchanged).*
 
