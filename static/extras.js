@@ -1,4 +1,4 @@
-/* Dhwani judge demo & insurer page (/demo).
+/* DHWANI judge demo & insurer page (/demo).
    CSP-safe: no inline script/style, no innerHTML — every server or user
    string reaches the page through textContent. */
 (function () {
@@ -605,7 +605,7 @@
       }
       var disposition = res.headers.get('Content-Disposition') || '';
       var match = disposition.match(/filename="([^"]+)"/);
-      var filename = match ? match[1] : 'claimvoice-claim.pdf';
+      var filename = match ? match[1] : 'dhwani-claim.pdf';
       return res.blob().then(function (blob) { return { blob: blob, filename: filename }; });
     }).then(function (result) {
       var url = URL.createObjectURL(result.blob);

@@ -1,4 +1,4 @@
-/* Dhwani — 7-Screen Unified Emerald & Ivory UI + FastAPI / Gnani Client */
+/* DHWANI — Speak · Claim · Drive Safe | 7-Screen Unified Emerald & Ivory UI */
 (function () {
   'use strict';
 
@@ -367,7 +367,7 @@
         'ptt-btn w-20 h-20 rounded-full bg-sage-soft text-forest border-2 border-emerald flex items-center justify-center';
       micIcon.textContent = 'volume_up';
       waveform.hidden = false;
-      micTitle.textContent = 'Dhwani is speaking...';
+      micTitle.textContent = 'DHWANI is speaking...';
       micSub.textContent = 'Hold mic anytime to reply';
     } else if (state === 'ERROR') {
       micBtn.className =
@@ -415,7 +415,7 @@
         ? 'self-end max-w-[88%] rounded-2xl rounded-br-sm bg-forest text-white px-3.5 py-2 text-[13px]'
         : 'self-start max-w-[88%] rounded-2xl rounded-bl-sm bg-sage-tint border border-hairline text-charcoal px-3.5 py-2 text-[13px]';
     d.innerHTML =
-      `<span class="block text-[10.5px] font-semibold uppercase tracking-wider opacity-75 mb-0.5">${who === 'you' ? 'You' : 'Dhwani'}</span>` +
+      `<span class="block text-[10.5px] font-semibold uppercase tracking-wider opacity-75 mb-0.5">${who === 'you' ? 'You' : 'DHWANI'}</span>` +
       esc(text);
     $('conversationLog').appendChild(d);
     $('conversationLog').scrollTop = $('conversationLog').scrollHeight;
@@ -1331,7 +1331,7 @@
     if (!claim || !claim.fields) return '';
     const f = claim.fields;
     const lines = [
-      'Dhwani — Motor Insurance Claim Summary',
+      'DHWANI — Speak · Claim · Drive Safe | Motor Insurance Claim Summary',
       `Reference: ${claim.reference || 'Pending'}`,
       `Status: ${claim.completed ? 'Submitted' : 'In Progress'}`,
       `Recorded: ${formatTimestamp()}`,
@@ -1723,7 +1723,7 @@
   });
   $('downloadSummaryBtn').addEventListener('click', () => {
     const text = buildReceiptText(lastClaim);
-    const ref = (lastClaim && lastClaim.reference) || 'Dhwani';
+    const ref = (lastClaim && lastClaim.reference) || 'DHWANI-Claim';
     const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');

@@ -4,28 +4,29 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0F3D2E">
-  <meta name="description" content="Dhwani: file a motor insurance claim by voice in your language, with read-back confirmation of policy and vehicle numbers. Synthetic demo data only.">
+  <meta name="description" content="DHWANI — Speak · Claim · Drive Safe. File a motor insurance claim by voice in your language, with read-back confirmation of policy and vehicle numbers. Synthetic demo data only.">
   <link rel="canonical" href="https://claimvoice-backup20.vercel.app/">
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Dhwani">
-  <meta property="og:title" content="Dhwani — Voice Insurance Assistance">
-  <meta property="og:description" content="File a motor insurance claim by voice in your language, with read-back confirmation of policy and vehicle numbers. Synthetic demo data only.">
+  <meta property="og:site_name" content="DHWANI">
+  <meta property="og:title" content="DHWANI — Speak · Claim · Drive Safe">
+  <meta property="og:description" content="Speak · Claim · Drive Safe. File a motor insurance claim by voice in your language, with read-back confirmation of policy and vehicle numbers. Synthetic demo data only.">
   <meta property="og:url" content="https://claimvoice-backup20.vercel.app/">
-  <meta property="og:image" content="https://claimvoice-backup20.vercel.app/static/logo.svg">
-  <meta property="og:image:alt" content="Dhwani logo: green shield with car and voice waves">
+  <meta property="og:image" content="https://claimvoice-backup20.vercel.app/static/hero-roadside.jpg">
+  <meta property="og:image:alt" content="Dark green sedan protected by a glowing emerald shield at the roadside">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Dhwani — Voice Insurance Assistance">
-  <meta name="twitter:description" content="File a motor insurance claim by voice in your language, with read-back confirmation of policy and vehicle numbers.">
-  <meta name="twitter:image" content="https://claimvoice-backup20.vercel.app/static/logo.svg">
-  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
-  <title>Dhwani — Voice Insurance Assistance</title>
+  <meta name="twitter:title" content="DHWANI — Speak · Claim · Drive Safe">
+  <meta name="twitter:description" content="Speak · Claim · Drive Safe. Multilingual voice-powered motor insurance claim assistant.">
+  <meta name="twitter:image" content="https://claimvoice-backup20.vercel.app/static/hero-roadside.jpg">
+  <link rel="icon" type="image/svg+xml" href="/static/brand/dhwani-favicon.svg">
+  <link rel="apple-touch-icon" href="/static/brand/dhwani-app-icon.svg">
+  <title>DHWANI — Speak · Claim · Drive Safe</title>
   <link rel="stylesheet" href="/static/tailwind.css">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@600;700;800&family=Inter:wght@400;500;600;700&family=Source+Code+Pro:wght@500;600&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
-  <link rel="stylesheet" href="/static/styles.css?v=3">
+  <link rel="stylesheet" href="/static/styles.css?v=4">
 </head>
 <body class="bg-ivory text-charcoal font-body antialiased selection:bg-sage-soft selection:text-forest">
-  <main aria-label="Dhwani motor insurance claim assistant">
+  <main aria-label="DHWANI motor insurance voice claim assistant">
 
   <!-- =================================================================== -->
   <!-- SCREEN 1: WELCOME / HOME                                            -->
@@ -33,10 +34,10 @@
   <div id="screen-welcome" class="app-screen min-h-screen flex flex-col max-w-[460px] md:max-w-[540px] mx-auto px-5 py-4">
     <div class="flex items-center justify-between gap-3 pb-3.5">
       <div class="flex items-center gap-2.5">
-        <img src="/static/logo-mark.svg" alt="Dhwani logo" width="36" height="36" class="w-9 h-9 rounded-[10px] shrink-0 shadow-sm object-cover">
+        <img src="/static/brand/dhwani-symbol-light.svg" alt="DHWANI emblem" width="38" height="38" class="w-[38px] h-[38px] shrink-0">
         <div class="min-w-0">
-          <span class="block font-display text-[17px] font-bold tracking-[-0.02em] text-charcoal leading-tight">DHWANI</span>
-          <span class="block text-[11px] font-medium text-slate-muted leading-tight">Voice Insurance Assistance</span>
+          <span class="block dhwani-wordmark text-[17.5px] leading-tight">DHWANI</span>
+          <span class="block text-[10.5px] font-semibold tracking-[0.04em] text-slate-muted leading-tight">Speak · Claim · Drive Safe</span>
         </div>
       </div>
 
@@ -60,14 +61,19 @@
       </div>
 
       <!-- Hero Illustration Card -->
-      <div class="relative rounded-2xl overflow-hidden border border-hairline bg-[#EAF0EC] shadow-[0_2px_12px_rgba(15,61,46,0.05)]">
+      <div class="relative rounded-2xl overflow-hidden border border-hairline bg-[#EAF0EC] shadow-[0_4px_16px_rgba(15,61,46,0.08)]">
         <img src="/static/hero-roadside.jpg" alt="Dark green sedan protected by a glowing emerald shield at the roadside" class="w-full h-44 sm:h-48 object-cover">
+        <div class="dhwani-hero-badge absolute bottom-3 left-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-full">
+          <img src="/static/brand/dhwani-symbol-dark.svg" alt="" width="18" height="18" class="w-[18px] h-[18px] shrink-0">
+          <span class="font-display text-[10.5px] font-extrabold tracking-[0.11em] text-[#F8F9F7]">DHWANI</span>
+          <span class="text-[10px] font-medium text-[#A7F3D0]">· Voice Protection</span>
+        </div>
       </div>
 
       <!-- Hero Copy -->
       <section class="flex flex-col gap-2">
-        <p class="text-[11px] font-semibold uppercase tracking-[0.09em] text-[#456B5B]">
-          Your voice. Your claim. We're listening.
+        <p class="text-[11px] font-semibold uppercase tracking-[0.11em] text-forest">
+          Speak · Claim · Drive Safe
         </p>
         <h1 class="font-display text-[29px] sm:text-[32px] font-extrabold leading-[1.15] tracking-[-0.025em] text-charcoal text-balance">
           Had an accident? We're here to help.
@@ -128,7 +134,7 @@
       <!-- How It Works Expandable Panel -->
       <section id="howItWorksPanel" hidden class="cv-card p-4 flex flex-col gap-2.5">
         <div class="flex items-center justify-between">
-          <h2 class="font-display text-[15px] font-bold text-charcoal">How Dhwani works</h2>
+          <h2 class="font-display text-[15px] font-bold text-charcoal">How DHWANI works</h2>
           <button id="closeHowItWorks" type="button" aria-label="Close how it works" class="w-8 h-8 rounded-full flex items-center justify-center text-slate-muted hover:bg-sage-tint">
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
           </button>
@@ -168,8 +174,8 @@
       </button>
 
       <div class="flex items-center gap-2">
-        <img src="/static/logo-mark.svg" alt="Dhwani logo" width="32" height="32" class="w-8 h-8 rounded-[9px] shrink-0 shadow-sm object-cover">
-        <span class="font-display text-[16px] font-bold tracking-[-0.02em] text-charcoal">Dhwani</span>
+        <img src="/static/brand/dhwani-symbol-light.svg" alt="" width="30" height="30" class="w-[30px] h-[30px] shrink-0">
+        <span class="dhwani-wordmark text-[15.5px]">DHWANI</span>
       </div>
 
       <span class="cv-step-pill px-3 py-1 text-[12px] font-semibold">Step 1 of 3</span>
@@ -307,8 +313,8 @@
       </button>
 
       <div class="flex items-center gap-2">
-        <img src="/static/logo-mark.svg" alt="Dhwani logo" width="32" height="32" class="w-8 h-8 rounded-[9px] shrink-0 shadow-sm object-cover">
-        <span class="font-display text-[16px] font-bold tracking-[-0.02em] text-charcoal">Dhwani</span>
+        <img src="/static/brand/dhwani-symbol-light.svg" alt="" width="30" height="30" class="w-[30px] h-[30px] shrink-0">
+        <span class="dhwani-wordmark text-[15.5px]">DHWANI</span>
       </div>
 
       <span class="cv-step-pill px-3 py-1 text-[12px] font-semibold">Step 2 of 3</span>
@@ -360,7 +366,7 @@
 
       <div class="flex items-center justify-center gap-2 py-3 text-slate-muted">
         <span class="material-symbols-outlined text-[18px] text-emerald" aria-hidden="true">mic</span>
-        <span class="text-[13px]">You can also tell Dhwani at any time if someone is hurt</span>
+        <span class="text-[13px]">You can also tell DHWANI at any time if someone is hurt</span>
       </div>
     </div>
 
@@ -421,8 +427,8 @@
       </button>
 
       <div class="flex items-center gap-2 min-w-0">
-        <img src="/static/logo-mark.svg" alt="Dhwani logo" width="32" height="32" class="w-8 h-8 rounded-[9px] shrink-0 shadow-sm object-cover">
-        <span class="font-display text-[16px] font-bold tracking-[-0.02em] text-charcoal truncate">Dhwani</span>
+        <img src="/static/brand/dhwani-symbol-light.svg" alt="" width="30" height="30" class="w-[30px] h-[30px] shrink-0">
+        <span class="dhwani-wordmark text-[15.5px] truncate">DHWANI</span>
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
@@ -493,8 +499,10 @@
       <article class="cv-card p-5 flex flex-col gap-3">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-2">
-            <img src="/static/logo-mark.svg" alt="Dhwani logo" width="28" height="28" class="w-7 h-7 rounded-full shrink-0 object-cover">
-            <span class="text-[12.5px] font-semibold text-forest">Dhwani</span>
+            <span class="w-7 h-7 rounded-full bg-sage-soft flex items-center justify-center">
+              <span class="material-symbols-outlined text-[16px] text-forest" aria-hidden="true">graphic_eq</span>
+            </span>
+            <span class="text-[12.5px] font-extrabold tracking-[0.08em] text-forest">DHWANI</span>
           </div>
           <button id="replayPromptBtn" type="button" aria-label="Replay question aloud" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-sage-tint border border-hairline text-charcoal text-[12px] font-semibold hover:bg-sage-soft">
             <span class="material-symbols-outlined text-[15px] text-forest" aria-hidden="true">volume_up</span>
@@ -616,8 +624,8 @@
       </button>
 
       <div class="flex items-center gap-2">
-        <img src="/static/logo-mark.svg" alt="Dhwani logo" width="32" height="32" class="w-8 h-8 rounded-[9px] shrink-0 shadow-sm object-cover">
-        <span class="font-display text-[16px] font-bold tracking-[-0.02em] text-charcoal">Dhwani</span>
+        <img src="/static/brand/dhwani-symbol-light.svg" alt="" width="30" height="30" class="w-[30px] h-[30px] shrink-0">
+        <span class="dhwani-wordmark text-[15.5px]">DHWANI</span>
       </div>
 
       <button id="detailsLangBtn" type="button" class="cv-icon-btn inline-flex items-center gap-1.5 h-9 px-3 text-[12px] font-semibold">
@@ -700,8 +708,8 @@
       </button>
 
       <div class="flex items-center gap-2">
-        <img src="/static/logo-mark.svg" alt="Dhwani logo" width="32" height="32" class="w-8 h-8 rounded-[9px] shrink-0 shadow-sm object-cover">
-        <span class="font-display text-[16px] font-bold tracking-[-0.02em] text-charcoal">Dhwani</span>
+        <img src="/static/brand/dhwani-symbol-light.svg" alt="" width="30" height="30" class="w-[30px] h-[30px] shrink-0">
+        <span class="dhwani-wordmark text-[15.5px]">DHWANI</span>
       </div>
 
       <span class="cv-step-pill px-3 py-1 text-[12px] font-semibold">Step 6 of 6</span>
@@ -812,8 +820,8 @@
       <div class="w-10" aria-hidden="true"></div>
 
       <div class="flex items-center gap-2">
-        <img src="/static/logo-mark.svg" alt="Dhwani logo" width="32" height="32" class="w-8 h-8 rounded-[9px] shrink-0 shadow-sm object-cover">
-        <span class="font-display text-[16px] font-bold tracking-[-0.02em] text-charcoal">Dhwani</span>
+        <img src="/static/brand/dhwani-symbol-light.svg" alt="" width="30" height="30" class="w-[30px] h-[30px] shrink-0">
+        <span class="dhwani-wordmark text-[15.5px]">DHWANI</span>
       </div>
 
       <span class="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-sage-soft border border-[#CBE0D5] text-forest text-[12px] font-semibold">
@@ -823,13 +831,10 @@
     </div>
 
     <div class="flex-1 flex flex-col justify-between gap-5 py-4">
-      <!-- Glowing Emerald Shield-Checkmark Badge -->
+      <!-- Glowing DHWANI Shield-Acoustic Confirmation Badge -->
       <div class="flex flex-col items-center text-center gap-3 pt-2">
         <div class="w-20 h-20 rounded-2xl bg-sage-soft border-2 border-emerald flex items-center justify-center shadow-[0_10px_28px_rgba(30,126,92,0.18)]">
-          <svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="#0F3D2E" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" fill="#1E7E5C" fill-opacity="0.16"></path>
-            <path d="M8.5 12.2l2.3 2.3 4.8-4.8" stroke="#0F3D2E" stroke-width="2.4"></path>
-          </svg>
+          <img src="/static/brand/dhwani-symbol-light.svg" alt="DHWANI verified claim emblem" width="52" height="52" class="w-[52px] h-[52px]">
         </div>
         <h1 class="font-display text-[28px] font-extrabold leading-[1.18] tracking-[-0.025em] text-charcoal text-balance">
           Your claim report is submitted.
@@ -938,7 +943,7 @@
 
   </main>
 
-  <footer class="max-w-[460px] md:max-w-[540px] mx-auto px-5 pb-6 text-center text-[12px] text-slate-muted">Synthetic demo data only. <a href="/privacy" class="underline font-medium">Privacy &amp; data handling</a></footer>
+  <footer class="max-w-[460px] md:max-w-[540px] mx-auto px-5 pb-6 text-center text-[12px] text-slate-muted">DHWANI · Speak · Claim · Drive Safe · Synthetic demo data only · <a href="/privacy" class="underline font-medium">Privacy</a> · <a href="/demo" class="underline font-medium">Judge Demo</a></footer>
   <script src="/static/app.js?v=10"></script>
 </body>
 </html>

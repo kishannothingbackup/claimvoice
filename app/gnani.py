@@ -58,7 +58,7 @@ def transcribe(audio: bytes, filename: str, language_code: str = "indic-auto") -
     }
 
 
-TURN_ANALYSIS_SYSTEM = """You are Dhwani, a calm, empathetic motor insurance
+TURN_ANALYSIS_SYSTEM = """You are DHWANI (Speak · Claim · Drive Safe), a calm, empathetic motor insurance
 claim intake assistant speaking with a caller at the roadside.
 Analyze the caller's LATEST utterance in context of the active question,
 current target field, last agent question, already-filled fields, recent

@@ -1567,7 +1567,10 @@ def handle_intent(
                 f"{(lang or 'your language').title()} in the language "
                 f"selector above so my voice matches. {nxt}"), notes
     if intent == "identity":
-        return ("I'm Dhwani, an automated assistant that records motor "
+        if resolve_explicit_ui_lang(p_lang) == "ml":
+            return ("ഞാൻ ധ്വനി (DHWANI) ആണ് — ശബ്ദത്തിലൂടെ മോട്ടോർ ഇൻഷുറൻസ് ക്ലെയിം "
+                    f"വിവരങ്ങൾ രേഖപ്പെടുത്തുന്ന ഓട്ടോമേറ്റഡ് അസിസ്റ്റന്റ്. {nxt}"), notes
+        return ("I'm DHWANI, an automated assistant that records motor "
                 f"insurance claim details by voice. {nxt}"), notes
     if intent == "joke":
         return ("Ha — I'll leave the comedy to you; my jokes are not "

@@ -1607,3 +1607,33 @@ def test_end_to_end_malayalam_and_english_date_collection_submission(monkeypatch
     rec_en = client.get(f"/api/claim/{r_sub_en['claim']['reference']}").json()
     assert rec_en["accident_date"] == "2024-01-05"
     assert rec_en["accident_time"] == "15:00"
+
+
+def test_dhwani_brand_assets_and_harmonized_pages():
+    """Verify all 6 DHWANI SVG brand assets and harmonized HTML pages serve cleanly."""
+    from fastapi.testclient import TestClient
+    import app.main as main_mod
+
+    client = TestClient(main_mod.app)
+    for page, markers in (
+        ("/", ("DHWANI", "Speak", "Drive Safe", "dhwani-symbol-light.svg", "dhwani-favicon.svg")),
+        ("/privacy", ("DHWANI", "dhwani-logo-horizontal-light.svg")),
+        ("/demo", ("DHWANI", "dhwani-logo-horizontal-light.svg")),
+    ):
+        resp = client.get(page)
+        assert resp.status_code == 200, page
+        for m in markers:
+            assert m in resp.text, (page, m)
+
+    for asset in (
+        "dhwani-logo-horizontal-light.svg",
+        "dhwani-logo-horizontal-dark.svg",
+        "dhwani-symbol-light.svg",
+        "dhwani-symbol-dark.svg",
+        "dhwani-app-icon.svg",
+        "dhwani-favicon.svg",
+    ):
+        r = client.get(f"/static/brand/{asset}")
+        assert r.status_code == 200, asset
+        assert "svg" in r.headers.get("content-type", "")
+        assert "<svg" in r.text

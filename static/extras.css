@@ -1,26 +1,23 @@
-/* ClaimVoice judge demo & insurer page — emerald & ivory, AA contrast.
-   Text #17211b on ivory #f7f4ec / white; muted #3d4a42; accent #065f46
-   (white on accent and accent on ivory both clear 4.5:1). State is never
-   conveyed by colour alone — cells and badges carry text labels too. */
+/* DHWANI — Speak · Claim · Drive Safe | Judge demo & insurer page, AA contrast. */
 
 :root {
-  --bg: #f7f4ec;
-  --card: #ffffff;
-  --text: #17211b;
-  --muted: #3d4a42;
-  --accent: #065f46;
-  --accent-dark: #064e3b;
-  --border: #5b6b60;
-  --border-soft: #c9d2c7;
-  --focus: #b45309;
-  --ok-bg: #ecfdf5;
-  --changed-bg: #fffbeb;
-  --changed-text: #713f12;
-  --lost-bg: #fef2f2;
-  --lost-text: #7f1d1d;
-  --badge-bg: #fef3c7;
-  --badge-text: #713f12;
-  --code-bg: #eef2ea;
+  --bg: #F8F9F7;
+  --card: #FFFFFF;
+  --text: #141A17;
+  --muted: #5A6560;
+  --accent: #0F3D2E;
+  --accent-dark: #0A2D21;
+  --border: #5B6B60;
+  --border-soft: #E2E8E4;
+  --focus: #1E7E5C;
+  --ok-bg: #EAF2EE;
+  --changed-bg: #FDF4E3;
+  --changed-text: #8A5600;
+  --lost-bg: #FFF1F0;
+  --lost-text: #7A1414;
+  --badge-bg: #FDF4E3;
+  --badge-text: #8A5600;
+  --code-bg: #F1F5F2;
 }
 
 * { box-sizing: border-box; }
@@ -29,7 +26,7 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   font-size: 1rem;
   line-height: 1.55;
 }

@@ -1,4 +1,4 @@
-/* ClaimVoice — Unified Emerald & Ivory Design System */
+/* DHWANI — Speak · Claim · Drive Safe | Unified Forest Emerald & Ivory Design System */
 
 :root {
   --cv-bg: #F8F9F7;
@@ -9,8 +9,10 @@
   --cv-border: #E2E8E4;
   --cv-border-strong: #CED8D2;
   --cv-forest: #0F3D2E;
+  --cv-forest-deep: #0A2D21;
   --cv-forest-hover: #16523E;
   --cv-emerald: #1E7E5C;
+  --cv-wave-mint: #6EE7B7;
   --cv-ink: #141A17;
   --cv-muted: #5A6560;
   --cv-warn-bg: #FDF4E3;
@@ -22,9 +24,25 @@
 
 body {
   background-color: var(--cv-bg);
+  background-image: radial-gradient(ellipse 80% 420px at 50% -120px, rgba(30, 126, 92, 0.08), transparent 70%);
   color: var(--cv-ink);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+
+.dhwani-wordmark {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: var(--cv-forest);
+}
+
+.dhwani-hero-badge {
+  background: rgba(10, 45, 33, 0.88);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(110, 231, 183, 0.28);
+  box-shadow: 0 4px 14px rgba(10, 45, 33, 0.24);
 }
 
 .material-symbols-outlined {
