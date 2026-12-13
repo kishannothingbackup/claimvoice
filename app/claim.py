@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field, asdict
+from typing import Any
 
 FIELDS = [
     "policy_number", "vehicle_number", "incident_datetime", "location",
@@ -320,6 +321,52 @@ def redact_sensitive(text: str) -> tuple[str, bool]:
 
 
 @dataclass
+class ExtractionResult:
+    """Validated field extraction bound to a target claim field."""
+    target_field: str
+    extracted_value: Any
+    confidence: str = "high"  # "high" | "medium" | "low"
+    requires_confirmation: bool = False
+    source: str = "deterministic"  # "deterministic" | "llm" | "correction"
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def build_extraction_results(
+    claim: Claim,
+    extracted: dict[str, Any],
+    notes: list[str],
+    active_field: str | None = None,
+    llm_fields: dict[str, Any] | None = None,
+    is_correction: bool = False,
+) -> list[dict[str, Any]]:
+    """Produce structured, auditable ExtractionResult entries matching stored claim values."""
+    llm_keys = set((llm_fields or {}).keys())
+    results: list[dict[str, Any]] = []
+    for key, val in (extracted or {}).items():
+        if key not in FIELDS or val in (None, "", []):
+            continue
+        if f"{key}_rejected_format" in notes:
+            continue
+        stored_val = claim.fields.get(key)
+        canonical_val = stored_val if stored_val not in (None, "", []) else val
+        src = "correction" if is_correction else ("llm" if key in llm_keys else "deterministic")
+        conf = "high" if (key == active_field or key in ("policy_number", "vehicle_number", "anyone_hurt")) else "medium"
+        req_conf = key in ("policy_number", "vehicle_number")
+        results.append(
+            ExtractionResult(
+                target_field=key,
+                extracted_value=canonical_val,
+                confidence=conf,
+                requires_confirmation=req_conf,
+                source=src,
+            ).to_dict()
+        )
+    return results
+
+
+@dataclass
 class Claim:
     fields: dict = field(default_factory=lambda: {f: None for f in FIELDS})
     confirmed_ids: set = field(default_factory=set)
@@ -413,7 +460,13 @@ class Claim:
         fields = d.get("fields") or {}
         for f in FIELDS:
             if f in fields:
-                c.fields[f] = fields[f]
+                val = fields[f]
+                if isinstance(val, list):
+                    c.fields[f] = [str(x).strip() for x in val if str(x).strip()]
+                elif isinstance(val, str):
+                    c.fields[f] = val.strip() or None
+                else:
+                    c.fields[f] = val
         c.confirmed_ids = {x for x in (d.get("confirmed_ids") or [])
                            if x in ("policy_number", "vehicle_number")}
         c.paused_for_injury = bool(d.get("paused_for_injury"))
@@ -456,7 +509,10 @@ class Claim:
 AFFIRM = re.compile(r"\b(correct|yes|haan|ha|right|sahi|theek hai|ok|okay|submit|file|confirm)\b|हाँ|सही|ठीक")
 CORRECTION_HINT = re.compile(r"\b(nahi|nahin|not|wrong|galat|correction|change)\b|नहीं|गलत")
 POLICY_MENTION = re.compile(r"\bpolicy\b", re.I)
-VEHICLE_MENTION = re.compile(r"\b(vehicle|registration|reg\.?\s*no|number plate|plate)\b", re.I)
+VEHICLE_MENTION = re.compile(
+    r"\b(vehicle|car|bike|scooter|gaadi|vandi|registration|reg\.?\s*no|number plate|plate)\b",
+    re.I,
+)
 # Words that may surround a bare ID answer without being part of the ID.
 ID_FILLER = {
     "my", "the", "is", "hai", "policy", "vehicle", "registration", "number",
@@ -524,7 +580,8 @@ def _is_field_targeted_for_correction(
 
 def apply_extraction(claim: Claim, extracted: dict, raw_text: str,
                      pending_field: str | None = None,
-                     is_correction: bool = False) -> list[str]:
+                     is_correction: bool = False,
+                     strict_target_only: bool = False) -> list[str]:
     """Merge LLM/regex-extracted fields into claim. Returns notes for UI."""
     notes = []
     extracted = dict(extracted or {})
@@ -554,6 +611,14 @@ def apply_extraction(claim: Claim, extracted: dict, raw_text: str,
         )
     )
 
+    if strict_target_only and pending_field in FIELDS:
+        # When caller explicitly targeted a field (e.g., clicked a field chip on
+        # Review/Follow-up), reject unrelated fields unless clearly compatible.
+        allowed = {pending_field}
+        if pending_field in ("policy_number", "vehicle_number"):
+            allowed.update(("policy_number", "vehicle_number"))
+        extracted = {k: v for k, v in extracted.items() if k in allowed}
+
     # --- Active-field routing for third_party: never overwrite caller's own
     #     vehicle_number or policy_number when answering third-party question.
     if pending_field == "third_party" and not own_id_explicit:
@@ -568,29 +633,35 @@ def apply_extraction(claim: Claim, extracted: dict, raw_text: str,
                     elif cand_fmt not in existing_tp:
                         extracted["third_party"] = f"{existing_tp} ({cand_fmt})"
 
-    # --- ID disambiguation: pending question + format beat extractor label.
+    # --- ID disambiguation: active question strictly governs ambiguous IDs.
     if pending_field != "third_party" or own_id_explicit:
         veh_raw, pol_raw = extracted.get("vehicle_number"), extracted.get("policy_number")
         if veh_raw and not pol_raw:
             _, veh_valid = normalize_vehicle_number(str(veh_raw))
             _, pol_valid = normalize_policy_number(str(veh_raw))
-            if not claim.fields["policy_number"] and not VEHICLE_MENTION.search(raw_text) \
+            if pending_field == "policy_number" and not VEHICLE_MENTION.search(raw_text) \
+                    and pol_valid and (not claim.fields["policy_number"] or is_corr):
+                extracted["policy_number"] = extracted.pop("vehicle_number")
+                notes.append("id_reclassified_to_policy")
+            elif not claim.fields["policy_number"] and not VEHICLE_MENTION.search(raw_text) \
                     and not CORRECTION_HINT.search(raw_text.lower()) \
                     and pol_valid and not veh_valid:
                 extracted["policy_number"] = extracted.pop("vehicle_number")
                 notes.append("id_reclassified_to_policy")
         elif pol_raw and not veh_raw:
             _, veh_valid = normalize_vehicle_number(str(pol_raw))
-            if pending_field == "vehicle_number" and veh_valid \
-                    and not claim.fields["vehicle_number"] \
-                    and not CORRECTION_HINT.search(raw_text.lower()) \
-                    and not POLICY_MENTION.search(raw_text):
-                extracted["vehicle_number"] = extracted.pop("policy_number")
-                notes.append("id_reclassified_to_vehicle")
+            if pending_field == "vehicle_number" and not POLICY_MENTION.search(raw_text):
+                # Do NOT assign an unlabelled reply to policy_number when asking vehicle_number.
+                reclassified = extracted.pop("policy_number")
+                if veh_valid:
+                    extracted["vehicle_number"] = reclassified
+                    notes.append("id_reclassified_to_vehicle")
+                else:
+                    notes.append("vehicle_number_rejected_format")
         if pending_field in ("policy_number", "vehicle_number") \
                 and not extracted.get("policy_number") \
                 and not extracted.get("vehicle_number") \
-                and not claim.fields[pending_field]:
+                and (not claim.fields[pending_field] or is_corr):
             candidate = bare_id_candidate(raw_text)
             if candidate:
                 if pending_field == "policy_number" \
@@ -1522,17 +1593,20 @@ def deterministic_extract(text: str,
 
     # Vehicle plate, written or spoken.
     plate_found: str | None = None
+    skip_unlabelled_plate = (
+        pending_field == "policy_number" and not VEHICLE_MENTION.search(t)
+    )
     plate_matches = list(PLATE_IN_TEXT.finditer(t))
     m = None
-    if plate_matches:
+    if plate_matches and not skip_unlabelled_plate:
         cue = re.search(r"\b(vehicle|gaadi|vandi|registration|plate)\b", t, re.I)
         after_cue = [x for x in plate_matches if cue and x.start() > cue.start()]
         m = (after_cue or plate_matches)[-1] if cue else plate_matches[0]
     if m:
         plate_found = "".join(m.groups()).replace(" ", "").replace("-", "")
-    elif not is_prose_guard and (
+    elif not is_prose_guard and not skip_unlabelled_plate and (
         pending_field in ("vehicle_number", "third_party") or VEHICLE_MENTION.search(t)
-        or len(low.split()) <= 8
+        or (len(low.split()) <= 8 and pending_field != "policy_number")
     ):
         compact = spoken_to_alnum(t)
         m2 = re.search(r"[A-Z]{2}\d{2}[A-Z]{1,3}\d{4}", compact)
@@ -1567,23 +1641,26 @@ def deterministic_extract(text: str,
             if normalize_policy_number(cand)[1]:
                 out["policy_number"] = cand
 
-    # Bare ID answer: pending question decides, else format decides.
+    # Bare ID answer: strictly governed by active/pending question.
     dt_early = _deterministic_datetime(text, pending_field)
     if "policy_number" not in out and "vehicle_number" not in out \
             and "third_party" not in out \
             and not dt_early and pending_field != "incident_datetime":
         candidate = bare_id_candidate(text)
         if candidate:
-            if pending_field == "policy_number" and normalize_policy_number(candidate)[1]:
-                out["policy_number"] = candidate
-            elif normalize_vehicle_number(candidate)[1]:
-                if tp_plate_ctx and not NO_RE.search(low):
+            if pending_field == "policy_number":
+                if normalize_policy_number(candidate)[1]:
+                    out["policy_number"] = candidate
+            elif pending_field == "vehicle_number":
+                if normalize_vehicle_number(candidate)[1]:
+                    out["vehicle_number"] = candidate
+            elif pending_field == "third_party":
+                if normalize_vehicle_number(candidate)[1] and not NO_RE.search(low):
                     fmt, _ = normalize_vehicle_number(candidate)
                     out["third_party"] = f"Yes, other vehicle {fmt}"
-                elif not tp_plate_ctx:
+            else:
+                if normalize_vehicle_number(candidate)[1]:
                     out["vehicle_number"] = candidate
-            elif normalize_policy_number(candidate)[1] and pending_field != "third_party":
-                out["policy_number"] = candidate
 
     if dt_early:
         out["incident_datetime"] = dt_early

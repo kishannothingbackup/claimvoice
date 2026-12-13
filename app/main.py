@@ -15,14 +15,18 @@ from pydantic import BaseModel
 
 load_dotenv()
 
-from . import gnani  # noqa: E402  (after load_dotenv so key is picked up)
+from . import gnani, storage  # noqa: E402  (after load_dotenv so key is picked up)
 from .claim import (  # noqa: E402
+    FIELDS,
     Claim,
     FIELD_LABELS,
     FOLLOW_UPS,
+    POLICY_MENTION,
+    VEHICLE_MENTION,
     acknowledgement,
     apply_extraction,
     bare_id_candidate,
+    build_extraction_results,
     detect_emergency,
     detect_injury,
     detect_intent,
@@ -98,6 +102,8 @@ def turn_response(
     notes: list[str],
     detected_language: str | None = None,
     ack: str = "",
+    active_field: str | None = None,
+    extraction_results: list[dict] | None = None,
 ) -> dict:
     # Acknowledge what was understood before asking the next question.
     prompt = f"{ack} {claim.next_prompt()}" if ack else claim.next_prompt()
@@ -114,6 +120,8 @@ def turn_response(
         "agent_text": prompt,
         "ready_to_submit": ready,
         "demo_mode": not gnani.has_key(),
+        "active_field": active_field if active_field is not None else claim.pending_field(),
+        "extraction_results": extraction_results or [],
         "claim": claim.to_dict(),
     }
 
@@ -148,6 +156,7 @@ class TextTurn(BaseModel):
     text: str
     language: str = "en-IN"
     claim_state: dict | None = None  # client-held state for serverless
+    target_field: str | None = None
 
 
 @app.post("/api/turn/text")
@@ -155,11 +164,17 @@ def text_turn(body: TextTurn):
     """Typed fallback (demo mode / judges without a mic). Same state machine."""
     claim = (
         Claim.from_dict(body.claim_state)
-        if body.claim_state
+        if body.claim_state and body.claim_state.get("fields")
         else get_claim(body.session_id)
     )
     sessions[body.session_id] = claim
-    return process_utterance(claim, body.text, language=body.language)
+    return process_utterance(
+        claim,
+        body.text,
+        language=body.language,
+        target_field=body.target_field,
+        session_id=body.session_id,
+    )
 
 
 @app.post("/api/turn/audio")
@@ -167,6 +182,7 @@ async def audio_turn(
     session_id: str = Form(...),
     language: str = Form("indic-auto"),
     claim_state: str = Form(""),
+    target_field: str = Form(""),
     audio: UploadFile = File(...),
 ):
     if not gnani.has_key():
@@ -175,9 +191,10 @@ async def audio_turn(
             "Voice service is in demo mode: use the typed input instead.",
         )
     try:
+        parsed_state = json.loads(claim_state) if claim_state else None
         claim = (
-            Claim.from_dict(json.loads(claim_state))
-            if claim_state
+            Claim.from_dict(parsed_state)
+            if isinstance(parsed_state, dict) and parsed_state.get("fields")
             else get_claim(session_id)
         )
     except Exception:
@@ -190,6 +207,8 @@ async def audio_turn(
             "",
             detected_language=None,
             language=language,
+            target_field=target_field or None,
+            session_id=session_id,
         )
     try:
         result = gnani.transcribe(data, audio.filename or "audio.wav", language)
@@ -200,7 +219,25 @@ async def audio_turn(
         result["transcript"],
         detected_language=result.get("detected_language_code"),
         language=language,
+        target_field=target_field or None,
+        session_id=session_id,
     )
+
+
+@app.get("/api/claim/{reference}")
+def fetch_claim_by_reference(reference: str):
+    """Retrieve a submitted claim record by reference ID from durable storage or active sessions."""
+    record = storage.get_claim_record(reference)
+    if record:
+        return record
+    for sid_key, c in sessions.items():
+        if c.completed and c.reference == reference:
+            return {
+                "reference": c.reference,
+                "session_id": sid_key,
+                **c.to_dict(),
+            }
+    raise HTTPException(404, "Claim reference not found.")
 
 
 def _finalize(claim: Claim, resp: dict, user_text: str) -> dict:
@@ -250,12 +287,15 @@ def process_utterance(
     text: str,
     detected_language: str | None = None,
     language: str = "en-IN",
+    target_field: str | None = None,
+    session_id: str = "",
 ) -> dict:
     text = (text or "").strip()
     text, sensitive = redact_sensitive(text)
     claim.transcript_log.append(text)
     low = text.lower()
     active_lang = _active_language(language, detected_language, claim)
+    explicit_target = target_field if target_field in FIELDS else None
 
     if sensitive:
         return _intent_response(
@@ -306,7 +346,23 @@ def process_utterance(
             claim.reference = "CLM-" + "".join(
                 secrets.choice(string.digits) for _ in range(8)
             )
+            record = {
+                "reference": claim.reference,
+                "session_id": session_id,
+                "fields": {
+                    k: (list(v) if isinstance(v, list) else v)
+                    for k, v in claim.fields.items()
+                },
+                "confirmed_ids": sorted(claim.confirmed_ids),
+                "context": dict(claim.context),
+                "transcript_log": list(claim.transcript_log),
+            }
+            try:
+                storage_meta = storage.save_claim(record)
+            except Exception as exc:
+                storage_meta = {"persisted": False, "error": str(exc)[:120]}
             resp = turn_response(claim, text, ["submitted"], detected_language)
+            resp["storage"] = storage_meta
             resp["agent_text"] = (
                 f"Your claim has been recorded with reference {claim.reference}. "
                 "Our team will contact you for the next steps. I cannot confirm "
@@ -334,7 +390,10 @@ def process_utterance(
             detected_language,
         )
 
-    pending_field = claim.pending_field()
+    pending_field = explicit_target or claim.pending_field()
+    explicit_target_correction = bool(
+        explicit_target and claim.fields.get(explicit_target) not in (None, "", [])
+    )
 
     # 1) Conversational intent before extraction ("i dont remember", help,
     #    question, why, repeat, greeting, skip). While paused for injury, only
@@ -413,6 +472,8 @@ def process_utterance(
                 detected_language,
                 extra_ack=extra_ack,
                 language=active_lang,
+                explicit_target=explicit_target,
+                explicit_correction=explicit_target_correction,
             )
         substantive_probe = {
             k: v
@@ -431,6 +492,8 @@ def process_utterance(
                 detected_language,
                 extra_ack=extra_ack,
                 language=active_lang,
+                explicit_target=explicit_target,
+                explicit_correction=explicit_target_correction,
             )
         agent_text, notes = handle_intent(
             claim, intent, pending_field, language=active_lang
@@ -476,6 +539,8 @@ def process_utterance(
                 detected_language,
                 forced={pending_field: combined},
                 language=active_lang,
+                explicit_target=explicit_target,
+                explicit_correction=explicit_target_correction,
             )
         if prior:
             candidate = bare_id_candidate(text)
@@ -503,6 +568,8 @@ def process_utterance(
                         detected_language,
                         forced={pending_field: combined},
                         language=active_lang,
+                        explicit_target=explicit_target,
+                        explicit_correction=explicit_target_correction,
                     )
             else:
                 claim.partial_id = None
@@ -514,6 +581,8 @@ def process_utterance(
         pending_field,
         detected_language,
         language=active_lang,
+        explicit_target=explicit_target,
+        explicit_correction=explicit_target_correction,
     )
 
 
@@ -526,6 +595,8 @@ def _extract_and_reply(
     forced: dict | None = None,
     extra_ack: str = "",
     language: str = "en-IN",
+    explicit_target: str | None = None,
+    explicit_correction: bool = False,
 ) -> dict:
     # Vague location/damage: ask once for specifics, accept as-is after.
     if (
@@ -604,6 +675,7 @@ def _extract_and_reply(
     #    gated by strict deterministic rules so bad IDs or off-topic speech
     #    never overwrite or pollute claim fields.
     evon_is_correction = False
+    llm_fields_used: dict = {}
     if gnani.has_key() and not claim.paused_for_injury and not forced:
         active_q = FOLLOW_UPS.get(pending_field or "", claim.next_prompt())
         try:
@@ -680,15 +752,18 @@ def _extract_and_reply(
                 )
 
             evon_is_correction = (evon_intent == "CORRECTION")
+            effective_corr = evon_is_correction or explicit_correction
 
-            # ANSWER_PROVIDED or CORRECTION: validate any LLM-proposed IDs strictly
-            # and merge free-text fields safely.
+            # ANSWER_PROVIDED or CORRECTION: validate any LLM-proposed field name
+            # and value against the active question & deterministic validators.
             for key, value in evon_fields.items():
                 if value in (None, "", []):
                     continue
+                if explicit_target and key != explicit_target and key not in ("policy_number", "vehicle_number"):
+                    continue
                 if (
                     pending_field == "third_party"
-                    and not evon_is_correction
+                    and not effective_corr
                     and key in ("vehicle_number", "policy_number")
                 ):
                     plt_fmt, plt_ok = normalize_vehicle_number(str(value))
@@ -697,18 +772,45 @@ def _extract_and_reply(
                         or extracted.get("third_party") in ("Yes", "No")
                     ):
                         extracted["third_party"] = f"Yes, other vehicle {plt_fmt}"
+                        llm_fields_used["third_party"] = extracted["third_party"]
                     continue
-                # Lock already-filled fields unless intent is explicit CORRECTION.
-                if claim.fields.get(key) not in (None, "", []) and not evon_is_correction:
+                # If asking vehicle_number and LLM emitted policy_number without
+                # user mentioning "policy", validate strictly as vehicle_number.
+                if (
+                    pending_field == "vehicle_number"
+                    and key == "policy_number"
+                    and not POLICY_MENTION.search(extract_text)
+                ):
+                    v_fmt, v_ok = normalize_vehicle_number(str(value))
+                    if v_ok and v_fmt and "vehicle_number" not in extracted:
+                        extracted["vehicle_number"] = v_fmt
+                        llm_fields_used["vehicle_number"] = v_fmt
+                    continue
+                # If asking policy_number and LLM emitted vehicle_number without
+                # user mentioning vehicle/plate, validate as policy_number.
+                if (
+                    pending_field == "policy_number"
+                    and key == "vehicle_number"
+                    and not VEHICLE_MENTION.search(extract_text)
+                ):
+                    p_fmt, p_ok = normalize_policy_number(str(value))
+                    if p_ok and p_fmt and "policy_number" not in extracted:
+                        extracted["policy_number"] = p_fmt
+                        llm_fields_used["policy_number"] = p_fmt
+                    continue
+                # Lock already-filled fields unless explicit CORRECTION or targeted update.
+                if claim.fields.get(key) not in (None, "", []) and not effective_corr:
                     continue
                 if key == "policy_number" and key not in extracted:
                     fmt, valid = normalize_policy_number(str(value))
                     if valid and fmt:
                         extracted["policy_number"] = fmt
+                        llm_fields_used["policy_number"] = fmt
                 elif key == "vehicle_number" and key not in extracted:
                     fmt, valid = normalize_vehicle_number(str(value))
                     if valid and fmt:
                         extracted["vehicle_number"] = fmt
+                        llm_fields_used["vehicle_number"] = fmt
                 elif key == "damaged_parts":
                     parts = value if isinstance(value, list) else [value]
                     cleaned_parts = []
@@ -725,6 +827,7 @@ def _extract_and_reply(
                     merged = list(dict.fromkeys((extracted.get(key) or []) + cleaned_parts))
                     if merged:
                         extracted[key] = merged
+                        llm_fields_used[key] = merged
                 elif key in (
                     "location",
                     "third_party",
@@ -732,6 +835,7 @@ def _extract_and_reply(
                     "anyone_hurt",
                 ) and key not in extracted:
                     extracted[key] = value
+                    llm_fields_used[key] = value
         else:
             for key, value in regex_extract(extract_text, pending_field).items():
                 extracted.setdefault(key, value)
@@ -739,10 +843,21 @@ def _extract_and_reply(
         for key, value in regex_extract(extract_text, pending_field).items():
             extracted.setdefault(key, value)
 
+    # When caller explicitly targeted a free-text field via UI chip / revisit badge
+    # and rules/LLM didn't yet map a clean text reply to that field, route cleanly.
+    if explicit_target and explicit_target not in extracted and not claim.paused_for_injury:
+        cleaned_raw = extract_text.strip()
+        if cleaned_raw and explicit_target in ("location", "third_party", "incident_datetime"):
+            extracted[explicit_target] = cleaned_raw
+        elif cleaned_raw and explicit_target == "damaged_parts":
+            raw_parts = [p.strip() for p in re.split(r",|\band\b", cleaned_raw) if p.strip()]
+            if raw_parts:
+                extracted["damaged_parts"] = raw_parts
+
     # A plate given while answering third-party is the OTHER vehicle,
     # never overwrite the caller's own vehicle or policy number with it.
     is_tp_context = (
-        pending_field == "third_party" and not evon_is_correction
+        pending_field == "third_party" and not (evon_is_correction or explicit_correction)
     ) or any(
         w in extract_text.lower()
         for w in (
@@ -773,12 +888,22 @@ def _extract_and_reply(
         k: (list(v) if isinstance(v, list) else v) for k, v in claim.fields.items()
     }
     miss_before = claim.miss_streak if claim.last_miss_field == pending_field else 0
+    is_corr_applied = bool(evon_is_correction or explicit_correction)
     notes = apply_extraction(
         claim,
         extracted,
         extract_text,
         pending_field,
-        is_correction=evon_is_correction,
+        is_correction=is_corr_applied,
+        strict_target_only=bool(explicit_target),
+    )
+    extraction_results = build_extraction_results(
+        claim,
+        extracted,
+        notes,
+        active_field=pending_field,
+        llm_fields=llm_fields_used,
+        is_correction=is_corr_applied,
     )
     progressed = before != claim.fields or any(
         n.endswith("_confirmed") or n in ("resumed", "injury_detected")
@@ -810,7 +935,15 @@ def _extract_and_reply(
     )
     if extra_ack:
         ack = f"{extra_ack} {ack}"
-    resp = turn_response(claim, text, notes, detected_language, ack)
+    resp = turn_response(
+        claim,
+        text,
+        notes,
+        detected_language,
+        ack,
+        active_field=pending_field,
+        extraction_results=extraction_results,
+    )
     return _finalize(claim, resp, text)
 
 

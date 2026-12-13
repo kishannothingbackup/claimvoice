@@ -66,6 +66,7 @@
   let turnSeq = 0;
   let sessionPromise = null;
   let navBusy = false;
+  let activeTargetField = null;
   let typedFallbackVisible = true;
 
   // WebAudio WAV recording state (16kHz mono PCM WAV — Gnani Prisma compatible)
@@ -118,6 +119,9 @@
     currentScreen = name;
     if (changed) {
       stopAllAudio();
+      if (name !== 'details' && name !== 'readback') {
+        activeTargetField = null;
+      }
     }
     SCREEN_IDS.forEach((s) => {
       const el = $('screen-' + s);
@@ -610,7 +614,11 @@
       $('submittedRef').textContent = c.reference;
       $('submittedTime').textContent = formatTimestamp();
       $('submittedVehicle').textContent = c.fields.vehicle_number || '—';
-      $('submittedStorage').textContent = 'Recorded for insurer assessment';
+      const st = r.storage;
+      $('submittedStorage').textContent =
+        st && st.persisted
+          ? `Saved (${st.backend}) · Ref verified`
+          : 'Recorded for insurer assessment';
     }
 
     // Automatic Safety & Flow Routing
@@ -809,6 +817,10 @@
     if (!t || busy || recStream || recStarting) return;
     stopAllAudio({ keepVoiceState: true });
     const myTurnId = ++turnSeq;
+    const reqTarget =
+      opts && Object.prototype.hasOwnProperty.call(opts, 'targetField')
+        ? opts.targetField
+        : activeTargetField;
     setBusy(true, 'Understanding...');
     try {
       await ensureSession();
@@ -818,8 +830,12 @@
         text: t,
         language: selectedLang,
         claim_state: lastClaim || {},
+        target_field: reqTarget || null,
       });
       if (myTurnId !== turnSeq) return;
+      if (reqTarget && reqTarget === activeTargetField) {
+        activeTargetField = null;
+      }
       setBusy(false);
       render(r, opts);
     } catch (_) {
@@ -886,14 +902,22 @@
   async function uploadWav(pcmChunks) {
     await ensureSession();
     const blob = encodeWav16(pcmChunks, 16000);
+    const reqTarget = activeTargetField;
     const fd = new FormData();
     fd.append('session_id', sid);
     fd.append('language', selectedLang);
     fd.append('claim_state', JSON.stringify(lastClaim || {}));
+    if (reqTarget) {
+      fd.append('target_field', reqTarget);
+    }
     fd.append('audio', blob, 'audio.wav');
     const res = await fetch('/api/turn/audio', { method: 'POST', body: fd });
     if (!res.ok) throw new Error((await res.text()).slice(0, 300));
-    return res.json();
+    const json = await res.json();
+    if (reqTarget && reqTarget === activeTargetField) {
+      activeTargetField = null;
+    }
+    return json;
   }
 
   function cleanupMic() {
@@ -1055,6 +1079,7 @@
     sid = null;
     lastClaim = null;
     lastResponse = null;
+    activeTargetField = null;
     prevReadyToSubmit = false;
     $('conversationLog').innerHTML = '';
     $('resumeCard').hidden = true;
@@ -1097,6 +1122,7 @@
 
   function openCorrectionDrawer() {
     stopAllAudio();
+    activeTargetField = null;
     populateCorrectionChips();
     $('readbackCorrectionPrompt').textContent = 'Select a field or speak/type your correction (e.g. "nahi, MX nahi, MK")';
     $('readbackInputDrawer').hidden = false;
@@ -1106,6 +1132,7 @@
   function handleRevisitField(fk) {
     if (!fk) return;
     stopAllAudio({ keepVoiceState: true });
+    activeTargetField = fk;
     const prompt = `Revisit ${FIELD_LABELS[fk]}: ${MISSING_HINTS[fk]}.`;
     $('detailsFollowUpText').textContent = prompt;
     $('detailsTypedInput').placeholder = MISSING_HINTS[fk];
@@ -1124,7 +1151,7 @@
     if (!target || typeof target.closest !== 'function') return;
     const quickBtn = target.closest('[data-quick-confirm]');
     if (quickBtn) {
-      sendText('yes, correct');
+      sendText('yes, correct', { targetField: null });
       return;
     }
     const revisitBtn = target.closest('[data-revisit-field]');
@@ -1137,6 +1164,7 @@
     const btn = e.target && e.target.closest && e.target.closest('[data-corr-field]');
     if (!btn) return;
     const fk = btn.getAttribute('data-corr-field');
+    activeTargetField = fk || null;
     $('readbackFieldChips').querySelectorAll('[data-corr-field]').forEach((b) => {
       const active = b === btn;
       b.classList.toggle('bg-forest', active);
@@ -1393,7 +1421,8 @@
   $('makeCorrectionFooterBtn').addEventListener('click', openCorrectionDrawer);
   $('speakCorrectionCalloutBtn').addEventListener('click', openCorrectionDrawer);
   $('confirmCorrectionBtn').addEventListener('click', () => {
-    sendText('yes, correct');
+    activeTargetField = null;
+    sendText('yes, correct', { targetField: null });
   });
   $('readbackTypedSend').addEventListener('click', () => {
     const v = $('readbackTypedInput').value;
@@ -1406,9 +1435,11 @@
   $('confirmClaimBtn').addEventListener('click', () => {
     if (!lastClaim) return;
     if (lastClaim.cancelled) {
-      sendText('start over');
+      activeTargetField = null;
+      sendText('start over', { targetField: null });
     } else if (lastResponse && lastResponse.ready_to_submit) {
-      sendText('submit');
+      activeTargetField = null;
+      sendText('submit', { targetField: null });
     } else if (lastClaim.missing && lastClaim.missing.length > 0) {
       showScreen('details');
     } else if (lastClaim.unconfirmed_ids && lastClaim.unconfirmed_ids.length > 0) {

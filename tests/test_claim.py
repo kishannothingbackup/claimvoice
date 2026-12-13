@@ -824,3 +824,138 @@ def test_tts_normalizer_formats_ids_symbols_and_strips_markdown():
     assert "I am safe" in out3
     assert "9 A M" in out3
     assert normalize_tts_text(out1) == out1
+
+
+def test_active_field_strict_routing_and_structured_results(monkeypatch):
+    from unittest.mock import patch
+    from app.claim import deterministic_extract
+    import app.main as main
+
+    # 1) Turn 1 policy -> Turn 2 vehicle_number exact scenario + mislabelled LLM guard.
+    monkeypatch.setattr(main.gnani, "API_KEY", "test-fake-key")
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    assert c.pending_field() == "policy_number"
+    r1 = main.process_utterance(c, "POL123456")
+    assert c.fields["policy_number"] == "POL123456"
+    assert c.fields["vehicle_number"] is None
+    assert r1["extraction_results"][0]["target_field"] == "policy_number"
+    assert r1["extraction_results"][0]["requires_confirmation"] is True
+
+    assert c.pending_field() == "vehicle_number"
+    with patch.object(
+        main.gnani,
+        "analyze_turn",
+        return_value={
+            "intent": "ANSWER_PROVIDED",
+            # LLM wrongly puts plate under policy_number while vehicle_number is asked!
+            "fields": {"policy_number": "KA05MK4321"},
+            "reply": "Got your vehicle number.",
+        },
+    ):
+        r2 = main.process_utterance(c, "KA05MK4321")
+    assert c.fields["policy_number"] == "POL123456"
+    assert c.fields["vehicle_number"] == "KA 05 MK 4321"
+    assert r2["extraction_results"][0]["target_field"] == "vehicle_number"
+    assert r2["extraction_results"][0]["extracted_value"] == "KA 05 MK 4321"
+
+    # 2) Partial/invalid plate on vehicle_number never leaks into skipped policy_number.
+    assert deterministic_extract("MK4321", pending_field="vehicle_number") == {}
+    # Unlabelled policy ID matching plate shape while asking policy_number stays policy_number.
+    assert deterministic_extract("MH12AB1234", pending_field="policy_number") == {
+        "policy_number": "MH12AB1234"
+    }
+
+
+def test_targeted_revisit_and_chip_correction_update_exact_field(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    for t in ("no one is hurt", "POL123456", "KA05MK4321"):
+        main.process_utterance(c, t)
+    # Skip both incident_datetime and location.
+    main.process_utterance(c, "skip")
+    main.process_utterance(c, "skip")
+    assert c.pending_field() == "damaged_parts"
+    main.process_utterance(c, "front bumper")
+    main.process_utterance(c, "no")
+    # Normal pending field would be incident_datetime, but caller tapped Skipped Location!
+    assert c.pending_field() == "incident_datetime"
+    r_loc = main.process_utterance(c, "MG Road", target_field="location")
+    assert r_loc["active_field"] == "location"
+    assert c.fields["location"] == "MG Road"
+    assert c.fields["incident_datetime"] is None  # untouched
+
+    # Fill datetime, confirm IDs, then use targeted correction chip for location without "nahi".
+    main.process_utterance(c, "today 2:30 pm")
+    main.process_utterance(c, "correct")
+    main.process_utterance(c, "correct")
+    assert c.fields["policy_number"] == "POL123456"
+    main.process_utterance(c, "Edappally signal", target_field="location")
+    assert c.fields["location"] == "Edappally signal"
+    assert c.fields["vehicle_number"] == "KA 05 MK 4321"
+
+
+def test_end_to_end_api_session_correction_submit_and_storage(monkeypatch, tmp_path):
+    from fastapi.testclient import TestClient
+    import app.main as main
+
+    monkeypatch.setenv("CLAIM_DB_PATH", str(tmp_path / "claims_test.db"))
+    monkeypatch.setattr(main.gnani, "API_KEY", "")
+    client = TestClient(main.app)
+
+    sess = client.post("/api/session").json()
+    sid = sess["session_id"]
+    state = sess["claim"]
+
+    turns = [
+        ("No one is hurt", None),
+        ("POL123456", None),
+        ("KA05MK4321", None),
+        ("today at 3:15 pm", None),
+        ("Kalamassery", None),
+        ("front bumper and headlight", None),
+        ("No", None),
+        ("MG Road junction", "location"),  # targeted correction on review
+        ("correct", None),
+        ("correct", None),
+    ]
+    for msg, tgt in turns:
+        res = client.post(
+            "/api/turn/text",
+            json={
+                "session_id": sid,
+                "text": msg,
+                "language": "en-IN",
+                "claim_state": state,
+                "target_field": tgt,
+            },
+        )
+        assert res.status_code == 200
+        state = res.json()["claim"]
+
+    sub = client.post(
+        "/api/turn/text",
+        json={
+            "session_id": sid,
+            "text": "submit",
+            "language": "en-IN",
+            "claim_state": state,
+        },
+    )
+    assert sub.status_code == 200
+    body = sub.json()
+    assert body["claim"]["completed"] is True
+    ref = body["claim"]["reference"]
+    assert ref and ref.startswith("CLM-")
+    assert body["storage"]["persisted"] is True
+
+    # Retrieve persisted claim record by reference and confirm 1:1 field match.
+    fetched = client.get(f"/api/claim/{ref}")
+    assert fetched.status_code == 200
+    rec = fetched.json()
+    assert rec["fields"]["policy_number"] == "POL123456"
+    assert rec["fields"]["vehicle_number"] == "KA 05 MK 4321"
+    assert rec["fields"]["location"] == "MG Road junction"
+    assert rec["fields"]["damaged_parts"] == ["bumper", "headlight"]
+    assert rec["fields"]["third_party"] == "No"
+    assert rec["fields"]["anyone_hurt"] is False
