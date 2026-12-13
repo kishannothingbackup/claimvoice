@@ -271,7 +271,7 @@ async function sendText(t){
   setBusy(true,"Understanding…");
   $("agent").textContent="One moment…";
   try{
-    render(await postJSON("/api/turn/text",{session_id:sid,text:t,language:$("lang").value}));
+    render(await postJSON("/api/turn/text",{session_id:sid,text:t,language:$("lang").value,claim_state:lastClaim}));
   }catch(e){
     $("agent").textContent="Sorry, that didn't go through. Please try again.";
     setState("Connection problem",false);
@@ -287,39 +287,52 @@ $("mute").onclick=()=>{
   $("mute").textContent=voiceOn?"🔊 Voice on":"🔇 Voice off";
   if(!voiceOn&&currentAudio) currentAudio.pause();
 };
-/* Push-to-talk */
+/* Push-to-talk.
+   Record WAV via WebAudio, NOT MediaRecorder: Chrome/Dia MediaRecorder
+   produces webm/opus, which Gnani Prisma rejects
+   (UNSUPPORTED_AUDIO_FORMAT; supported: flac, ogg, aac, wav, mp3, m4a).
+   16kHz mono 16-bit WAV = 32KB/s, well under serverless payload limits. */
+let recCtx=null, recStream=null, recNode=null, recSource=null, pcmChunks=[], recRate=48000;
+function encodeWAV(chunks, inputRate){
+  const targetRate=16000;
+  let len=0; for(const c of chunks) len+=c.length;
+  const merged=new Float32Array(len);
+  let off=0; for(const c of chunks){ merged.set(c,off); off+=c.length; }
+  // Downsample to 16kHz (simple averaging = basic anti-alias).
+  const ratio=inputRate/targetRate;
+  const outLen=Math.floor(len/ratio);
+  const pcm=new Int16Array(outLen);
+  for(let i=0;i<outLen;i++){
+    const start=Math.floor(i*ratio), end=Math.min(len,Math.floor((i+1)*ratio));
+    let sum=0; for(let j=start;j<end;j++) sum+=merged[j];
+    const v=Math.max(-1,Math.min(1,sum/Math.max(1,end-start)));
+    pcm[i]=v<0?v*0x8000:v*0x7FFF;
+  }
+  const buf=new ArrayBuffer(44+pcm.length*2), dv=new DataView(buf);
+  const wstr=(o,t)=>{for(let i=0;i<t.length;i++)dv.setUint8(o+i,t.charCodeAt(i));};
+  wstr(0,"RIFF"); dv.setUint32(4,36+pcm.length*2,true); wstr(8,"WAVEfmt ");
+  dv.setUint32(16,16,true); dv.setUint16(20,1,true); dv.setUint16(22,1,true);
+  dv.setUint32(24,targetRate,true); dv.setUint32(28,targetRate*2,true);
+  dv.setUint16(32,2,true); dv.setUint16(34,16,true);
+  wstr(36,"data"); dv.setUint32(40,pcm.length*2,true);
+  for(let i=0;i<pcm.length;i++) dv.setInt16(44+i*2,pcm[i],true);
+  return new Blob([buf],{type:"audio/wav"});
+}
 async function startRec(e){
   e.preventDefault();
   if(demo||busy||recorder) return;
   if(currentAudio) currentAudio.pause();
   try{
-    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    chunks=[]; recorder=new MediaRecorder(stream);
-    recorder.ondataavailable=ev=>chunks.push(ev.data);
-    recorder.onstop=async()=>{
-      stream.getTracks().forEach(t=>t.stop());
-      clearInterval(recInt); $("recTimer").style.display="none";
-      const blob=new Blob(chunks,{type:recorder.mimeType||"audio/webm"});
-      const mt=recorder.mimeType||"";
-      const ext=mt.includes("ogg")?"ogg":mt.includes("mp4")?"m4a":"webm";
-      recorder=null;
-      if(blob.size<2000){ setState("Too short — hold and speak, then release",false); return; }
-      const fd=new FormData();
-      fd.append("session_id",sid); fd.append("language",$("lang").value);
-      fd.append("claim_state",JSON.stringify(lastClaim||{}));
-      fd.append("audio",blob,"audio."+ext);
-      setBusy(true,"Listening back & understanding… (~15s)");
-      $("agent").textContent="Got it — processing your voice…";
-      try{
-        const res=await fetch("/api/turn/audio",{method:"POST",body:fd});
-        if(!res.ok) throw new Error((await res.text()).slice(0,300));
-        render(await res.json());
-      }catch(err){
-        $("agent").textContent="Sorry, I couldn't process that. Please try again, or type below.";
-        setState("Voice processing failed",false);
-      }finally{ setBusy(false); }
-    };
-    recorder.start();
+    recStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}});
+    recCtx=new (window.AudioContext||window.webkitAudioContext)();
+    await recCtx.resume();
+    recRate=recCtx.sampleRate;
+    recSource=recCtx.createMediaStreamSource(recStream);
+    recNode=recCtx.createScriptProcessor(4096,1,1);
+    pcmChunks=[];
+    recNode.onaudioprocess=ev=>{ pcmChunks.push(new Float32Array(ev.inputBuffer.getChannelData(0))); };
+    recSource.connect(recNode); recNode.connect(recCtx.destination);
+    recorder=true;  // truthy flag while recording
     recStart=Date.now();
     $("ptt").classList.add("rec"); $("ptt").textContent="⏺️";
     $("pttLabel").textContent="Recording… release to send";
@@ -327,18 +340,47 @@ async function startRec(e){
     recInt=setInterval(()=>{
       const s=Math.floor((Date.now()-recStart)/1000);
       $("recTimer").textContent="● "+Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+      if(s>=60) stopRec(new Event("timeout"));  // cap payload size
     },250);
     setState("Recording",true);
   }catch(err){
+    cleanupRec();
     $("agent").textContent="Microphone is blocked. Allow mic access, or type your answer below.";
     setState("Microphone blocked",false);
   }
 }
-function stopRec(e){
-  e.preventDefault();
-  if(recorder&&recorder.state==="recording") recorder.stop();
+function cleanupRec(){
+  clearInterval(recInt); $("recTimer").style.display="none";
+  try{ if(recNode){recNode.onaudioprocess=null; recNode.disconnect();} }catch(e){}
+  try{ if(recSource) recSource.disconnect(); }catch(e){}
+  try{ if(recStream) recStream.getTracks().forEach(t=>t.stop()); }catch(e){}
+  try{ if(recCtx) recCtx.close(); }catch(e){}
+  recNode=recSource=recStream=recCtx=null; recorder=null;
+}
+async function stopRec(e){
+  if(e&&e.preventDefault) e.preventDefault();
+  if(!recorder) return;
   $("ptt").classList.remove("rec"); $("ptt").textContent="🎙️";
   $("pttLabel").textContent="Hold to talk";
+  const blob=encodeWAV(pcmChunks,recRate);
+  const secs=(Date.now()-recStart)/1000;
+  cleanupRec();
+  if(secs<0.6||blob.size<8000){ setState("Too short — hold and speak, then release",false); return; }
+  const fd=new FormData();
+  fd.append("session_id",sid); fd.append("language",$("lang").value);
+  fd.append("claim_state",JSON.stringify(lastClaim||{}));
+  fd.append("audio",blob,"audio.wav");
+  setBusy(true,"Listening back & understanding… (~15s)");
+  $("agent").textContent="Got it — processing your voice…";
+  try{
+    const res=await fetch("/api/turn/audio",{method:"POST",body:fd});
+    if(!res.ok) throw new Error((await res.text()).slice(0,300));
+    render(await res.json());
+  }catch(err){
+    console.error("voice turn failed",err);
+    $("agent").textContent="Sorry, I couldn't process that. Please try again, or type below.";
+    setState("Voice processing failed — "+String(err.message||err).slice(0,120),false);
+  }finally{ setBusy(false); }
 }
 $("ptt").addEventListener("pointerdown",startRec);
 $("ptt").addEventListener("pointerup",stopRec);
