@@ -13,6 +13,8 @@ from __future__ import annotations
 
 import json
 import os
+import re
+from datetime import datetime
 from typing import Any
 
 import httpx
@@ -56,9 +58,10 @@ def transcribe(audio: bytes, filename: str, language_code: str = "indic-auto") -
 
 TURN_ANALYSIS_SYSTEM = """You are ClaimVoice, a calm, empathetic motor insurance
 claim intake assistant speaking with a caller at the roadside.
-Analyze the caller's LATEST utterance in context of the active question, claim
-state, recent conversation, and caller's language (English, Hindi, Malayalam,
-Tamil, Kannada, Telugu, etc., or code-mix).
+Analyze the caller's LATEST utterance in context of the active question,
+current target field, last agent question, already-filled fields, recent
+conversation, today's system date, and caller's language (English, Hindi,
+Malayalam, Tamil, Kannada, Telugu, etc., or code-mix).
 
 FIRST classify the caller's true intent into EXACTLY ONE of:
 - ANSWER_PROVIDED: Caller answered the active question or volunteered valid
@@ -90,10 +93,26 @@ Return ONLY a valid JSON object with keys:
 }
 
 Strict Rules:
+- ACTIVE-FIELD ROUTING: When current_target_field == "third_party", ANY
+  vehicle registration number or other-vehicle description spoken by the caller
+  is the THIRD PARTY vehicle — put it ONLY in "third_party" (e.g.
+  "Yes, other vehicle KL 07 CD 5678"), NEVER in "vehicle_number" or
+  "policy_number".
+- LOCK ALREADY-FILLED FIELDS: Never output or overwrite any field present in
+  already_filled_fields UNLESS intent is explicitly "CORRECTION" targeting
+  that specific field by name or clear correction context.
+- NO INVENTED DEFAULTS FOR damaged_parts: Never invent or default
+  damaged_parts (NEVER output "dent" unless the caller actually describes a
+  dent or damaged vehicle part). Words like "accident" or "incident" are NOT
+  damaged_parts. Omit damaged_parts if not explicitly described.
+- DATES, TIMES & INDIAN LOCATIONS: Resolve relative dates clearly using
+  today's date when needed, parse natural times ("2 in the afternoon",
+  "morning 9", "around 2:30 PM", "ravile"), and extract Indian street/city/
+  landmark names ("Kalamassery", "Edappally signal", "NH 66") even when
+  spoken without prepositions like "at" or "near".
 - NEVER put conversational phrases ("I don't know", "ariyilla", "pata nahi",
   "not available", "skip", "what is that") into policy_number, vehicle_number,
   or any other field. Omit uncertain/missing fields from "fields".
-- Only include keys in "fields" that are genuinely answered in this utterance.
 - Never invent or guess policy/vehicle characters; never promise approval,
   payout amount, or fault.
 - If intent is QUESTION_OR_CLARIFICATION, answer briefly and warmly in the
@@ -162,6 +181,17 @@ def analyze_turn(
     active_question: str = "",
 ) -> dict[str, Any]:
     """Classify intent and extract candidate fields + natural reply via Evon."""
+    fields_map = (claim_state or {}).get("fields") or {}
+    already_filled = {
+        k: v for k, v in fields_map.items() if v not in (None, "", [])
+    }
+    hist_list = (history or [])[-6:]
+    last_agent_q = (
+        hist_list[-1].get("agent")
+        if hist_list and isinstance(hist_list[-1], dict) and hist_list[-1].get("agent")
+        else active_question
+    )
+    today_str = datetime.now().strftime("%Y-%m-%d (%d %b %Y, %A)")
     resp = httpx.post(
         f"{BASE_URL}/v1/chat/completions",
         proxy=_proxy(),
@@ -176,11 +206,14 @@ def analyze_turn(
                 {
                     "role": "user",
                     "content": (
+                        f"Today's system date: {today_str}\n"
                         f"Selected/detected language: {language}\n"
-                        f"Active question ({pending_field or 'review'}): {active_question}\n"
+                        f"current_target_field (current_asked_field): {pending_field or 'review'}\n"
+                        f"last_agent_question: {last_agent_q}\n"
+                        f"already_filled_fields (LOCKED unless explicit CORRECTION): {json.dumps(already_filled)}\n"
                         f"Current claim state: {json.dumps(claim_state)}\n"
-                        f"Recent conversation: {json.dumps((history or [])[-6:])}\n"
-                        f"Latest utterance: {utterance}"
+                        f"Recent conversation: {json.dumps(hist_list)}\n"
+                        f"user_transcript: {utterance}"
                     ),
                 },
             ],
@@ -243,8 +276,70 @@ def extract_fields(
     return {k: v for k, v in parsed.items() if k in ("location", "damaged_parts", "third_party")}
 
 
+_PLATE_TTS_RE = re.compile(
+    r"\b([A-Za-z]{2})[\s-]?(\d{1,2})[\s-]?([A-Za-z]{1,3})[\s-]?(\d{3,4})\b"
+)
+_BH_PLATE_TTS_RE = re.compile(
+    r"\b(\d{2})[\s-]?(BH)[\s-]?(\d{4})[\s-]?([A-Za-z]{1,2})\b", re.I
+)
+_CODE_ID_TTS_RE = re.compile(
+    r"\b(?=[A-Za-z0-9-]{6,22}\b)(?=[A-Za-z0-9-]*[A-Za-z]{2,})"
+    r"(?=[A-Za-z0-9-]*\d{2,})[A-Za-z]{2,8}-?[A-Za-z0-9-]+\b"
+)
+
+
+def _format_id_for_speech(groups: list[str]) -> str:
+    return ", ".join(" ".join(ch for ch in g.upper()) for g in groups if g)
+
+
+def normalize_tts_text(text: str) -> str:
+    """Normalise IDs, abbreviations, symbols and markdown for Gnani Timbre TTS."""
+    s = str(text or "")
+    if not s.strip():
+        return ""
+    # Strip markdown/formatting tokens (*, #, _, backticks, JSON braces/brackets).
+    s = re.sub(r"[*#`_{}\[\]]+", " ", s)
+    # Turn em/en dashes into natural spoken pauses.
+    s = re.sub(r"\s*[—–]\s*", ", ", s)
+
+    # Expand 'No.' (as in 'Policy No.' or 'Vehicle No.') before ID formatting.
+    s = re.sub(r"\bNo\.(?=\s|$|\d)", "Number", s, flags=re.I)
+
+    # Format Indian vehicle registration numbers: KL07AB1234 -> "K L, 0 7, A B, 1 2 3 4".
+    s = _PLATE_TTS_RE.sub(
+        lambda m: _format_id_for_speech([m.group(1), m.group(2), m.group(3), m.group(4)]),
+        s,
+    )
+    s = _BH_PLATE_TTS_RE.sub(
+        lambda m: _format_id_for_speech([m.group(1), m.group(2), m.group(3), m.group(4)]),
+        s,
+    )
+
+    # Format policy / claim reference IDs (e.g. POL-9842104, MX456789, CLM-12345678).
+    def _repl_code(m: re.Match) -> str:
+        tok = m.group(0)
+        runs = re.findall(r"[A-Za-z]+|\d+", tok)
+        return _format_id_for_speech(runs)
+
+    s = _CODE_ID_TTS_RE.sub(_repl_code, s)
+
+    # Expand AM / PM into spaced letters (preserve English verb "am" in "I am ...").
+    s = re.sub(r"\ba\.?\s?m\.?\b(?=\s|$|[.,?!])", lambda m: "A M" if ("." in m.group(0) or m.group(0).isupper()) else m.group(0), s)
+    s = re.sub(r"\bp\.?\s?m\.?\b(?=\s|$|[.,?!])", lambda m: "P M" if ("." in m.group(0) or m.group(0).isupper()) else m.group(0), s)
+    s = re.sub(r"(?<=\d)\s*a\.?\s?m\.?\b", " A M", s, flags=re.I)
+    s = re.sub(r"(?<=\d)\s*p\.?\s?m\.?\b", " P M", s, flags=re.I)
+
+    # Expand remaining slashes & hyphens into clean spaces.
+    s = re.sub(r"[/\-]+", " ", s)
+    s = re.sub(r"\s+([,?.!])", r"\1", s)
+    s = re.sub(r",\s*,+", ",", s)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
 def synthesize(text: str, language: str = "en-IN") -> bytes:
     from gnani.tts.client import GnaniTTSClient
 
+    spoken_text = normalize_tts_text(text)
     client = GnaniTTSClient(api_key=API_KEY, base_url=BASE_URL)
-    return client.synthesize(text, voice=TTS_VOICE, model="timbre-v3.0", language=language)
+    return client.synthesize(spoken_text, voice=TTS_VOICE, model="timbre-v3.0", language=language)

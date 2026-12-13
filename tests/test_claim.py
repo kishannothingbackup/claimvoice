@@ -681,3 +681,146 @@ def test_datetime_never_loops(monkeypatch):
         main.process_utterance(c3, t)
     main.process_utterance(c3, "ten thirty aam")
     assert c3.fields["incident_datetime"] == "today 10:30 am"
+
+
+def test_third_party_vehicle_never_overwrites_own_ids_and_locks_confirmed(monkeypatch):
+    from unittest.mock import patch
+    from app.claim import deterministic_extract
+    import app.main as main
+
+    # Deterministic check: plate during third_party routes strictly to third_party.
+    ext = deterministic_extract("KL 07 CD 5678", pending_field="third_party")
+    assert "vehicle_number" not in ext
+    assert "policy_number" not in ext
+    assert ext.get("third_party") == "Yes, other vehicle KL 07 CD 5678"
+
+    # Full turn flow: confirm own IDs, fill remaining fields, answer third_party with plate.
+    main_det = _process(monkeypatch)
+    c = Claim()
+    for t in (
+        "no one is hurt",
+        "POL9842104",
+        "KL 07 AB 1234",
+        "today at 2:30 PM",
+        "Edappally signal",
+        "front bumper",
+    ):
+        main_det.process_utterance(c, t)
+    assert c.pending_field() == "third_party"
+    main_det.process_utterance(c, "KL 07 CD 5678")
+    assert c.fields["policy_number"] == "POL9842104"
+    assert c.fields["vehicle_number"] == "KL 07 AB 1234"
+    assert c.fields["third_party"] == "Yes, other vehicle KL 07 CD 5678"
+
+    # Even if Evon mistakenly puts the third-party plate in vehicle_number/policy_number, lock prevents overwrite.
+    monkeypatch.setattr(main.gnani, "API_KEY", "test-fake-key")
+    c2 = Claim()
+    for key, val in (
+        ("anyone_hurt", False),
+        ("policy_number", "POL9842104"),
+        ("vehicle_number", "KL 07 AB 1234"),
+        ("incident_datetime", "today 2:30 pm"),
+        ("location", "Kalamassery"),
+    ):
+        c2.fields[key] = val
+    c2.confirmed_ids.update({"policy_number", "vehicle_number"})
+    c2.fields["damaged_parts"] = ["front bumper"]
+    with patch.object(
+        main.gnani,
+        "analyze_turn",
+        return_value={
+            "intent": "ANSWER_PROVIDED",
+            "fields": {
+                "vehicle_number": "MH 12 AB 9999",
+                "location": "Wrong Overwrite City",
+            },
+            "reply": "Noted the other vehicle.",
+        },
+    ):
+        main.process_utterance(c2, "another car came from behind")
+    assert c2.fields["vehicle_number"] == "KL 07 AB 1234"
+    assert c2.fields["location"] == "Kalamassery"
+    assert "MH 12 AB 9999" in (c2.fields["third_party"] or "")
+
+
+def test_damaged_parts_never_hallucinates_dent(monkeypatch):
+    from unittest.mock import patch
+    from app.claim import deterministic_extract
+    import app.main as main
+
+    for phrase in (
+        "I had an accident near Edappally signal",
+        "The incident happened today around 2:30 PM",
+        "It was a minor accident on NH 66",
+    ):
+        out = deterministic_extract(phrase, pending_field="location")
+        assert "damaged_parts" not in out, f"Hallucinated damaged_parts on {phrase!r}: {out}"
+
+    # Verify full conversation reaches damaged_parts empty and waits for real user input.
+    monkeypatch.setattr(main.gnani, "API_KEY", "test-fake-key")
+    c = Claim()
+    for key, val in (
+        ("anyone_hurt", False),
+        ("policy_number", "MX456789"),
+        ("vehicle_number", "KL 07 AB 1234"),
+        ("incident_datetime", "today 2:30 pm"),
+        ("location", "Edappally signal"),
+    ):
+        c.fields[key] = val
+    assert c.pending_field() == "damaged_parts"
+    with patch.object(
+        main.gnani,
+        "analyze_turn",
+        return_value={
+            "intent": "ANSWER_PROVIDED",
+            "fields": {"damaged_parts": ["dent"]},
+            "reply": "Tell me more about the accident.",
+        },
+    ):
+        main.process_utterance(c, "the accident happened suddenly")
+    assert c.fields["damaged_parts"] is None
+
+
+def test_natural_dates_times_and_indian_locations(monkeypatch):
+    from app.claim import deterministic_extract
+
+    assert deterministic_extract("2 in the afternoon", "incident_datetime").get(
+        "incident_datetime"
+    ) == "2:00 pm"
+    assert deterministic_extract("morning 9", "incident_datetime").get(
+        "incident_datetime"
+    ) == "9:00 am"
+    assert deterministic_extract("around 2:30 PM", "incident_datetime").get(
+        "incident_datetime"
+    ) == "around 2:30 pm"
+    assert deterministic_extract("13/12", "incident_datetime").get(
+        "incident_datetime"
+    ) == "13/12"
+    assert deterministic_extract("innale ravile 9", "incident_datetime").get(
+        "incident_datetime"
+    ) == "innale ravile 9:00 am"
+
+    # Indian locations without prepositions when asked (and landmarks anywhere).
+    for place in ("Kalamassery", "Edappally signal", "NH 66", "MG Road"):
+        ext = regex_extract(place, pending_field="location")
+        assert ext.get("location") == place, (place, ext)
+
+
+def test_tts_normalizer_formats_ids_symbols_and_strips_markdown():
+    from app.gnani import normalize_tts_text
+
+    out1 = normalize_tts_text("Vehicle No. KL07AB1234 and Policy No. POL-9842104.")
+    assert "K L, 0 7, A B, 1 2 3 4" in out1
+    assert "P O L, 9 8 4 2 1 0 4" in out1
+    assert "Number" in out1
+
+    out2 = normalize_tts_text("**Accident** at 2:30 PM on _NH-66_ / Kalamassery {ok}")
+    assert "*" not in out2 and "_" not in out2 and "{" not in out2 and "}" not in out2
+    assert "/" not in out2 and "-" not in out2
+    assert "P M" in out2
+
+    # Ensure English verb "am" is preserved while "AM" / "9 am" expands cleanly, and idempotent.
+    out3 = normalize_tts_text("I am safe, it happened at 9 AM.")
+    assert "I am safe" in out3
+    assert "9 A M" in out3
+    assert normalize_tts_text(out1) == out1

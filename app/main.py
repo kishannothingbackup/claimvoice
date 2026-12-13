@@ -142,6 +142,13 @@ async def audio_turn(
         claim = get_claim(session_id)
     sessions[session_id] = claim
     data = await audio.read()
+    if not data or len(data) < 2000:
+        return process_utterance(
+            claim,
+            "",
+            detected_language=None,
+            language=language,
+        )
     try:
         result = gnani.transcribe(data, audio.filename or "audio.wav", language)
     except Exception as exc:  # surface Gnani errors plainly, keep session alive
@@ -554,6 +561,7 @@ def _extract_and_reply(
     # 4) Full contextual analysis via Gnani Evon (LLM) when key is configured,
     #    gated by strict deterministic rules so bad IDs or off-topic speech
     #    never overwrite or pollute claim fields.
+    evon_is_correction = False
     if gnani.has_key() and not claim.paused_for_injury and not forced:
         active_q = FOLLOW_UPS.get(pending_field or "", claim.next_prompt())
         try:
@@ -629,10 +637,27 @@ def _extract_and_reply(
                     claim, text, msg, ["intent_off_topic"], detected_language
                 )
 
+            evon_is_correction = (evon_intent == "CORRECTION")
+
             # ANSWER_PROVIDED or CORRECTION: validate any LLM-proposed IDs strictly
             # and merge free-text fields safely.
             for key, value in evon_fields.items():
                 if value in (None, "", []):
+                    continue
+                if (
+                    pending_field == "third_party"
+                    and not evon_is_correction
+                    and key in ("vehicle_number", "policy_number")
+                ):
+                    plt_fmt, plt_ok = normalize_vehicle_number(str(value))
+                    if plt_ok and (
+                        not extracted.get("third_party")
+                        or extracted.get("third_party") in ("Yes", "No")
+                    ):
+                        extracted["third_party"] = f"Yes, other vehicle {plt_fmt}"
+                    continue
+                # Lock already-filled fields unless intent is explicit CORRECTION.
+                if claim.fields.get(key) not in (None, "", []) and not evon_is_correction:
                     continue
                 if key == "policy_number" and key not in extracted:
                     fmt, valid = normalize_policy_number(str(value))
@@ -644,12 +669,18 @@ def _extract_and_reply(
                         extracted["vehicle_number"] = fmt
                 elif key == "damaged_parts":
                     parts = value if isinstance(value, list) else [value]
-                    merged = list(
-                        dict.fromkeys(
-                            (extracted.get(key) or [])
-                            + [str(x).strip() for x in parts if str(x).strip()]
-                        )
-                    )
+                    cleaned_parts = []
+                    for x in parts:
+                        s_part = str(x).strip()
+                        if not s_part:
+                            continue
+                        # Never accept LLM-hallucinated "dent" unless spoken explicitly.
+                        if s_part.lower() in ("dent", "dented") and not re.search(
+                            r"\bdent(?:s|ed)?\b", extract_text.lower()
+                        ):
+                            continue
+                        cleaned_parts.append(s_part)
+                    merged = list(dict.fromkeys((extracted.get(key) or []) + cleaned_parts))
                     if merged:
                         extracted[key] = merged
                 elif key in (
@@ -667,32 +698,46 @@ def _extract_and_reply(
             extracted.setdefault(key, value)
 
     # A plate given while answering third-party is the OTHER vehicle,
-    # never overwrite the caller's own vehicle number with it.
-    if extracted.get("vehicle_number") and (
-        pending_field == "third_party"
-        or any(
-            w in extract_text.lower()
-            for w in (
-                "other vehicle",
-                "another car",
-                "third party",
-                "his car",
-                "her car",
-                "their car",
+    # never overwrite the caller's own vehicle or policy number with it.
+    is_tp_context = (
+        pending_field == "third_party" and not evon_is_correction
+    ) or any(
+        w in extract_text.lower()
+        for w in (
+            "other vehicle",
+            "another car",
+            "other car",
+            "another vehicle",
+            "third party",
+            "his car",
+            "her car",
+            "their car",
+        )
+    )
+    if is_tp_context:
+        if extracted.get("vehicle_number"):
+            other = extracted.pop("vehicle_number")
+            formatted, valid = normalize_vehicle_number(str(other))
+            extracted["third_party"] = (
+                f"Yes, other vehicle {formatted}" if valid else "Yes"
             )
-        )
-    ):
-        other = extracted.pop("vehicle_number")
-        formatted, valid = normalize_vehicle_number(str(other))
-        extracted["third_party"] = (
-            f"Yes, other vehicle {formatted}" if valid else "Yes"
-        )
+        if extracted.get("policy_number") and pending_field == "third_party":
+            other_pol = extracted.pop("policy_number")
+            formatted, valid = normalize_vehicle_number(str(other_pol))
+            if valid and "third_party" not in extracted:
+                extracted["third_party"] = f"Yes, other vehicle {formatted}"
 
     before = {
         k: (list(v) if isinstance(v, list) else v) for k, v in claim.fields.items()
     }
     miss_before = claim.miss_streak if claim.last_miss_field == pending_field else 0
-    notes = apply_extraction(claim, extracted, extract_text, pending_field)
+    notes = apply_extraction(
+        claim,
+        extracted,
+        extract_text,
+        pending_field,
+        is_correction=evon_is_correction,
+    )
     progressed = before != claim.fields or any(
         n.endswith("_confirmed") or n in ("resumed", "injury_detected")
         for n in notes

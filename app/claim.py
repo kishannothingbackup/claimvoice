@@ -488,8 +488,41 @@ def bare_id_candidate(raw_text: str) -> str | None:
     return candidate
 
 
+def _is_field_targeted_for_correction(
+    key: str,
+    old_val,
+    new_val,
+    raw_text: str,
+    pending_field: str | None,
+    extracted_count: int,
+) -> bool:
+    low = (raw_text or "").lower()
+    if pending_field == key:
+        return True
+    field_cues = {
+        "policy_number": r"\b(policy|pol)\b",
+        "vehicle_number": r"\b(vehicle|car|bike|scooter|plate|registration|reg)\b",
+        "incident_datetime": r"\b(date|time|when|yesterday|today|morning|evening|afternoon|night)\b",
+        "location": r"\b(location|place|road|signal|junction|where|street|highway)\b",
+        "damaged_parts": r"\b(damage|damaged|part|parts|bumper|headlight|mirror|door|bonnet|mudguard|tyre|wheel|dent|scratch)\b",
+        "third_party": r"\b(third\s*party|other\s*(vehicle|car|person|bike)|another)\b",
+        "anyone_hurt": r"\b(hurt|injur|injured|safe)\b",
+    }
+    if key in field_cues and re.search(field_cues[key], low):
+        return True
+    # Short single-field corrections like "nahi, MX nahi, MK" where old value shares tokens/prefix.
+    if extracted_count == 1 and key in ("policy_number", "vehicle_number"):
+        return True
+    if old_val:
+        old_tokens = re.findall(r"[A-Za-z0-9]{2,}", str(old_val).upper())
+        if any(tok in raw_text.upper() for tok in old_tokens):
+            return True
+    return False
+
+
 def apply_extraction(claim: Claim, extracted: dict, raw_text: str,
-                     pending_field: str | None = None) -> list[str]:
+                     pending_field: str | None = None,
+                     is_correction: bool = False) -> list[str]:
     """Merge LLM/regex-extracted fields into claim. Returns notes for UI."""
     notes = []
     extracted = dict(extracted or {})
@@ -511,40 +544,74 @@ def apply_extraction(claim: Claim, extracted: dict, raw_text: str,
         else:
             return notes
 
+    is_corr = bool(is_correction or CORRECTION_HINT.search(raw_text.lower()))
+    own_id_explicit = bool(
+        is_corr and (
+            POLICY_MENTION.search(raw_text)
+            or re.search(r"\bmy\s+(?:own\s+)?(?:vehicle|car|bike|policy)\b", raw_text, re.I)
+        )
+    )
+
+    # --- Active-field routing for third_party: never overwrite caller's own
+    #     vehicle_number or policy_number when answering third-party question.
+    if pending_field == "third_party" and not own_id_explicit:
+        for id_key in ("vehicle_number", "policy_number"):
+            if extracted.get(id_key):
+                cand_fmt, cand_ok = normalize_vehicle_number(str(extracted[id_key]))
+                extracted.pop(id_key)
+                if cand_ok:
+                    existing_tp = str(extracted.get("third_party") or "").strip()
+                    if not existing_tp or existing_tp.lower() in ("yes", "no"):
+                        extracted["third_party"] = f"Yes, other vehicle {cand_fmt}"
+                    elif cand_fmt not in existing_tp:
+                        extracted["third_party"] = f"{existing_tp} ({cand_fmt})"
+
     # --- ID disambiguation: pending question + format beat extractor label.
-    veh_raw, pol_raw = extracted.get("vehicle_number"), extracted.get("policy_number")
-    if veh_raw and not pol_raw:
-        _, veh_valid = normalize_vehicle_number(str(veh_raw))
-        _, pol_valid = normalize_policy_number(str(veh_raw))
-        if not claim.fields["policy_number"] and not VEHICLE_MENTION.search(raw_text) \
-                and not CORRECTION_HINT.search(raw_text.lower()) \
-                and pol_valid and not veh_valid:
-            extracted["policy_number"] = extracted.pop("vehicle_number")
-            notes.append("id_reclassified_to_policy")
-    elif pol_raw and not veh_raw:
-        _, veh_valid = normalize_vehicle_number(str(pol_raw))
-        if pending_field == "vehicle_number" and veh_valid \
-                and not claim.fields["vehicle_number"] \
-                and not CORRECTION_HINT.search(raw_text.lower()) \
-                and not POLICY_MENTION.search(raw_text):
-            extracted["vehicle_number"] = extracted.pop("policy_number")
-            notes.append("id_reclassified_to_vehicle")
-    if pending_field in ("policy_number", "vehicle_number") \
-            and not extracted.get("policy_number") \
-            and not extracted.get("vehicle_number") \
-            and not claim.fields[pending_field]:
-        candidate = bare_id_candidate(raw_text)
-        if candidate:
-            if pending_field == "policy_number" \
-                    and normalize_policy_number(candidate)[1]:
-                extracted["policy_number"] = candidate
-            elif pending_field == "vehicle_number" \
-                    and normalize_vehicle_number(candidate)[1]:
-                extracted["vehicle_number"] = candidate
+    if pending_field != "third_party" or own_id_explicit:
+        veh_raw, pol_raw = extracted.get("vehicle_number"), extracted.get("policy_number")
+        if veh_raw and not pol_raw:
+            _, veh_valid = normalize_vehicle_number(str(veh_raw))
+            _, pol_valid = normalize_policy_number(str(veh_raw))
+            if not claim.fields["policy_number"] and not VEHICLE_MENTION.search(raw_text) \
+                    and not CORRECTION_HINT.search(raw_text.lower()) \
+                    and pol_valid and not veh_valid:
+                extracted["policy_number"] = extracted.pop("vehicle_number")
+                notes.append("id_reclassified_to_policy")
+        elif pol_raw and not veh_raw:
+            _, veh_valid = normalize_vehicle_number(str(pol_raw))
+            if pending_field == "vehicle_number" and veh_valid \
+                    and not claim.fields["vehicle_number"] \
+                    and not CORRECTION_HINT.search(raw_text.lower()) \
+                    and not POLICY_MENTION.search(raw_text):
+                extracted["vehicle_number"] = extracted.pop("policy_number")
+                notes.append("id_reclassified_to_vehicle")
+        if pending_field in ("policy_number", "vehicle_number") \
+                and not extracted.get("policy_number") \
+                and not extracted.get("vehicle_number") \
+                and not claim.fields[pending_field]:
+            candidate = bare_id_candidate(raw_text)
+            if candidate:
+                if pending_field == "policy_number" \
+                        and normalize_policy_number(candidate)[1]:
+                    extracted["policy_number"] = candidate
+                elif pending_field == "vehicle_number" \
+                        and normalize_vehicle_number(candidate)[1]:
+                    extracted["vehicle_number"] = candidate
+
+    extracted_count = len([k for k, v in extracted.items()
+                           if k in FIELDS and v not in (None, "", [])])
 
     for key, value in extracted.items():
         if key not in FIELDS or value in (None, "", []):
             continue
+        existing = claim.fields.get(key)
+        already_filled = existing not in (None, "", [])
+        if already_filled:
+            if not (is_corr and _is_field_targeted_for_correction(
+                key, existing, value, raw_text, pending_field, extracted_count
+            )):
+                continue
+
         if key == "vehicle_number":
             formatted, valid = normalize_vehicle_number(str(value))
             if not valid:
@@ -570,8 +637,11 @@ def apply_extraction(claim: Claim, extracted: dict, raw_text: str,
             parts = value if isinstance(value, list) else [value]
             cleaned = [str(p).strip() for p in parts if str(p).strip()]
             if cleaned:
-                merged = list(dict.fromkeys((claim.fields[key] or []) + cleaned))
-                claim.fields[key] = merged
+                if already_filled and is_corr:
+                    claim.fields[key] = list(dict.fromkeys(cleaned))
+                else:
+                    merged = list(dict.fromkeys((claim.fields[key] or []) + cleaned))
+                    claim.fields[key] = merged
         elif key == "third_party" and isinstance(value, bool):
             claim.fields[key] = "Yes" if value else "No"
         else:
@@ -1172,12 +1242,13 @@ MERIDIEM_RE = (
     r"morning|subah|ravile|afternoon|evening|shaam|sham|vaikunneram|"
     r"night|raat|rathri)")
 DAY_PHRASES = (
-    "day before yesterday", "last night", "this morning",
-    "this afternoon", "this evening", "today", "yesterday", "tomorrow",
-    "aaj", "kal", "innale", "innu", "monday", "tuesday", "wednesday",
-    "thursday", "friday", "saturday", "sunday", "kal raat", "aaj subah",
-    "last week", "just now", "few minutes ago", "few hours ago",
-    "an hour ago", "half an hour ago", "abhi abhi")
+    "day before yesterday", "innale ravile", "innale vaikunneram",
+    "innale rathri", "innu ravile", "innu vaikunneram",
+    "last night", "this morning", "this afternoon", "this evening", "today",
+    "yesterday", "tomorrow", "aaj", "kal", "innale", "innu", "monday",
+    "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+    "kal raat", "aaj subah", "last week", "just now", "few minutes ago",
+    "few hours ago", "an hour ago", "half an hour ago", "abhi abhi")
 
 
 def _meridiem(raw: str | None, day: str | None) -> str:
@@ -1221,12 +1292,19 @@ def _parse_spoken_time(t: str) -> tuple[int, int, str] | None:
         mer = re.search(rf"\b{MERIDIEM_RE}\b", low)
         return h, 30, _meridiem(mer.group(1) if mer else None, None)
     # Digit time: 10:30 / 10.30 / 10 30, optional meridiem variants.
-    m = re.search(rf"\b(\d{{1,2}})[:. ](\d{{2}})\s*{MERIDIEM_RE}?\b", low)
+    m = re.search(rf"\b(\d{{1,2}})[:. ](\d{{2}})\s*(?:in\s+the\s+|at\s+)?{MERIDIEM_RE}?\b", low)
     if m and int(m.group(1)) <= 23 and int(m.group(2)) <= 59:
         return int(m.group(1)), int(m.group(2)), _meridiem(m.group(3), None)
-    # Digit hour only: "10 am", "10 aam", "10 baje", "10 o clock".
-    m = re.search(rf"\b(\d{{1,2}})\s*(?:o\s?clock|baje|{MERIDIEM_RE})\b",
-                  low)
+    # Meridiem before digit hour: "morning 9", "ravile 8", "evening around 6:30".
+    m = re.search(
+        rf"\b{MERIDIEM_RE}\s+(?:around\s+|about\s+|approx\s+|at\s+)?"
+        rf"(\d{{1,2}})(?:[:. ](\d{{2}}))?\b", low)
+    if m and int(m.group(2)) <= 23 and (not m.group(3) or int(m.group(3)) <= 59):
+        return int(m.group(2)), int(m.group(3) or 0), _meridiem(m.group(1), None)
+    # Digit hour only: "10 am", "10 aam", "10 baje", "10 o clock", "2 in the afternoon".
+    m = re.search(
+        rf"\b(\d{{1,2}})\s*(?:o\s?clock|baje|(?:in\s+the\s+|at\s+)?{MERIDIEM_RE})\b",
+        low)
     if m and int(m.group(1)) <= 23:
         return int(m.group(1)), 0, _meridiem(m.group(2), None)
     # Word time: ten thirty / ten-thirty / ten oh five / ten fifteen /
@@ -1248,7 +1326,7 @@ def _parse_spoken_time(t: str) -> tuple[int, int, str] | None:
         rf"\b({hour_alt})\b(?:\s+(?:baje|o\s?clock))?"
         rf"(?:\s+(thirty|forty|fifty|twenty|fifteen|ten|five|oh|zero)"
         rf"(?:\s+(one|two|three|four|five|six|seven|eight|nine))?)?"
-        rf"\s*{MERIDIEM_RE}?\b", low)
+        rf"(?:\s*(?:in\s+the\s+|at\s+)?{MERIDIEM_RE})?\b", low)
     if m:
         # A bare hour word is only a time with meridiem/baje/o'clock or a
         # minute word — otherwise "ten" could be anything.
@@ -1256,7 +1334,8 @@ def _parse_spoken_time(t: str) -> tuple[int, int, str] | None:
         has_meridiem = bool(m.group(4))
         if has_minute or has_meridiem or "baje" in low or "clock" in low \
                 or re.search(r"\b(around|about|approx|today|yesterday|"
-                             r"tomorrow|night|morning|evening|aaj|kal)\b",
+                             r"tomorrow|night|morning|afternoon|evening|"
+                             r"aaj|kal|subah|shaam|ravile|vaikunneram)\b",
                              low):
             minute = 0
             if has_minute:
@@ -1273,27 +1352,39 @@ def _deterministic_datetime(text: str, pending_field: str | None) -> str | None:
                 if re.search(rf"\b{re.escape(d)}\b", low)), None)
     approx = bool(re.search(r"\b(around|about|approx|approximately|"
                             r"lagbhag|kareeb)\b", low))
-    # Explicit calendar dates, with optional spoken/digit time after.
-    m = re.search(r"\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b", t)
+    # Explicit calendar dates (DD/MM, DD/MM/YYYY, 13 Dec, Dec 13), with optional time.
+    m = re.search(r"\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?\b", t)
+    if m:
+        d1, d2 = int(m.group(1)), int(m.group(2))
+        if not ((1 <= d1 <= 31 and 1 <= d2 <= 12) or (1 <= d1 <= 12 and 1 <= d2 <= 31)):
+            m = None
     if not m:
         m = re.search(
-            r"\b\d{1,2}\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
-            r"[a-z]*\b", t, re.I)
-    time = _parse_spoken_time(t)
+            r"\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
+            r"[a-z]*(?:\s+\d{2,4})?\b", t, re.I)
+    if not m:
+        m = re.search(
+            r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+"
+            r"\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{2,4})?\b", t, re.I)
     if m:
         base = m.group(0).strip()
-        if time:
-            h, minute, mer = time
+        rest_t = f"{t[:m.start()]} {t[m.end():]}"
+        rest_time = _parse_spoken_time(rest_t)
+        if rest_time:
+            h, minute, mer = rest_time
             return f"{base} {'around ' if approx else ''}{h}:{minute:02d}" \
                    f"{' ' + mer if mer else ''}"
         return base
+    time = _parse_spoken_time(t)
     if time:
         # A time alone is a datetime answer when asked, or with a day /
         # approx / meridiem cue in any context.
         if pending_field == "incident_datetime" or day or approx or time[2]:
             h, minute, mer = time
             if not mer:
-                cue = re.search(r"\b(morning|evening|night|afternoon)\b", low)
+                cue = re.search(
+                    r"\b(morning|evening|night|afternoon|subah|ravile|"
+                    r"shaam|sham|vaikunneram|raat|rathri)\b", low)
                 mer = _meridiem(cue.group(1) if cue else None, day)
             parts = []
             if day:
@@ -1322,14 +1413,87 @@ VAGUE_DAMAGE_RE = re.compile(
     r"(damaged|damage|dented|broken)( everywhere| all over)?\s*\.?\s*$"
     r"|\bfull damage\b|\bdamage everywhere\b", re.I)
 
+SPECIFIC_PART_WORDS = [p for p in PART_WORDS if p not in ("dent", "scratch")]
+
+
+def _extract_part_words(low: str) -> list[str]:
+    """Word-boundary match so 'accident'/'incident' never match 'dent'."""
+    if not low or VAGUE_DAMAGE_RE.search(low):
+        return []
+    found = []
+    for p in PART_WORDS:
+        pat = (rf"\b{re.escape(p)}(?:s|es|ed)?\b" if p in ("dent", "scratch")
+               else rf"\b{re.escape(p)}s?\b")
+        if re.search(pat, low):
+            found.append(p)
+    return found
+
 
 def is_vague_location(text: str) -> bool:
     return bool(VAGUE_LOCATION_RE.search(text or ""))
 
 
 def is_vague_damage(text: str) -> bool:
-    return bool(VAGUE_DAMAGE_RE.search(text or "")) \
-        and not any(p in (text or "").lower() for p in PART_WORDS)
+    low = (text or "").lower()
+    return bool(VAGUE_DAMAGE_RE.search(low)) \
+        and not any(re.search(rf"\b{re.escape(p)}s?\b", low) for p in SPECIFIC_PART_WORDS)
+
+
+_LANDMARK_RE = re.compile(
+    r"\b(?:nh|sh)\s*-?\s*\d{1,3}\b"
+    r"|\b[A-Za-z0-9][A-Za-z0-9.,'-]*(?:\s+[A-Za-z0-9.,'-]+){0,4}\s+"
+    r"(?:road|rd|street|st|lane|signal|junction|circle|chowk|chauraha|bypass|"
+    r"highway|expressway|flyover|bridge|underpass|overbridge|toll|plaza|metro|"
+    r"station|bus\s*stand|stand|stop|airport|hospital|temple|church|mosque|"
+    r"petrol\s*pump|pump|mall|market|nagar|puram|colony|sector|phase|gate|"
+    r"cross|more|center|centre)\b",
+    re.I,
+)
+_LOC_PREP_RE = re.compile(
+    r"\b(?:at|near|in|on|outside|opposite|beside|towards)\s+"
+    r"([A-Za-z0-9][A-Za-z0-9.,'-]*(?:\s+[A-Za-z0-9.,'-]+){0,4})",
+    re.I,
+)
+_NON_LOCATION_WORD_RE = re.compile(
+    r"\b(?:i|im|i'm|my|me|we|you|the|is|are|was|were|am|have|has|had|do|does|did|"
+    r"getting|feeling|want|need|sorry|hello|thanks|thank|yes|no|yeah|nope|ok|"
+    r"okay|skip|blah|hmm|uh|um|weather|battery|phone|raining|rain|lunch|shop|"
+    r"closing|started|maybe|sometime|wet|what|why|how|when|who|policy|vehicle|"
+    r"hurt|injured|accident)\b",
+    re.I,
+)
+
+
+def _extract_location(text: str, pending_field: str | None) -> str | None:
+    t = (text or "").strip().strip(".?!")
+    if not t or is_vague_location(t):
+        return None
+    # Strip leading non-place filler ("it happened at MG Road").
+    t_clean = re.sub(r"\b(?:happened|occurred|took place|it was|was)\b", " ", t, flags=re.I)
+    t_clean = re.sub(r"\s+", " ", t_clean).strip(" ,.-")
+
+    lm = _LANDMARK_RE.search(t_clean)
+    if lm:
+        cand = lm.group(0).strip(" ,.-")
+        if not _NON_LOCATION_WORD_RE.search(cand):
+            return cand
+
+    if pending_field != "incident_datetime":
+        pm = _LOC_PREP_RE.search(t_clean)
+        if pm:
+            cand = pm.group(1).strip(" ,.-")
+            if cand.lower() not in ("the", "a", "an", "morning", "evening", "night",
+                                    "afternoon") and not _NON_LOCATION_WORD_RE.search(cand):
+                return cand
+
+    # Bare Indian street/city/town name without prepositions when location is asked.
+    if pending_field == "location":
+        words = re.findall(r"[A-Za-z0-9][A-Za-z0-9'.-]*", t_clean)
+        if 1 <= len(words) <= 5 and not _NON_LOCATION_WORD_RE.search(t_clean):
+            cand = " ".join(words)
+            if any(c.isalpha() for c in cand) and len(cand) >= 3:
+                return cand
+    return None
 
 
 def deterministic_extract(text: str,
@@ -1342,42 +1506,70 @@ def deterministic_extract(text: str,
         or SKIP_RE.search(t)
         or CLARIFICATION_QUESTION_RE.search(t)
     )
+    is_own_corr = bool(
+        CORRECTION_HINT.search(low) and (
+            POLICY_MENTION.search(t)
+            or re.search(r"\bmy\s+(?:own\s+)?(?:vehicle|car|bike|policy)\b", low)
+        )
+    )
+    tp_plate_ctx = (pending_field == "third_party" and not is_own_corr) or any(
+        w in low for w in ("other vehicle", "another car", "other car",
+                           "another vehicle", "third party", "his car",
+                           "her car", "their car")
+    )
+
     # Vehicle plate, written or spoken.
+    plate_found: str | None = None
     m = PLATE_IN_TEXT.search(t)
     if m:
-        out["vehicle_number"] = "".join(m.groups())
+        plate_found = "".join(m.groups())
     elif not is_prose_guard and (
-        pending_field == "vehicle_number" or VEHICLE_MENTION.search(t)
+        pending_field in ("vehicle_number", "third_party") or VEHICLE_MENTION.search(t)
         or len(low.split()) <= 8
     ):
         compact = spoken_to_alnum(t)
         m2 = re.search(r"[A-Z]{2}\d{2}[A-Z]{1,3}\d{4}", compact)
         if m2:
-            out["vehicle_number"] = m2.group(0)
+            plate_found = m2.group(0)
+
+    if plate_found:
+        if tp_plate_ctx and not NO_RE.search(low):
+            fmt, valid = normalize_vehicle_number(plate_found)
+            if valid:
+                out["third_party"] = f"Yes, other vehicle {fmt}"
+        elif not tp_plate_ctx:
+            out["vehicle_number"] = plate_found
+
     # Policy number, labelled.
     pm = re.search(
         r"policy(?: number| no\.?)?\s*(?:is|hai|expired)?\s*[:#,]?\s*"
         r"([A-Za-z0-9][A-Za-z0-9\s,-]{5,24})", t, re.I)
-    if pm and not CLARIFICATION_QUESTION_RE.search(t):
+    if pm and not CLARIFICATION_QUESTION_RE.search(t) and pending_field != "third_party":
         raw_pol_seg = pm.group(1)
         if not _looks_like_prose(raw_pol_seg):
             cand = spoken_to_alnum(raw_pol_seg)
             if normalize_policy_number(cand)[1]:
                 out["policy_number"] = cand
+
     # Bare ID answer: pending question decides, else format decides.
     dt_early = _deterministic_datetime(text, pending_field)
     if "policy_number" not in out and "vehicle_number" not in out \
+            and "third_party" not in out \
             and not dt_early and pending_field != "incident_datetime":
         candidate = bare_id_candidate(text)
         if candidate:
             if normalize_vehicle_number(candidate)[1]:
-                out["vehicle_number"] = candidate
-            elif normalize_policy_number(candidate)[1]:
+                if tp_plate_ctx and not NO_RE.search(low):
+                    fmt, _ = normalize_vehicle_number(candidate)
+                    out["third_party"] = f"Yes, other vehicle {fmt}"
+                elif not tp_plate_ctx:
+                    out["vehicle_number"] = candidate
+            elif normalize_policy_number(candidate)[1] and pending_field != "third_party":
                 out["policy_number"] = candidate
-    dt = _deterministic_datetime(text, pending_field)
-    if dt:
-        out["incident_datetime"] = dt
-    parts = [p for p in PART_WORDS if p in low]
+
+    if dt_early:
+        out["incident_datetime"] = dt_early
+    parts = _extract_part_words(low)
     if parts:
         out["damaged_parts"] = parts
     # Injury / yes-no, deterministically.
@@ -1392,27 +1584,37 @@ def deterministic_extract(text: str,
     elif pending_field == "anyone_hurt" and YES_RE.search(low) \
             and len(low.split()) <= 3:
         out["anyone_hurt"] = True
-    # Third party yes/no.
-    if re.search(r"\b(no other (vehicle|car|person)|no third party|"
-                 r"single vehicle|hit (a|the) (divider|pole|wall|tree)|"
-                 r"koi aur nahi)\b", low):
-        out["third_party"] = "No"
-    elif pending_field == "third_party" and NO_RE.search(low):
-        out["third_party"] = "No"
-    elif pending_field == "third_party" and YES_RE.search(low):
-        out["third_party"] = "Yes"
-    elif re.search(r"\b(another (car|vehicle|bike|truck)|other vehicle|"
-                   r"third party)\b", low):
-        out["third_party"] = "Yes"
+    # Third party yes/no (preserve vehicle plate detail if already routed).
+    if "third_party" not in out:
+        if re.search(r"\b(no other (vehicle|car|person)|no third party|"
+                     r"single vehicle|hit (a|the) (divider|pole|wall|tree)|"
+                     r"koi aur nahi)\b", low):
+            out["third_party"] = "No"
+        elif pending_field == "third_party" and NO_RE.search(low):
+            out["third_party"] = "No"
+        elif pending_field == "third_party" and YES_RE.search(low):
+            out["third_party"] = "Yes"
+        elif re.search(r"\b(another (car|vehicle|bike|truck)|other vehicle|"
+                       r"third party)\b", low):
+            out["third_party"] = "Yes"
+    if pending_field == "location" and "location" not in out and not is_prose_guard:
+        loc = _extract_location(t, pending_field)
+        if loc:
+            out["location"] = loc
     return out
 
 
 def regex_extract(text: str, pending_field: str | None = None) -> dict:
     """Demo-mode / Evon-unavailable fallback: deterministic + location cue."""
     out = deterministic_extract(text, pending_field)
-    if "location" not in out:
-        m = re.search(r"\b(?:at|near|in)\s+([A-Z][a-z]+(?:\s+(?:[A-Z][a-z]+|signal|road|junction|toll|bridge)){0,3})",
-                      text)
-        if m and m.group(1).lower() not in ("the", "a"):
-            out["location"] = m.group(1)
+    is_prose_guard = (
+        DONT_KNOW_RE.search(text)
+        or SKIP_RE.search(text)
+        or CLARIFICATION_QUESTION_RE.search(text)
+    )
+    if "location" not in out and not is_prose_guard \
+            and not out.get("incident_datetime"):
+        loc = _extract_location(text, pending_field)
+        if loc:
+            out["location"] = loc
     return out

@@ -60,6 +60,12 @@
   let langReturnScreen = 'welcome';
   let prevReadyToSubmit = false;
   let currentAudio = null;
+  let currentAudioUrl = null;
+  let currentTtsAbort = null;
+  let playbackId = 0;
+  let turnSeq = 0;
+  let sessionPromise = null;
+  let navBusy = false;
   let typedFallbackVisible = true;
 
   // WebAudio WAV recording state (16kHz mono PCM WAV — Gnani Prisma compatible)
@@ -68,6 +74,9 @@
   let recStream = null;
   let recProc = null;
   let recPcmChunks = [];
+  let recStarting = false;
+  let recCancelledBeforeReady = false;
+  let recReleasePending = false;
   let recStopping = false;
   let recStart = 0;
   let recInt = null;
@@ -105,7 +114,11 @@
 
   function showScreen(name) {
     if (!SCREEN_IDS.includes(name)) name = 'welcome';
+    const changed = currentScreen !== name;
     currentScreen = name;
+    if (changed) {
+      stopAllAudio();
+    }
     SCREEN_IDS.forEach((s) => {
       const el = $('screen-' + s);
       if (el) el.hidden = s !== name;
@@ -133,10 +146,59 @@
   }
 
   function spellOutValue(val) {
-    return String(val || '')
-      .split('')
-      .filter((ch) => /[a-z0-9]/i.test(ch))
-      .join(', ');
+    const tokens = String(val || '')
+      .toUpperCase()
+      .match(/[A-Z]+|\d+/g);
+    if (!tokens) return '';
+    return tokens.map((tok) => tok.split('').join(' ')).join(', ');
+  }
+
+  function normalizeTtsText(text) {
+    let s = String(text || '');
+    if (!s.trim()) return '';
+    // Strip markdown formatting & JSON punctuation so TTS never speaks them aloud.
+    s = s.replace(/[*#`_{}\[\]]+/g, ' ');
+    s = s.replace(/\s*[—–]\s*/g, ', ');
+    s = s.replace(/\bNo\.(?=\s|$|\d)/gi, 'Number');
+
+    const formatId = (groups) =>
+      groups
+        .filter(Boolean)
+        .map((g) => g.toUpperCase().split('').join(' '))
+        .join(', ');
+
+    // Indian vehicle plates: KL07AB1234 / KL 07 AB 1234 -> "K L, 0 7, A B, 1 2 3 4"
+    s = s.replace(
+      /\b([A-Za-z]{2})[\s-]?(\d{1,2})[\s-]?([A-Za-z]{1,3})[\s-]?(\d{3,4})\b/g,
+      (_, g1, g2, g3, g4) => formatId([g1, g2, g3, g4])
+    );
+    s = s.replace(
+      /\b(\d{2})[\s-]?(BH)[\s-]?(\d{4})[\s-]?([A-Za-z]{1,2})\b/gi,
+      (_, g1, g2, g3, g4) => formatId([g1, g2, g3, g4])
+    );
+    // Policy & reference IDs: POL-9842104, MX456789, CLM-12345678
+    s = s.replace(
+      /\b(?=[A-Za-z0-9-]{6,22}\b)(?=[A-Za-z0-9-]*[A-Za-z]{2,})(?=[A-Za-z0-9-]*\d{2,})[A-Za-z]{2,8}-?[A-Za-z0-9-]+\b/g,
+      (tok) => {
+        const runs = tok.match(/[A-Za-z]+|\d+/g);
+        return runs ? formatId(runs) : tok;
+      }
+    );
+
+    // Expand AM/PM without mutating lowercase English verb "am"
+    s = s.replace(/\ba\.?\s?m\.?\b(?=\s|$|[.,?!])/g, (m) =>
+      m.includes('.') || m === m.toUpperCase() ? 'A M' : m
+    );
+    s = s.replace(/\bp\.?\s?m\.?\b(?=\s|$|[.,?!])/g, (m) =>
+      m.includes('.') || m === m.toUpperCase() ? 'P M' : m
+    );
+    s = s.replace(/(?<=\d)\s*a\.?\s?m\.?\b/gi, ' A M');
+    s = s.replace(/(?<=\d)\s*p\.?\s?m\.?\b/gi, ' P M');
+
+    s = s.replace(/[/\-]+/g, ' ');
+    s = s.replace(/\s+([,?.!])/g, '$1');
+    s = s.replace(/,\s*,+/g, ',');
+    return s.replace(/\s+/g, ' ').trim();
   }
 
   function buildReadBackText(claim) {
@@ -489,28 +551,7 @@
       );
     }).join('');
 
-    $('summaryBody')
-      .querySelectorAll('[data-quick-confirm]')
-      .forEach((btn) => {
-        btn.addEventListener('click', () => sendText('yes, correct'));
-      });
-
-    // Make Skipped badges clickable on both Screen 4 preview and Screen 5
-    document.querySelectorAll('[data-revisit-field]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const fk = btn.getAttribute('data-revisit-field');
-        if (!fk) return;
-        const prompt = `Revisit ${FIELD_LABELS[fk]}: ${MISSING_HINTS[fk]}.`;
-        $('detailsFollowUpText').textContent = prompt;
-        $('detailsTypedInput').placeholder = MISSING_HINTS[fk];
-        if (currentScreen !== 'details') showScreen('details');
-        $('detailsTypedInput').focus();
-        $('summaryBody').querySelectorAll('[data-detail-row]').forEach((row) => {
-          row.classList.toggle('bg-warn-bg/55', row.getAttribute('data-detail-row') === fk);
-        });
-        speak(prompt, true);
-      });
-    });
+    // Skipped & Quick-Confirm handlers are bound once via delegated click listener.
 
     // Screen 6: Read-back & Correction
     $('readbackFieldsList').innerHTML = FIELD_ORDER.map((k) => {
@@ -597,39 +638,143 @@
     }
   }
 
-  // --- TTS Playback (/api/tts) ----------------------------------------------
-  async function speak(text, force) {
-    if (demoMode || (!voiceOn && !force) || !text) return;
-    try {
-      if (currentAudio) {
+  // --- Global Single Audio Controller (/api/tts) ----------------------------
+  function stopAllAudio(opts) {
+    const options = opts || {};
+    playbackId += 1;
+
+    if (currentTtsAbort) {
+      try {
+        currentTtsAbort.abort();
+      } catch (_) {}
+      currentTtsAbort = null;
+    }
+
+    if ('speechSynthesis' in window && window.speechSynthesis) {
+      try {
+        window.speechSynthesis.cancel();
+      } catch (_) {}
+    }
+
+    if (currentAudio) {
+      try {
+        currentAudio.onended = null;
+        currentAudio.onerror = null;
         currentAudio.pause();
-        currentAudio = null;
-      }
+        currentAudio.currentTime = 0;
+        currentAudio.removeAttribute('src');
+        currentAudio.load();
+      } catch (_) {}
+      currentAudio = null;
+    }
+
+    if (currentAudioUrl) {
+      try {
+        URL.revokeObjectURL(currentAudioUrl);
+      } catch (_) {}
+      currentAudioUrl = null;
+    }
+
+    if (!options.keepPlaybackStatus && !demoMode && $('playbackStatus') && currentScreen === 'readback') {
+      $('playbackStatus').textContent = 'Ready to read back your policy & claim summary';
+    }
+
+    if (!options.keepVoiceState && !busy && !recStream && !recStarting) {
+      setVoiceState('IDLE');
+    }
+  }
+
+  async function speak(text, force) {
+    const cleanText = normalizeTtsText(text);
+    if (demoMode || (!voiceOn && !force) || !cleanText) return;
+    if (recStream || recStarting || recReleasePending) return;
+
+    stopAllAudio({ keepVoiceState: true, keepPlaybackStatus: true });
+    const myPlaybackId = playbackId;
+    const abortCtrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    currentTtsAbort = abortCtrl;
+
+    try {
       const meta = LANG_META[selectedLang] || LANG_META['indic-auto'];
       const res = await fetch('/api/tts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text, language: meta.tts }),
+        body: JSON.stringify({ text: cleanText, language: meta.tts }),
+        signal: abortCtrl ? abortCtrl.signal : undefined,
       });
-      if (!res.ok) return;
-      const url = URL.createObjectURL(await res.blob());
+      if (myPlaybackId !== playbackId || recStream || recStarting) return;
+      if (!res.ok) {
+        if (!busy) setVoiceState('IDLE');
+        return;
+      }
+
+      const blob = await res.blob();
+      if (myPlaybackId !== playbackId || recStream || recStarting || !blob || !blob.size) {
+        if (!busy && !recStream && !recStarting) setVoiceState('IDLE');
+        return;
+      }
+
+      if (currentAudio) {
+        try {
+          currentAudio.onended = null;
+          currentAudio.onerror = null;
+          currentAudio.pause();
+          currentAudio.currentTime = 0;
+          currentAudio.removeAttribute('src');
+        } catch (_) {}
+        currentAudio = null;
+      }
+      if (currentAudioUrl) {
+        try {
+          URL.revokeObjectURL(currentAudioUrl);
+        } catch (_) {}
+        currentAudioUrl = null;
+      }
+
+      const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
+      currentAudioUrl = url;
       currentAudio = audio;
+      if (currentTtsAbort === abortCtrl) currentTtsAbort = null;
+
       setVoiceState('SPEAKING');
-      audio.onended = () => {
-        URL.revokeObjectURL(url);
-        if (currentAudio === audio) currentAudio = null;
-        if (!busy) setVoiceState('IDLE');
+
+      const cleanupFinished = () => {
+        if (currentAudio === audio) {
+          currentAudio.onended = null;
+          currentAudio.onerror = null;
+          currentAudio = null;
+        }
+        if (currentAudioUrl === url) {
+          currentAudioUrl = null;
+        }
+        try {
+          URL.revokeObjectURL(url);
+        } catch (_) {}
+        if (myPlaybackId === playbackId && !busy && !recStream && !recStarting) {
+          setVoiceState('IDLE');
+          if (!demoMode && $('playbackStatus') && currentScreen === 'readback') {
+            $('playbackStatus').textContent = 'Ready to read back your policy & claim summary';
+          }
+        }
       };
-      audio.onerror = () => {
-        URL.revokeObjectURL(url);
-        if (!busy) setVoiceState('IDLE');
-      };
-      await audio.play().catch(() => {
-        if (!busy) setVoiceState('IDLE');
-      });
+
+      audio.onended = cleanupFinished;
+      audio.onerror = cleanupFinished;
+
+      await audio.play();
+      if (myPlaybackId !== playbackId || recStream || recStarting) {
+        try {
+          audio.pause();
+          audio.currentTime = 0;
+        } catch (_) {}
+        cleanupFinished();
+      }
     } catch (_) {
-      if (!busy) setVoiceState('IDLE');
+      if (currentTtsAbort === abortCtrl) currentTtsAbort = null;
+      if (myPlaybackId === playbackId && !busy && !recStream && !recStarting) {
+        setVoiceState('IDLE');
+      }
     }
   }
 
@@ -646,28 +791,42 @@
 
   async function ensureSession() {
     if (sid && lastClaim) return;
-    const r = await postJSON('/api/session', {});
-    sid = r.session_id;
-    render(r, { skipSpeak: true });
+    if (!sessionPromise) {
+      sessionPromise = postJSON('/api/session', {})
+        .then((r) => {
+          sid = r.session_id;
+          render(r, { skipSpeak: true });
+        })
+        .finally(() => {
+          sessionPromise = null;
+        });
+    }
+    await sessionPromise;
   }
 
   async function sendText(text, opts) {
     const t = (text || '').trim();
-    if (!t || busy) return;
-    await ensureSession();
+    if (!t || busy || recStream || recStarting) return;
+    stopAllAudio({ keepVoiceState: true });
+    const myTurnId = ++turnSeq;
     setBusy(true, 'Understanding...');
     try {
+      await ensureSession();
+      if (myTurnId !== turnSeq) return;
       const r = await postJSON('/api/turn/text', {
         session_id: sid,
         text: t,
         language: selectedLang,
         claim_state: lastClaim || {},
       });
+      if (myTurnId !== turnSeq) return;
+      setBusy(false);
       render(r, opts);
     } catch (_) {
-      setVoiceState('ERROR', "Sorry, that didn't go through. Please try again.");
-    } finally {
-      setBusy(false);
+      if (myTurnId === turnSeq) {
+        setBusy(false);
+        setVoiceState('ERROR', "Sorry, that didn't go through. Please try again.");
+      }
     }
   }
 
@@ -762,13 +921,12 @@
   // --- Push-to-Talk Recording (16kHz WAV upload -> /api/turn/audio) ----------
   async function startRec(e, targetName) {
     e.preventDefault();
-    if (demoMode || busy || recStream) return;
-    await ensureSession();
+    if (demoMode || busy || recStream || recStarting || recReleasePending) return;
+    stopAllAudio({ keepVoiceState: true });
+    recStarting = true;
+    recCancelledBeforeReady = false;
+    recReleasePending = false;
     activeMicTarget = targetName || 'voice';
-    if (currentAudio) {
-      currentAudio.pause();
-      currentAudio = null;
-    }
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch (_) {}
@@ -777,9 +935,22 @@
     recStopping = false;
 
     try {
-      recStream = await navigator.mediaDevices.getUserMedia({
+      await ensureSession();
+      if (recCancelledBeforeReady) {
+        recStarting = false;
+        return;
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
       });
+      if (recCancelledBeforeReady) {
+        stream.getTracks().forEach((t) => t.stop());
+        recStarting = false;
+        return;
+      }
+      recStream = stream;
+      recStarting = false;
+
       const AC = window.AudioContext || window.webkitAudioContext;
       recCtx = new AC({ sampleRate: 16000 });
       if (recCtx.state === 'suspended') await recCtx.resume();
@@ -814,6 +985,7 @@
       $('voiceConnDot').className = 'inline-block w-2 h-2 rounded-full bg-emerald';
       $('voiceConnText').textContent = 'Listening...';
     } catch (_) {
+      recStarting = false;
       cleanupMic();
       setVoiceState('ERROR', 'Microphone is blocked or unavailable. Allow mic access, or type below.');
     }
@@ -821,26 +993,49 @@
 
   async function stopRec(e) {
     e.preventDefault();
+    if (recStarting && !recStream) {
+      recCancelledBeforeReady = true;
+      setVoiceState('IDLE', 'Too short — hold the button, speak, then release.');
+      return;
+    }
+    if (!recStream || recStopping || recReleasePending) return;
+    recReleasePending = true;
+    setVoiceState('PROCESSING', 'Finishing audio capture...');
+    // Keep WebAudio capture open ~300ms post-release so final syllables are not clipped.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    recReleasePending = false;
     if (!recStream || recStopping) return;
     recStopping = true;
     const chunksCopy = recPcmChunks.slice();
     cleanupMic();
 
     let totalSamples = 0;
-    for (const c of chunksCopy) totalSamples += c.length;
-    if (totalSamples < 3200) {
-      setVoiceState('IDLE', 'Too short — hold the button, speak, then release.');
+    let maxAbs = 0;
+    for (const c of chunksCopy) {
+      totalSamples += c.length;
+      for (let i = 0; i < c.length; i += 8) {
+        const a = c[i] < 0 ? -c[i] : c[i];
+        if (a > maxAbs) maxAbs = a;
+      }
+    }
+    if (totalSamples < 3200 || maxAbs < 25) {
+      setVoiceState('ERROR', "I couldn't hear that clearly, please hold the mic and speak again.");
       return;
     }
 
+    stopAllAudio({ keepVoiceState: true });
+    const myTurnId = ++turnSeq;
     setBusy(true, 'Transcribing...');
     try {
       const res = await uploadWav(chunksCopy);
+      if (myTurnId !== turnSeq) return;
       setBusy(false);
       render(res);
     } catch (_) {
-      setBusy(false);
-      setVoiceState('ERROR', "Sorry, I couldn't process that. Please try again or type below.");
+      if (myTurnId === turnSeq) {
+        setBusy(false);
+        setVoiceState('ERROR', "Sorry, I couldn't process that. Please try again or type below.");
+      }
     }
   }
 
@@ -854,6 +1049,8 @@
 
   // --- Shared Helpers --------------------------------------------------------
   async function resetForNewClaim() {
+    turnSeq += 1;
+    stopAllAudio();
     clearLocalState();
     sid = null;
     lastClaim = null;
@@ -896,47 +1093,85 @@
           `<button type="button" data-corr-field="${k}" class="h-8 px-3 rounded-full bg-white border border-hairline-strong text-charcoal text-[12px] font-semibold hover:bg-sage-soft">${esc(FIELD_LABELS[k])}</button>`
       )
       .join('');
-    container.querySelectorAll('[data-corr-field]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const fk = btn.getAttribute('data-corr-field');
-        container.querySelectorAll('[data-corr-field]').forEach((b) => {
-          const active = b === btn;
-          b.classList.toggle('bg-forest', active);
-          b.classList.toggle('text-white', active);
-          b.classList.toggle('border-forest', active);
-          b.classList.toggle('bg-white', !active);
-          b.classList.toggle('text-charcoal', !active);
-        });
-        const label = FIELD_LABELS[fk] || fk;
-        $('readbackCorrectionPrompt').textContent = `Speak or type the corrected ${label.toLowerCase()}`;
-        $('readbackTypedInput').placeholder = MISSING_HINTS[fk] || `Enter corrected ${label.toLowerCase()}...`;
-        $('readbackTypedInput').focus();
-      });
-    });
   }
 
   function openCorrectionDrawer() {
+    stopAllAudio();
     populateCorrectionChips();
     $('readbackCorrectionPrompt').textContent = 'Select a field or speak/type your correction (e.g. "nahi, MX nahi, MK")';
     $('readbackInputDrawer').hidden = false;
     $('readbackInputDrawer').scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
+  function handleRevisitField(fk) {
+    if (!fk) return;
+    stopAllAudio({ keepVoiceState: true });
+    const prompt = `Revisit ${FIELD_LABELS[fk]}: ${MISSING_HINTS[fk]}.`;
+    $('detailsFollowUpText').textContent = prompt;
+    $('detailsTypedInput').placeholder = MISSING_HINTS[fk];
+    if (currentScreen !== 'details') showScreen('details');
+    $('detailsTypedInput').focus();
+    $('summaryBody').querySelectorAll('[data-detail-row]').forEach((row) => {
+      row.classList.toggle('bg-warn-bg/55', row.getAttribute('data-detail-row') === fk);
+    });
+    speak(prompt, true);
+  }
+
   // --- Wire UI Event Listeners -----------------------------------------------
+  // Single delegated listeners for dynamically rendered controls & correction chips
+  document.addEventListener('click', (e) => {
+    const target = e.target;
+    if (!target || typeof target.closest !== 'function') return;
+    const quickBtn = target.closest('[data-quick-confirm]');
+    if (quickBtn) {
+      sendText('yes, correct');
+      return;
+    }
+    const revisitBtn = target.closest('[data-revisit-field]');
+    if (revisitBtn) {
+      handleRevisitField(revisitBtn.getAttribute('data-revisit-field'));
+    }
+  });
+
+  $('readbackFieldChips').addEventListener('click', (e) => {
+    const btn = e.target && e.target.closest && e.target.closest('[data-corr-field]');
+    if (!btn) return;
+    const fk = btn.getAttribute('data-corr-field');
+    $('readbackFieldChips').querySelectorAll('[data-corr-field]').forEach((b) => {
+      const active = b === btn;
+      b.classList.toggle('bg-forest', active);
+      b.classList.toggle('text-white', active);
+      b.classList.toggle('border-forest', active);
+      b.classList.toggle('bg-white', !active);
+      b.classList.toggle('text-charcoal', !active);
+    });
+    const label = FIELD_LABELS[fk] || fk;
+    $('readbackCorrectionPrompt').textContent = `Speak or type the corrected ${label.toLowerCase()}`;
+    $('readbackTypedInput').placeholder = MISSING_HINTS[fk] || `Enter corrected ${label.toLowerCase()}...`;
+    $('readbackTypedInput').focus();
+  });
+
   // Screen 1: Welcome
   $('startClaimBtn').addEventListener('click', async () => {
-    const hasProgress =
-      lastClaim &&
-      (lastClaim.completed ||
-        lastClaim.cancelled ||
-        lastClaim.paused_for_injury ||
-        (Array.isArray(lastClaim.transcript_log) && lastClaim.transcript_log.length > 0));
-    if (hasProgress || !sid) {
-      await resetForNewClaim();
-    } else {
-      await ensureSession();
+    if (navBusy) return;
+    navBusy = true;
+    stopAllAudio();
+    try {
+      const hasProgress =
+        lastClaim &&
+        (lastClaim.completed ||
+          lastClaim.cancelled ||
+          lastClaim.paused_for_injury ||
+          (Array.isArray(lastClaim.transcript_log) && lastClaim.transcript_log.length > 0));
+      if (hasProgress || !sid) {
+        await resetForNewClaim();
+      } else {
+        await ensureSession();
+      }
+      showScreen('language');
+    } finally {
+      navBusy = false;
     }
-    showScreen('language');
   });
   $('welcomeLangBtn').addEventListener('click', () => openLanguagePicker('welcome'));
   $('howItWorksBtn').addEventListener('click', () => {
@@ -946,13 +1181,21 @@
     $('howItWorksPanel').hidden = true;
   });
   $('resumeExistingBtn').addEventListener('click', () => {
+    stopAllAudio();
     if (lastClaim && lastClaim.completed) showScreen('submitted');
     else if (lastClaim && lastClaim.paused_for_injury) showScreen('emergency');
     else showScreen('voice');
   });
   $('discardExistingBtn').addEventListener('click', async () => {
-    await resetForNewClaim();
-    showScreen('language');
+    if (navBusy) return;
+    navBusy = true;
+    stopAllAudio();
+    try {
+      await resetForNewClaim();
+      showScreen('language');
+    } finally {
+      navBusy = false;
+    }
   });
 
   // Screen 2: Language Selection
@@ -964,21 +1207,30 @@
     });
   });
   $('langBackBtn').addEventListener('click', () => {
+    stopAllAudio();
     showScreen(langReturnScreen || 'welcome');
   });
   $('langContinueBtn').addEventListener('click', async () => {
-    await ensureSession();
-    if (langReturnScreen === 'voice' || langReturnScreen === 'details') {
-      showScreen(langReturnScreen);
-    } else {
-      $('safetyCheckView').hidden = false;
-      $('emergencyView').hidden = true;
-      showScreen('emergency');
+    if (navBusy) return;
+    navBusy = true;
+    stopAllAudio();
+    try {
+      await ensureSession();
+      if (langReturnScreen === 'voice' || langReturnScreen === 'details') {
+        showScreen(langReturnScreen);
+      } else {
+        $('safetyCheckView').hidden = false;
+        $('emergencyView').hidden = true;
+        showScreen('emergency');
+      }
+    } finally {
+      navBusy = false;
     }
   });
 
   // Screen 3: Emergency & Safety Check
   $('emergencyBackBtn').addEventListener('click', () => {
+    stopAllAudio();
     if (lastClaim && lastClaim.paused_for_injury) {
       $('safetyCheckView').hidden = true;
       $('emergencyView').hidden = false;
@@ -987,35 +1239,70 @@
     showScreen('language');
   });
   $('injuredBtn').addEventListener('click', async () => {
-    await ensureSession();
-    $('safetyCheckView').hidden = true;
-    $('emergencyView').hidden = false;
-    if (!lastClaim || !lastClaim.paused_for_injury) {
-      await sendText('Yes, someone is hurt');
+    if (navBusy || busy) return;
+    navBusy = true;
+    stopAllAudio();
+    try {
+      await ensureSession();
+      $('safetyCheckView').hidden = true;
+      $('emergencyView').hidden = false;
+      if (!lastClaim || !lastClaim.paused_for_injury) {
+        await sendText('Yes, someone is hurt');
+      }
+    } finally {
+      navBusy = false;
     }
   });
   $('backToSafetyBtn').addEventListener('click', async () => {
-    if (lastClaim && lastClaim.paused_for_injury) {
-      await sendText('continue', { skipSpeak: true });
+    if (navBusy || busy) return;
+    navBusy = true;
+    stopAllAudio();
+    try {
+      if (lastClaim && lastClaim.paused_for_injury) {
+        await sendText('continue', { skipSpeak: true });
+      }
+      $('emergencyView').hidden = true;
+      $('safetyCheckView').hidden = false;
+    } finally {
+      navBusy = false;
     }
-    $('emergencyView').hidden = true;
-    $('safetyCheckView').hidden = false;
   });
   $('resumeAfterInjuryBtn').addEventListener('click', async () => {
-    if (lastClaim && lastClaim.paused_for_injury) {
-      await sendText('continue');
+    if (navBusy || busy) return;
+    navBusy = true;
+    stopAllAudio();
+    try {
+      const hadPause = Boolean(lastClaim && lastClaim.paused_for_injury);
+      if (hadPause) {
+        await sendText('continue', { skipSpeak: true });
+      }
+      $('emergencyView').hidden = true;
+      $('safetyCheckView').hidden = false;
+      showScreen('voice');
+      if (hadPause && lastResponse && lastResponse.agent_text) {
+        speak(lastResponse.agent_text);
+      }
+    } finally {
+      navBusy = false;
     }
-    $('emergencyView').hidden = true;
-    $('safetyCheckView').hidden = false;
-    showScreen('voice');
   });
   $('safeContinueBtn').addEventListener('click', async () => {
-    await ensureSession();
-    if (lastClaim && lastClaim.fields && lastClaim.fields.anyone_hurt === null) {
-      await sendText('No one is hurt');
-    }
-    if (!lastClaim || !lastClaim.paused_for_injury) {
-      showScreen('voice');
+    if (navBusy || busy) return;
+    navBusy = true;
+    stopAllAudio();
+    try {
+      await ensureSession();
+      if (lastClaim && lastClaim.fields && lastClaim.fields.anyone_hurt === null) {
+        await sendText('No one is hurt', { skipSpeak: true });
+      }
+      if (!lastClaim || !lastClaim.paused_for_injury) {
+        showScreen('voice');
+        if (lastResponse && lastResponse.agent_text) speak(lastResponse.agent_text);
+      } else if (lastResponse && lastResponse.agent_text) {
+        speak(lastResponse.agent_text);
+      }
+    } finally {
+      navBusy = false;
     }
   });
 
@@ -1177,8 +1464,15 @@
     URL.revokeObjectURL(url);
   });
   $('backHomeBtn').addEventListener('click', async () => {
-    await resetForNewClaim();
-    showScreen('welcome');
+    if (navBusy) return;
+    navBusy = true;
+    stopAllAudio();
+    try {
+      await resetForNewClaim();
+      showScreen('welcome');
+    } finally {
+      navBusy = false;
+    }
   });
 
   // Settings Modal
@@ -1196,13 +1490,14 @@
     voiceOn = $('autoTtsToggle').checked;
     highContrast = $('highContrastToggle').checked;
     document.body.classList.toggle('high-contrast', highContrast);
-    if (!voiceOn && currentAudio) {
-      currentAudio.pause();
-      currentAudio = null;
+    if (!voiceOn) {
+      stopAllAudio();
     }
     $('settingsModal').hidden = true;
     saveLocalState();
   });
+
+  window.addEventListener('pagehide', () => stopAllAudio());
 
   // Bind Push-to-Talk buttons across Screens 4, 5, 6
   bindPushToTalk('micPrimaryBtn', 'voice');
