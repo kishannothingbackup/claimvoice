@@ -485,3 +485,150 @@ def test_taxonomy_malayalam_numbers_and_plate_confusions():
     assert spoken_to_alnum("em ex onnu randu moonnu") == "MX123"
     assert normalize_vehicle_number("KAO5MX432I") == ("KA 05 MX 4321", True)
     assert normalize_vehicle_number("KL07AB123I") == ("KL 07 AB 1231", True)
+
+
+def test_policy_dont_know_variants_never_saved_as_policy(monkeypatch):
+    main = _process(monkeypatch)
+    for phrase in (
+        "I don't know",
+        "ariyilla",
+        "pata nahi",
+        "not available",
+        "My policy number is not available for now",
+        "enikku ariyilla",
+        "skip",
+    ):
+        c = Claim()
+        main.process_utterance(c, "no one is hurt")
+        r = main.process_utterance(c, phrase)
+        assert c.fields["policy_number"] is None, f"Saved {phrase!r} as policy_number"
+        assert "policy_number" in c.skipped
+        assert "vehicle registration" in r["agent_text"].lower()
+
+
+def test_strict_policy_validation_rejects_prose_homophones():
+    assert normalize_policy_number("not available for now") == (None, False)
+    assert normalize_policy_number("my id is not for me now") == (None, False)
+    assert normalize_policy_number("I don't know") == (None, False)
+    assert normalize_policy_number("ariyilla") == (None, False)
+    assert normalize_policy_number("MX456789") == ("MX456789", True)
+
+
+def test_clarification_questions_do_not_save_or_skip(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    r1 = main.process_utterance(c, "What is a policy number?")
+    assert c.fields["policy_number"] is None
+    assert "policy_number" not in c.skipped
+    assert "alphanumeric" in r1["agent_text"].lower()
+    assert "policy number" in r1["agent_text"].lower()
+
+    r2 = main.process_utterance(c, "Policy number enthaanu?", language="ml-IN")
+    assert c.fields["policy_number"] is None
+    assert "policy_number" not in c.skipped
+    assert "kayyil undo" in r2["agent_text"].lower()
+
+    main.process_utterance(c, "MX456789")
+    main.process_utterance(c, "KL 07 AB 1234")
+    main.process_utterance(c, "today at 4:00 pm")
+    main.process_utterance(c, "near Kaloor signal")
+    main.process_utterance(c, "front bumper")
+    r3 = main.process_utterance(c, "Why do you need third party details?")
+    assert c.fields["third_party"] is None
+    assert "another vehicle or person" in r3["agent_text"].lower()
+
+
+def test_unrelated_and_skip_across_other_fields(monkeypatch):
+    main = _process(monkeypatch)
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+    main.process_utterance(c, "MX456789")
+
+    # Unrelated reply when asked for vehicle_number
+    r_unrel = main.process_utterance(c, "the weather is really bad and my battery is low")
+    assert c.fields["vehicle_number"] is None
+    assert "KL 07 AB 1234" in r_unrel["agent_text"]
+
+    # Skip vehicle_number in Malayalam
+    r_skip_veh = main.process_utterance(c, "ariyilla", language="ml-IN")
+    assert c.fields["vehicle_number"] is None
+    assert "vehicle_number" in c.skipped
+    assert "kozhappamilla" in r_skip_veh["agent_text"].lower()
+
+    # Unrelated reply when asked for incident_datetime
+    main.process_utterance(c, "my phone is getting wet")
+    assert c.fields["incident_datetime"] is None
+
+    # Skip location in Hindi
+    main.process_utterance(c, "today at 4:00 pm")
+    r_skip_loc = main.process_utterance(c, "pata nahi", language="hi-IN")
+    assert c.fields["location"] is None
+    assert "location" in c.skipped
+    assert "koi baat nahi" in r_skip_loc["agent_text"].lower()
+
+
+def test_evon_analyze_turn_guards_invalid_ids_and_handles_intents(monkeypatch):
+    from unittest.mock import patch
+    import app.main as main
+
+    monkeypatch.setattr(main.gnani, "API_KEY", "test-fake-key")
+    c = Claim()
+    main.process_utterance(c, "no one is hurt")
+
+    # 1) Evon classifies QUESTION_OR_CLARIFICATION -> nothing saved, warm answer
+    with patch.object(
+        main.gnani,
+        "analyze_turn",
+        return_value={
+            "intent": "QUESTION_OR_CLARIFICATION",
+            "fields": {},
+            "reply": "Your policy number is the ID printed on your insurance certificate.",
+        },
+    ):
+        rq = main.process_utterance(c, "Could you tell me what that ID means?")
+    assert c.fields["policy_number"] is None
+    assert "intent_question" in rq["notes"]
+    assert "insurance certificate" in rq["agent_text"]
+
+    # 2) Evon classifies OFF_TOPIC_OR_UNRELATED -> nothing saved
+    with patch.object(
+        main.gnani,
+        "analyze_turn",
+        return_value={
+            "intent": "OFF_TOPIC_OR_UNRELATED",
+            "fields": {},
+            "reply": "I hear you, let's get back to your claim when ready.",
+        },
+    ):
+        ro = main.process_utterance(c, "Traffic is completely blocked on the highway")
+    assert c.fields["policy_number"] is None
+    assert "intent_off_topic" in ro["notes"]
+
+    # 3) Even if Evon mistakenly puts prose in policy_number, guardrail rejects it
+    with patch.object(
+        main.gnani,
+        "analyze_turn",
+        return_value={
+            "intent": "ANSWER_PROVIDED",
+            "fields": {"policy_number": "not available for now"},
+            "reply": "Got it.",
+        },
+    ):
+        main.process_utterance(c, "maybe later check")
+    assert c.fields["policy_number"] is None
+
+    # 4) Evon classifies DONT_KNOW_OR_SKIP -> marks policy_number skipped
+    with patch.object(
+        main.gnani,
+        "analyze_turn",
+        return_value={
+            "intent": "DONT_KNOW_OR_SKIP",
+            "fields": {},
+            "reply": "No problem at all, we will skip the policy number for now.",
+        },
+    ):
+        rs = main.process_utterance(c, "I left my papers at home")
+    assert c.fields["policy_number"] is None
+    assert "policy_number" in c.skipped
+    assert "vehicle registration" in rs["agent_text"].lower()

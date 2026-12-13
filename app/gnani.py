@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import json
 import os
+from typing import Any
 
 import httpx
 
@@ -25,7 +26,7 @@ TTS_VOICE = os.getenv("GNANI_TTS_VOICE", "Shivani")  # a timbre-v3.0 voice
 STT_KEYWORDS = [
     "policy number", "vehicle number", "registration", "claim", "accident",
     "mudguard", "bumper", "headlight", "third party", "injured", "hurt",
-    "ambulance", "112",
+    "ambulance", "112", "skip", "ariyilla", "pata nahi",
 ]
 
 
@@ -53,6 +54,56 @@ def transcribe(audio: bytes, filename: str, language_code: str = "indic-auto") -
     }
 
 
+TURN_ANALYSIS_SYSTEM = """You are ClaimVoice, a calm, empathetic motor insurance
+claim intake assistant speaking with a caller at the roadside.
+Analyze the caller's LATEST utterance in context of the active question, claim
+state, recent conversation, and caller's language (English, Hindi, Malayalam,
+Tamil, Kannada, Telugu, etc., or code-mix).
+
+FIRST classify the caller's true intent into EXACTLY ONE of:
+- ANSWER_PROVIDED: Caller answered the active question or volunteered valid
+  claim field values (policy_number, vehicle_number, incident_datetime,
+  location, damaged_parts, third_party, anyone_hurt).
+- QUESTION_OR_CLARIFICATION: Caller asked a question back (e.g. "What is a
+  policy number?", "Policy number enthaanu?", "Where do I find it?", "Why do
+  you need third-party details?"). Extract {} for fields.
+- DONT_KNOW_OR_SKIP: Caller says they don't know, don't remember, don't have
+  it handy, or want to skip (e.g. "I don't know", "ariyilla", "pata nahi",
+  "not available", "skip"). Extract {} for fields.
+- OFF_TOPIC_OR_UNRELATED: Caller said something unrelated to the claim/question
+  or impossible to interpret as a valid answer. Extract {} for fields.
+- CORRECTION: Caller wants to change or fix a previously captured field.
+
+Return ONLY a valid JSON object with keys:
+{
+  "intent": "ANSWER_PROVIDED|QUESTION_OR_CLARIFICATION|DONT_KNOW_OR_SKIP|OFF_TOPIC_OR_UNRELATED|CORRECTION",
+  "fields": {
+    "policy_number": "...",
+    "vehicle_number": "...",
+    "incident_datetime": "...",
+    "location": "...",
+    "damaged_parts": ["..."],
+    "third_party": "...",
+    "anyone_hurt": false
+  },
+  "reply": "Short, warm, spoken-friendly response in the caller's language."
+}
+
+Strict Rules:
+- NEVER put conversational phrases ("I don't know", "ariyilla", "pata nahi",
+  "not available", "skip", "what is that") into policy_number, vehicle_number,
+  or any other field. Omit uncertain/missing fields from "fields".
+- Only include keys in "fields" that are genuinely answered in this utterance.
+- Never invent or guess policy/vehicle characters; never promise approval,
+  payout amount, or fault.
+- If intent is QUESTION_OR_CLARIFICATION, answer briefly and warmly in the
+  caller's active language, then invite them to answer or skip.
+- If intent is DONT_KNOW_OR_SKIP, reassure empathetically in their language
+  that we will skip it for now and revisit later.
+- If intent is OFF_TOPIC_OR_UNRELATED, acknowledge politely without storing
+  anything and clarify what detail is needed."""
+
+
 EXTRACTION_SYSTEM = """You extract ONLY the free-text fields of a motor
 insurance claim from a caller's spoken words (any Indian language, possibly
 code-mixed with English). Policy/vehicle numbers, dates and yes/no answers
@@ -65,17 +116,24 @@ Rules:
 - For corrections ("nahi, bumper nahi, headlight"), output corrected value.
 - Copy place names as spoken; do not invent details. If unsure, omit.
 - Never promise claim approval, amount, or fault. Extraction only.
-- Omit fields not mentioned. Output {} if nothing extractable.
+- Omit fields not mentioned. Output {} if nothing extractable."""
 
-Examples:
-Utterance: "signal pe car ne maara, mudguard toot gaya, Kaloor mein hua"
-{"location": "Kaloor", "damaged_parts": ["mudguard"], "third_party": "Yes"}
-Utterance: "no other vehicle, I hit a divider near MG Road, bumper is dented"
-{"location": "MG Road", "damaged_parts": ["bumper"], "third_party": "No"}
-Utterance: "front headlight aur bonnet damage ho gaya"
-{"damaged_parts": ["headlight", "bonnet"]}
-Utterance: "it happened at Edappally toll, mirror broken, truck wala bhaag gaya"
-{"location": "Edappally toll", "damaged_parts": ["mirror"], "third_party": "truck, fled"}"""
+VALID_INTENTS = {
+    "ANSWER_PROVIDED",
+    "QUESTION_OR_CLARIFICATION",
+    "DONT_KNOW_OR_SKIP",
+    "OFF_TOPIC_OR_UNRELATED",
+    "CORRECTION",
+}
+ALLOWED_ANALYZE_FIELDS = {
+    "policy_number",
+    "vehicle_number",
+    "incident_datetime",
+    "location",
+    "damaged_parts",
+    "third_party",
+    "anyone_hurt",
+}
 
 
 def _proxy() -> str | None:
@@ -84,12 +142,79 @@ def _proxy() -> str | None:
     return os.getenv("https_proxy") or os.getenv("HTTPS_PROXY")
 
 
-def extract_fields(utterance: str, claim_state: dict,
-                   pending_field: str | None = None,
-                   history: list | None = None) -> dict:
+def _strip_json_fences(content: str) -> str:
+    s = (content or "").strip()
+    if s.startswith("```json"):
+        s = s[len("```json"):]
+    elif s.startswith("```"):
+        s = s[len("```"):]
+    if s.endswith("```"):
+        s = s[:-3]
+    return s.strip()
+
+
+def analyze_turn(
+    utterance: str,
+    claim_state: dict,
+    pending_field: str | None = None,
+    history: list | None = None,
+    language: str = "en-IN",
+    active_question: str = "",
+) -> dict[str, Any]:
+    """Classify intent and extract candidate fields + natural reply via Evon."""
     resp = httpx.post(
         f"{BASE_URL}/v1/chat/completions",
-        proxy=_proxy(), trust_env=False,
+        proxy=_proxy(),
+        trust_env=False,
+        headers={"X-API-Key-ID": API_KEY, "Content-Type": "application/json"},
+        json={
+            "model": "evon-v3.5",
+            "stream": False,
+            "temperature": 0,
+            "messages": [
+                {"role": "system", "content": TURN_ANALYSIS_SYSTEM},
+                {
+                    "role": "user",
+                    "content": (
+                        f"Selected/detected language: {language}\n"
+                        f"Active question ({pending_field or 'review'}): {active_question}\n"
+                        f"Current claim state: {json.dumps(claim_state)}\n"
+                        f"Recent conversation: {json.dumps((history or [])[-6:])}\n"
+                        f"Latest utterance: {utterance}"
+                    ),
+                },
+            ],
+        },
+        timeout=60,
+    )
+    resp.raise_for_status()
+    raw = resp.json()["choices"][0]["message"]["content"]
+    parsed = json.loads(_strip_json_fences(raw))
+    if not isinstance(parsed, dict):
+        return {"intent": "OFF_TOPIC_OR_UNRELATED", "fields": {}, "reply": ""}
+    intent = str(parsed.get("intent") or "ANSWER_PROVIDED").upper()
+    if intent not in VALID_INTENTS:
+        intent = "ANSWER_PROVIDED"
+    raw_fields = parsed.get("fields")
+    fields = (
+        {k: v for k, v in raw_fields.items() if k in ALLOWED_ANALYZE_FIELDS}
+        if isinstance(raw_fields, dict)
+        else {}
+    )
+    reply = str(parsed.get("reply") or "").strip()
+    return {"intent": intent, "fields": fields, "reply": reply}
+
+
+def extract_fields(
+    utterance: str,
+    claim_state: dict,
+    pending_field: str | None = None,
+    history: list | None = None,
+) -> dict:
+    resp = httpx.post(
+        f"{BASE_URL}/v1/chat/completions",
+        proxy=_proxy(),
+        trust_env=False,
         headers={"X-API-Key-ID": API_KEY, "Content-Type": "application/json"},
         json={
             "model": "evon-v3.5",
@@ -97,29 +222,29 @@ def extract_fields(utterance: str, claim_state: dict,
             "temperature": 0,
             "messages": [
                 {"role": "system", "content": EXTRACTION_SYSTEM},
-                {"role": "user", "content":
-                    f"Current claim: {json.dumps(claim_state)}\n"
-                    f"Assistant just asked for: {pending_field or 'unknown'}\n"
-                    f"Recent conversation: {json.dumps((history or [])[-6:])}\n"
-                    f"Latest utterance: {utterance}"},
+                {
+                    "role": "user",
+                    "content": (
+                        f"Current claim: {json.dumps(claim_state)}\n"
+                        f"Assistant just asked for: {pending_field or 'unknown'}\n"
+                        f"Recent conversation: {json.dumps((history or [])[-6:])}\n"
+                        f"Latest utterance: {utterance}"
+                    ),
+                },
             ],
         },
         timeout=60,
     )
     resp.raise_for_status()
-    content = resp.json()["choices"][0]["message"]["content"]
-    # Tolerate code fences around the JSON.
-    content = content.strip().removeprefix("```json").removeprefix("```").removesuffix("```")
+    content = _strip_json_fences(resp.json()["choices"][0]["message"]["content"])
     parsed = json.loads(content)
     if not isinstance(parsed, dict):
         return {}
-    return {k: v for k, v in parsed.items()
-            if k in ("location", "damaged_parts", "third_party")}
+    return {k: v for k, v in parsed.items() if k in ("location", "damaged_parts", "third_party")}
 
 
 def synthesize(text: str, language: str = "en-IN") -> bytes:
     from gnani.tts.client import GnaniTTSClient
 
     client = GnaniTTSClient(api_key=API_KEY, base_url=BASE_URL)
-    return client.synthesize(
-        text, voice=TTS_VOICE, model="timbre-v3.0", language=language)
+    return client.synthesize(text, voice=TTS_VOICE, model="timbre-v3.0", language=language)

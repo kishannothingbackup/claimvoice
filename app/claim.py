@@ -2,8 +2,8 @@
 
 Design rule (judging): a wrong policy/vehicle number costs double, so IDs are
 never trusted from the LLM alone. They are normalised deterministically,
-validated against the Indian plate format, and read back character by
-character for explicit confirmation before the claim can complete.
+validated against the Indian plate / policy format, and read back character
+by character for explicit confirmation before the claim can complete.
 """
 from __future__ import annotations
 
@@ -44,6 +44,16 @@ FIELD_EXAMPLES = {
     "third_party": "A simple yes or no is fine.",
     "anyone_hurt": "A simple yes or no is fine.",
 }
+# Clear explanation of what each field is (used when caller asks "What is ...?")
+FIELD_WHAT = {
+    "policy_number": "Your policy number is the 6 to 20 character alphanumeric ID on your motor insurance certificate, policy SMS, or insurer app.",
+    "vehicle_number": "Your vehicle registration number is the license plate number printed on your vehicle's front and rear plates and RC card.",
+    "incident_datetime": "That is the approximate date and time when the accident took place.",
+    "location": "That is the road, junction, town, or nearest landmark where the accident happened.",
+    "damaged_parts": "Those are the parts of your vehicle that were hit, dented, scratched, or broken.",
+    "third_party": "Third party means any other vehicle, pedestrian, or property involved in the accident.",
+    "anyone_hurt": "I am checking whether any driver, passenger, or bystander needs medical help.",
+}
 # Where to find each detail when the caller doesn't remember it.
 FIELD_WHERE = {
     "policy_number": ("Your policy number is usually on your policy document, "
@@ -81,24 +91,27 @@ FIELD_WHY = {
                     "help matters more than the claim."),
 }
 
-# Spoken digit/letter words -> characters. English + Hindi (romanised, as STT
-# code-mix output commonly romanises) + common STT confusions.
+# Strict vs homophone spoken digit words: homophones ("for", "to", "too", "won",
+# "oh", "now") are only converted in explicit ID-spelling contexts, never in prose.
+STRICT_DIGIT_WORDS = {
+    "zero": "0", "shunya": "0", "sunya": "0", "poojyam": "0", "sunnam": "0",
+    "one": "1", "ek": "1", "onnu": "1", "oru": "1",
+    "two": "2", "do": "2", "randu": "2", "rendu": "2",
+    "three": "3", "teen": "3", "tin": "3", "moonnu": "3", "moonru": "3",
+    "four": "4", "chaar": "4", "char": "4", "naalu": "4", "naangu": "4",
+    "five": "5", "paanch": "5", "panch": "5", "paach": "5", "anju": "5", "aindhu": "5",
+    "six": "6", "chhe": "6", "chhah": "6", "che": "6", "aaru": "6",
+    "seven": "7", "saat": "7", "sat": "7", "ezhu": "7",
+    "eight": "8", "aath": "8", "ath": "8", "ettu": "8",
+    "nine": "9", "nau": "9", "onpathu": "9", "onbadhu": "9",
+    "pathu": "10",
+}
+HOMOPHONE_DIGIT_WORDS = {
+    "oh": "0", "won": "1", "to": "2", "too": "2", "for": "4", "now": "9",
+}
 DIGIT_WORDS = {
-    "zero": "0", "oh": "0", "shunya": "0", "sunya": "0",
-    "one": "1", "ek": "1", "won": "1",
-    "two": "2", "do": "2", "to": "2", "too": "2",
-    "three": "3", "teen": "3", "tin": "3",
-    "four": "4", "chaar": "4", "char": "4", "for": "4",
-    "five": "5", "paanch": "5", "panch": "5", "paach": "5",
-    "six": "6", "chhe": "6", "chhah": "6", "che": "6",
-    "seven": "7", "saat": "7", "sat": "7",
-    "eight": "8", "aath": "8", "ath": "8",
-    "nine": "9", "nau": "9", "now": "9",
-    # Malayalam (romanised) / Tamil (romanised) number words
-    "onnu": "1", "oru": "1", "randu": "2", "rendu": "2", "moonnu": "3",
-    "moonru": "3", "naalu": "4", "naangu": "4", "anju": "5", "aindhu": "5",
-    "aaru": "6", "ezhu": "7", "ettu": "8", "onpathu": "9", "onbadhu": "9",
-    "pathu": "10", "poojyam": "0", "sunnam": "0",
+    **STRICT_DIGIT_WORDS,
+    **HOMOPHONE_DIGIT_WORDS,
     "double": None,  # handled specially
 }
 LETTER_WORDS = {
@@ -108,7 +121,18 @@ LETTER_WORDS = {
     "ess": "S", "tee": "T", "you": "U", "vee": "V", "doubleyou": "W",
     "ex": "X", "why": "Y", "zee": "Z", "zed": "Z",
 }
-# Devanagari digits/number words that may appear in Hindi STT output.
+# Ordinary conversational English/Indic words that must never fold into IDs.
+NON_ID_PROSE_WORDS = {
+    "know", "dont", "don", "remember", "recall", "forgot", "forgotten",
+    "available", "unavailable", "have", "has", "had", "not", "with", "me",
+    "ariyilla", "enikku", "pata", "nahi", "nahin", "yaad", "maloom", "theriyadhu",
+    "theriyala", "gottilla", "teliyadu", "jani", "skip", "later", "sorry",
+    "what", "where", "why", "how", "when", "which", "who", "mean", "meaning",
+    "enthaanu", "entha", "kya", "hota", "hai", "kaise", "kahan", "please",
+    "help", "lost", "missing", "none", "nothing", "weather", "raining",
+    "hungry", "battery", "phone", "home", "car", "bike", "because", "really",
+}
+# Devanagari/Malayalam/Tamil digits that may appear in STT output.
 DEVANAGARI_DIGITS = str.maketrans(
     "०१२३४५६७८९"   # Devanagari
     "൦൧൨൩൪൫൬൭൮൯"   # Malayalam
@@ -120,12 +144,40 @@ PLATE_RE = re.compile(r"^([A-Z]{2})(\d{1,2})([A-Z]{1,3})(\d{1,4})$")
 BH_PLATE_RE = re.compile(r"^(\d{2})BH(\d{4})([A-Z]{1,2})$")
 
 
+def _looks_like_prose(text: str) -> bool:
+    """True when text is clearly conversational prose rather than an ID."""
+    if not text:
+        return True
+    if (
+        DONT_KNOW_RE.search(text)
+        or SKIP_RE.search(text)
+        or CLARIFICATION_QUESTION_RE.search(text)
+        or WHY_RE.search(text)
+    ):
+        return True
+    tokens = re.findall(r"[a-z0-9]+", text.translate(DEVANAGARI_DIGITS).lower())
+    if not tokens:
+        return True
+    # If text contains explicit prose words and no compact mixed alphanumeric token
+    # (like "MX456789" or "KL07AB1234"), treat it as prose.
+    has_mixed_alnum = any(
+        any(c.isdigit() for c in tok) and any(c.isalpha() for c in tok)
+        for tok in tokens
+    )
+    if not has_mixed_alnum and any(tok in NON_ID_PROSE_WORDS for tok in tokens):
+        return True
+    return False
+
+
 def spoken_to_alnum(text: str) -> str:
     """Convert a spoken ID ('K A zero five em ex 4321', 'teen chaar') to alnum."""
     if not text:
         return ""
     text = text.translate(DEVANAGARI_DIGITS).lower()
     tokens = re.findall(r"[a-z0-9]+", text)
+    # Only allow homophone digit words ("for", "to", "now", "oh", "won") when the
+    # utterance is short/ID-like and contains no prose words.
+    allow_homophones = not any(tok in NON_ID_PROSE_WORDS for tok in tokens)
     out: list[str] = []
     i = 0
     while i < len(tokens):
@@ -137,21 +189,22 @@ def spoken_to_alnum(text: str) -> str:
                 out.append(nxt * 2)
                 i += 2
                 continue
-        if tok in DIGIT_WORDS and DIGIT_WORDS[tok]:
-            out.append(DIGIT_WORDS[tok])
-        elif tok in LETTER_WORDS:
+        if tok in STRICT_DIGIT_WORDS:
+            out.append(STRICT_DIGIT_WORDS[tok])
+        elif allow_homophones and tok in HOMOPHONE_DIGIT_WORDS:
+            out.append(HOMOPHONE_DIGIT_WORDS[tok])
+        elif tok in LETTER_WORDS and (allow_homophones or tok not in ("you", "why", "eye")):
             out.append(LETTER_WORDS[tok])
         elif len(tok) == 1:
             out.append(tok.upper())
         elif tok.isdigit():
             out.append(tok)
-        elif tok.isalpha() and len(tok) <= 3:
+        elif tok.isalpha() and len(tok) <= 3 and tok not in NON_ID_PROSE_WORDS:
             out.append(tok.upper())  # letter chunk e.g. "ka", "mx", "pol"
         elif re.fullmatch(r"[a-z]{2}\d{1,2}[a-z]{1,3}\d{1,4}", tok):
             out.append(tok.upper())  # already a compact plate
         elif re.fullmatch(r"[a-z0-9]+", tok) and any(c.isdigit() for c in tok):
             out.append(tok.upper())  # mixed chunk e.g. policy segment "mx4321"
-        # else: ordinary word, drop it (filler around the ID)
         i += 1
     return "".join(out)
 
@@ -162,7 +215,6 @@ def _repair_plate_confusions(compact: str) -> str:
     if PLATE_RE.match(compact) or BH_PLATE_RE.match(compact):
         return compact
     chars = list(compact)
-    # Standard plate shape: LL DD L{1,3} D{1,4}; try each series length.
     for series_len in (1, 2, 3):
         if len(chars) < 4 + series_len + 1:
             continue
@@ -181,6 +233,8 @@ def _repair_plate_confusions(compact: str) -> str:
 
 def normalize_vehicle_number(raw: str) -> tuple[str | None, bool]:
     """Return (formatted plate 'KA 05 MX 4321', is_valid)."""
+    if not raw or _looks_like_prose(str(raw)):
+        return None, False
     compact = _repair_plate_confusions(spoken_to_alnum(raw))
     m = PLATE_RE.match(compact)
     if m:
@@ -193,9 +247,16 @@ def normalize_vehicle_number(raw: str) -> tuple[str | None, bool]:
 
 
 def normalize_policy_number(raw: str) -> tuple[str | None, bool]:
+    if not raw or _looks_like_prose(str(raw)):
+        return None, False
     compact = spoken_to_alnum(raw)
-    # Synthetic/demo policies: 6-20 alnum chars with at least one digit.
-    valid = 6 <= len(compact) <= 20 and any(c.isdigit() for c in compact)
+    # Reject strings that have no real digit/alnum policy structure
+    # (e.g. English words with spaces turned into letters only).
+    valid = (
+        6 <= len(compact) <= 20
+        and any(c.isdigit() for c in compact)
+        and bool(re.fullmatch(r"[A-Z0-9]+", compact))
+    )
     return (compact or None), valid
 
 
@@ -404,32 +465,32 @@ ID_FILLER = {
 def bare_id_candidate(raw_text: str) -> str | None:
     """ID from a bare answer ('MX456789', 'em ex four five...'), else None.
 
-    Only fires when every token is ID-like or known filler, so ordinary
-    sentences never assemble into a fake ID.
+    Only fires when every token is ID-like or known filler, and never on
+    conversational prose ('I don't know', 'not available', 'ariyilla').
     """
+    if not raw_text or _looks_like_prose(raw_text):
+        return None
     tokens = re.findall(r"[a-z0-9]+", raw_text.translate(DEVANAGARI_DIGITS).lower())
     core = [t for t in tokens if t not in ID_FILLER]
     if not core:
         return None
     for tok in core:
-        if tok in DIGIT_WORDS or tok in LETTER_WORDS or len(tok) == 1 \
+        if tok in NON_ID_PROSE_WORDS:
+            return None
+        if tok in STRICT_DIGIT_WORDS or tok in LETTER_WORDS or len(tok) == 1 \
                 or tok.isdigit() or any(c.isdigit() for c in tok) \
                 or (tok.isalpha() and len(tok) <= 3):
             continue
         return None
     candidate = spoken_to_alnum(" ".join(core))
-    return candidate if 6 <= len(candidate) <= 20 else None
+    if not (6 <= len(candidate) <= 20 and any(c.isdigit() for c in candidate)):
+        return None
+    return candidate
 
 
 def apply_extraction(claim: Claim, extracted: dict, raw_text: str,
                      pending_field: str | None = None) -> list[str]:
-    """Merge LLM/regex-extracted fields into claim. Returns notes for UI.
-
-    pending_field is the field the assistant just asked for. A bare ID
-    answering that question belongs to that field, whatever the extractor
-    labelled it — and a value that is not a valid Indian plate is never
-    stored as a vehicle number.
-    """
+    """Merge LLM/regex-extracted fields into claim. Returns notes for UI."""
     notes = []
     extracted = dict(extracted or {})
     if pending_field is None:
@@ -458,7 +519,6 @@ def apply_extraction(claim: Claim, extracted: dict, raw_text: str,
         if not claim.fields["policy_number"] and not VEHICLE_MENTION.search(raw_text) \
                 and not CORRECTION_HINT.search(raw_text.lower()) \
                 and pol_valid and not veh_valid:
-            # e.g. asked for policy, extractor labelled MX456789 a vehicle.
             extracted["policy_number"] = extracted.pop("vehicle_number")
             notes.append("id_reclassified_to_policy")
     elif pol_raw and not veh_raw:
@@ -488,9 +548,6 @@ def apply_extraction(claim: Claim, extracted: dict, raw_text: str,
         if key == "vehicle_number":
             formatted, valid = normalize_vehicle_number(str(value))
             if not valid:
-                # Not an Indian plate (e.g. MX456789): never store it as a
-                # vehicle number; the assistant re-asks instead of looping
-                # on a wrong field.
                 notes.append("vehicle_number_rejected_format")
             elif formatted != claim.fields[key]:
                 claim.fields[key] = formatted
@@ -511,12 +568,16 @@ def apply_extraction(claim: Claim, extracted: dict, raw_text: str,
                 notes.append("injury_detected")
         elif key == "damaged_parts":
             parts = value if isinstance(value, list) else [value]
-            merged = list(dict.fromkeys((claim.fields[key] or []) + [str(p) for p in parts]))
-            claim.fields[key] = merged
+            cleaned = [str(p).strip() for p in parts if str(p).strip()]
+            if cleaned:
+                merged = list(dict.fromkeys((claim.fields[key] or []) + cleaned))
+                claim.fields[key] = merged
         elif key == "third_party" and isinstance(value, bool):
             claim.fields[key] = "Yes" if value else "No"
         else:
-            claim.fields[key] = str(value).strip()
+            sval = str(value).strip()
+            if sval:
+                claim.fields[key] = sval
 
     for f in FIELDS:
         if claim.fields.get(f) not in (None, "", []):
@@ -578,14 +639,7 @@ def acknowledgement(before: dict, claim: Claim, notes: list[str],
                     extracted: dict | None = None,
                     pending_field: str | None = None,
                     miss_streak: int = 0) -> str:
-    """What the assistant understood this turn, said before the next question.
-
-    Diffs claim fields before/after the turn: new values are acknowledged
-    ("Got it — policy number MX456789."), changed values are called out as
-    updates ("Updated — vehicle number changed to ..."), confirmations are
-    thanked, and a turn that understood nothing says so instead of silently
-    re-asking. Injury pause is unchanged (empty acknowledgement).
-    """
+    """What the assistant understood this turn, said before the next question."""
     if claim.paused_for_injury and (
             "injury_detected" in notes or "emergency_detected" in notes):
         return ""
@@ -609,7 +663,6 @@ def acknowledgement(before: dict, claim: Claim, notes: list[str],
                 f"{FIELD_LABELS[f].lower()} changed to "
                 f"{', '.join(new) if isinstance(new, list) else new}")
     if not new_items and not updated_items and extracted:
-        # Same value repeated: still acknowledge what was heard.
         for f in ACK_ORDER:
             if f in extracted and claim.fields.get(f) not in (None, "", []):
                 new_items.append(_ack_item(f, claim.fields[f]))
@@ -637,34 +690,55 @@ def acknowledgement(before: dict, claim: Claim, notes: list[str],
 
 
 # --- Conversational intent: handled before any extraction -------------------
-# "I don't remember" must never be fed to the extractor and re-asked
-# verbatim; it is an answer in itself.
 DONT_KNOW_RE = re.compile(
-    r"(don'?t|do not|dont|cannot|can'?t|cant)\s+(know|remember|recall)"
-    r"|\bnot sure\b|\bno idea\b|\bforgot\b|\bforgotten\b"
-    r"|yaad nahi|pata nahi|maloom nahi|bhool gaya|bhool gayi|याद नहीं|पता नहीं"
-    r"|ariyilla|theriyadhu|അറിയില്ല",
-    re.I)
+    r"(don'?t|do not|dont|cannot|can'?t|cant|haven'?t|have not|havent)\s+"
+    r"(know|remember|recall|have|got|find)"
+    r"|\bnot\s+(available|sure|with me|handy)\b|\bunavailable\b"
+    r"|\bno\s+idea\b|\bforgot\b|\bforgotten\b|\blost\s+(it|the|my)\b"
+    r"|yaad\s+nahi|pata\s+nahi|nahi\s+pata|maloom\s+nahi|nahi\s+hai|"
+    r"mere\s+paas\s+nahi|bhool\s+gaya|bhool\s+gayi|याद नहीं|पता नहीं|नहीं है"
+    r"|ariyilla|ariyathilla|kayyil\s+illa|kittiyilla|അറിയില്ല|കൈയ്യിലില്ല"
+    r"|theriyadhu|theriyala|gottilla|teliyadu|jani\s+na|माहित नाही",
+    re.I,
+)
 SKIP_RE = re.compile(
     r"^\s*(please\s+)?(skip|later|next question|next|baad mein|baad me|"
     r"chhodo|chod do|leave it|move on)\b"
-    r"|\bskip (it|this|for now)\b|\bcome back (to it )?later\b", re.I)
+    r"|\bskip\s+(it|this|for now|policy|vehicle|that)\b|\bcome back\s+(to it\s+)?later\b",
+    re.I,
+)
+CLARIFICATION_QUESTION_RE = re.compile(
+    r"\bwhat\s+(is|are|does)\s+(a\s+|an\s+|the\s+|my\s+)?(policy|vehicle|"
+    r"registration|third[\s-]?party|damaged|location|claim|rc|number)"
+    r"|\b(meaning|mean)\s+of\b|\bwhat\s+does\s+.{1,25}\s+mean\b"
+    r"|\bwhere\s+(can|do|should|will)\s+i\s+(find|get|see|check|look)\b"
+    r"|\bwhere\s+is\s+(my|the)\s+(policy|vehicle|registration)"
+    r"|\bhow\s+(do|can)\s+i\s+(find|get|check)\b"
+    r"|\b(enthaanu|entha|ennanu|kya\s+hota\s+hai|kya\s+hai|kahan\s+milega)\b"
+    r"|എന്താണ്|कहाँ मिलेगा|क्या होता है",
+    re.I,
+)
 WHY_RE = re.compile(
-    r"\bwhy\b.*\b(need|needed|asking|ask|required)\b|\bwhy\?\s*$"
-    r"|kyun chahiye|iski kya zarurat|क्यों चाहिए", re.I)
+    r"\bwhy\b.*\b(need|needed|asking|ask|required|want)\b|\bwhy\?\s*$"
+    r"|kyun chahiye|iski kya zarurat|क्यों चाहिए",
+    re.I,
+)
 REPEAT_RE = re.compile(
     r"\b(repeat|say (it )?again|come again|pardon|phir se|dobara|"
     r"didn'?t understand|do not understand|samajh nahi|"
-    r"what did you (say|ask))\b|समझ नहीं", re.I)
+    r"what did you (say|ask))\b|समझ नहीं",
+    re.I,
+)
 HELP_RE = re.compile(
     r"^\s*(help|madad)\b|\bhelp me\b|\bwhat (do i|should i) (do|say)\b"
-    r"|\bhow does this work\b|\bwhat are my options\b", re.I)
+    r"|\bhow does this work\b|\bwhat are my options\b",
+    re.I,
+)
 GREETING_WORDS = {
     "hi", "hello", "hey", "namaste", "namaskar", "good", "morning",
     "afternoon", "evening", "thank", "thanks", "you", "how", "are",
     "there", "sir", "madam", "ji", "fine", "i", "am", "ok", "okay",
 }
-# Wider taxonomy: every way a real caller derails a form-filling flow.
 INTENT_PATTERNS: list[tuple[str, re.Pattern]] = [
     ("start_over", re.compile(
         r"\b(start over|start again|restart|reset|new claim|"
@@ -747,16 +821,62 @@ SIMPLE_PROMPTS = {
     "third_party": "Was another vehicle involved? Please say yes or no.",
 }
 
+SKIP_TRANSLATIONS = {
+    "ml": lambda label: (
+        f"Kozhappamilla, {label} ippol skip cheyyaam, pinneedaam. "
+    ),
+    "hi": lambda label: (
+        f"Koi baat nahi, abhi {label} skip karte hain aur baad mein dekhenge. "
+    ),
+    "ta": lambda label: (
+        f"Paravaillai, {label} ippo skip pannalaam, appuram paarkkalaam. "
+    ),
+    "kn": lambda label: (
+        f"Parvagilla, {label} eega skip maadona, aamele nodona. "
+    ),
+    "te": lambda label: (
+        f"Parvaledu, {label} ippudu skip cheddam, tarvata chuddam. "
+    ),
+}
+
+QUESTION_TRANSLATIONS = {
+    "ml": lambda f: (
+        f"{FIELD_WHAT.get(f, '')} {FIELD_WHERE.get(f, '')} "
+        "Ippol kayyil undo, atho skip cheyyano?"
+    ).strip(),
+    "hi": lambda f: (
+        f"{FIELD_WHAT.get(f, '')} {FIELD_WHERE.get(f, '')} "
+        "Kya yeh abhi aapke paas hai, ya abhi skip karein?"
+    ).strip(),
+}
+
+
+def resolve_lang_bucket(language: str | None, preferred: str | None = None) -> str:
+    """Map language code ('ml-IN', 'hi-IN') or preferred name to short bucket."""
+    raw = (language or "").lower()
+    pref = (preferred or "").lower()
+    for code, bucket in (
+        ("ml", "ml"), ("malayalam", "ml"),
+        ("hi", "hi"), ("hindi", "hi"),
+        ("ta", "ta"), ("tamil", "ta"),
+        ("kn", "kn"), ("kannada", "kn"),
+        ("te", "te"), ("telugu", "te"),
+    ):
+        if raw.startswith(code) or pref == code:
+            return bucket
+    return "en"
+
 
 def detect_intent(text: str) -> str | None:
-    """Conversational intent, checked before extraction. See
-    docs/user-reply-taxonomy.md for the full taxonomy."""
+    """Conversational intent, checked before extraction."""
     t = (text or "").strip().lower()
     if not t:
         return "silence"
     for name, pattern in INTENT_PATTERNS:
         if pattern.search(t):
             return name
+    if CLARIFICATION_QUESTION_RE.search(t):
+        return "question"
     if DONT_KNOW_RE.search(t):
         return "dont_know"
     if SKIP_RE.search(t):
@@ -773,13 +893,19 @@ def detect_intent(text: str) -> str | None:
     return None
 
 
-def handle_intent(claim: Claim, intent: str,
-                  pending_field: str | None) -> tuple[str, list[str]]:
+def handle_intent(
+    claim: Claim,
+    intent: str,
+    pending_field: str | None,
+    language: str | None = None,
+) -> tuple[str, list[str]]:
     """Answer an intent and return (agent_text, notes). Never dead-ends and
     never promises approval, amount or fault."""
     notes = [f"intent_{intent}"]
     label = FIELD_LABELS[pending_field].lower() if pending_field else "that"
     nxt = claim.next_prompt()
+    lang_bucket = resolve_lang_bucket(language, claim.preferred_language)
+
     if intent == "silence":
         claim.miss_streak += 1
         if claim.miss_streak <= 1:
@@ -918,6 +1044,17 @@ def handle_intent(claim: Claim, intent: str,
                     f"party — the insurer can check. {claim.next_prompt()}"), notes
         return (f"No rush. {SIMPLE_PROMPTS.get(pending_field or '', nxt)} "
                 "Or say 'I don't remember' and we will skip it for now."), notes
+    if intent == "question":
+        f_key = pending_field or "policy_number"
+        if lang_bucket in QUESTION_TRANSLATIONS:
+            ans = QUESTION_TRANSLATIONS[lang_bucket](f_key)
+        else:
+            what = FIELD_WHAT.get(f_key, "")
+            where = FIELD_WHERE.get(f_key, "")
+            ans = (
+                f"{what} {where} Do you have it handy, or should we skip it for now?"
+            ).strip()
+        return f"{ans} {nxt}", notes
     if intent in ("dont_know", "skip"):
         if pending_field == "anyone_hurt":
             return ("That's okay — please take a moment to check if anyone "
@@ -939,14 +1076,16 @@ def handle_intent(claim: Claim, intent: str,
             claim.partial_id = None
         claim.miss_streak = 0
         notes.append(f"{pending_field}_skipped")
-        if intent == "dont_know":
+        if lang_bucket in SKIP_TRANSLATIONS:
+            lead = SKIP_TRANSLATIONS[lang_bucket](label)
+        elif intent == "dont_know":
             lead = (f"No problem at all. {FIELD_WHERE[pending_field]} "
                     f"I'll skip the {label} for now and we'll come back "
                     f"to it before submitting.")
         else:
             lead = (f"Sure, we'll skip the {label} for now and come back "
                     f"to it before submitting.")
-        return f"{lead} {claim.next_prompt()}", notes
+        return f"{lead.strip()} {claim.next_prompt()}", notes
     if intent == "why":
         why = FIELD_WHY.get(pending_field or "",
                             "Each detail helps the insurer process your claim.")
@@ -968,13 +1107,17 @@ def partial_id_candidate(text: str, pending_field: str | None) -> str | None:
     """Half-spelled ID fragment ('m', 'em ex') for the pending ID field."""
     if pending_field not in ("policy_number", "vehicle_number"):
         return None
+    if _looks_like_prose(text):
+        return None
     tokens = re.findall(r"[a-z0-9]+",
                         text.translate(DEVANAGARI_DIGITS).lower())
     core = [t for t in tokens if t not in ID_FILLER]
     if not core or len(core) > 5:
         return None
     for tok in core:
-        if tok in DIGIT_WORDS or tok in LETTER_WORDS or len(tok) == 1 \
+        if tok in NON_ID_PROSE_WORDS:
+            return None
+        if tok in STRICT_DIGIT_WORDS or tok in LETTER_WORDS or len(tok) == 1 \
                 or tok.isdigit() or any(c.isdigit() for c in tok) \
                 or (tok.isalpha() and len(tok) <= 3):
             continue
@@ -984,7 +1127,7 @@ def partial_id_candidate(text: str, pending_field: str | None) -> str | None:
         return None
     if pending_field == "policy_number" \
             and normalize_policy_number(candidate)[1]:
-        return None  # already complete
+        return None
     if pending_field == "vehicle_number" \
             and normalize_vehicle_number(candidate)[1]:
         return None
@@ -992,8 +1135,6 @@ def partial_id_candidate(text: str, pending_field: str | None) -> str | None:
 
 
 # --- Deterministic-first extraction ------------------------------------------
-# IDs, dates, yes/no and injury are decided by rules, never by Evon alone.
-# Evon only fills free-text (location, damage narrative, third-party detail).
 PLATE_IN_TEXT = re.compile(
     r"\b([A-Za-z]{2})[\s-]?(\d{1,2})[\s-]?([A-Za-z]{1,3})[\s-]?(\d{3,4})\b")
 TIME_RE = re.compile(r"\b(\d{1,2})[:.](\d{2})\s*(am|pm|baje)?\b", re.I)
@@ -1035,13 +1176,13 @@ def _deterministic_datetime(text: str, pending_field: str | None) -> str | None:
         r"half an hour ago|last night|this morning|this afternoon|"
         r"this evening|day before yesterday|last week|"
         r"abhi abhi|kal raat|aaj subah)\b", t, re.I)
-    if rel:  # unambiguous in a claim conversation, any pending field
+    if rel:
         tm = TIME_RE.search(t)
         return (f"{rel.group(0)} {tm.group(0)}" if tm else rel.group(0)).strip()
     if pending_field == "incident_datetime":
         day = re.search(rf"^\s*({DAY_WORDS})\s*$", t, re.I)
         if day:
-            return day.group(0)  # date-only: caller asks for the time
+            return day.group(0)
     return None
 
 
@@ -1068,12 +1209,19 @@ def deterministic_extract(text: str,
     out: dict = {}
     t = text.translate(DEVANAGARI_DIGITS)
     low = t.lower()
+    is_prose_guard = (
+        DONT_KNOW_RE.search(t)
+        or SKIP_RE.search(t)
+        or CLARIFICATION_QUESTION_RE.search(t)
+    )
     # Vehicle plate, written or spoken.
     m = PLATE_IN_TEXT.search(t)
     if m:
         out["vehicle_number"] = "".join(m.groups())
-    elif pending_field == "vehicle_number" or VEHICLE_MENTION.search(t) \
-            or len(low.split()) <= 8:
+    elif not is_prose_guard and (
+        pending_field == "vehicle_number" or VEHICLE_MENTION.search(t)
+        or len(low.split()) <= 8
+    ):
         compact = spoken_to_alnum(t)
         m2 = re.search(r"[A-Z]{2}\d{2}[A-Z]{1,3}\d{4}", compact)
         if m2:
@@ -1082,10 +1230,12 @@ def deterministic_extract(text: str,
     pm = re.search(
         r"policy(?: number| no\.?)?\s*(?:is|hai|expired)?\s*[:#,]?\s*"
         r"([A-Za-z0-9][A-Za-z0-9\s,-]{5,24})", t, re.I)
-    if pm:
-        cand = spoken_to_alnum(pm.group(1))
-        if normalize_policy_number(cand)[1]:
-            out["policy_number"] = cand
+    if pm and not CLARIFICATION_QUESTION_RE.search(t):
+        raw_pol_seg = pm.group(1)
+        if not _looks_like_prose(raw_pol_seg):
+            cand = spoken_to_alnum(raw_pol_seg)
+            if normalize_policy_number(cand)[1]:
+                out["policy_number"] = cand
     # Bare ID answer: pending question decides, else format decides.
     if "policy_number" not in out and "vehicle_number" not in out:
         candidate = bare_id_candidate(text)
