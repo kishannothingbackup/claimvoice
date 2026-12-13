@@ -1,0 +1,1263 @@
+/* ClaimVoice — 7-Screen Stitch UI + FastAPI / Gnani Realtime Client */
+(function () {
+  'use strict';
+
+  const STORE_KEY = 'claimvoice_session_v2';
+  const FIELD_ORDER = [
+    'policy_number',
+    'vehicle_number',
+    'accident_date',
+    'accident_time',
+    'location',
+    'damaged_parts',
+    'third_party',
+    'anyone_hurt',
+  ];
+
+  const FIELD_LABELS = {
+    policy_number: 'Policy number',
+    vehicle_number: 'Vehicle registration',
+    accident_date: 'Accident date',
+    accident_time: 'Accident time',
+    location: 'Accident location',
+    damaged_parts: 'Damaged parts',
+    third_party: 'Third-party involvement',
+    anyone_hurt: 'Anyone injured',
+  };
+
+  const MISSING_HINTS = {
+    policy_number: 'Say your policy number character by character',
+    vehicle_number: 'Say plate e.g. KA 05 MX 4321',
+    accident_date: 'Say today, yesterday, or the date',
+    accident_time: 'Say the approximate time',
+    location: 'Speak nearby landmark or road',
+    damaged_parts: 'Describe which parts were damaged',
+    third_party: 'Say no or describe other vehicle/person',
+    anyone_hurt: 'Confirm whether anyone is injured',
+  };
+
+  const LANG_META = {
+    'indic-auto': { name: 'Auto-detect', short: 'AUTO', tts: 'en-IN' },
+    'en-IN': { name: 'English', short: 'EN', tts: 'en-IN' },
+    'hi-IN': { name: 'हिंदी (Hindi)', short: 'HI', tts: 'hi-IN' },
+    'kn-IN': { name: 'ಕನ್ನಡ (Kannada)', short: 'KN', tts: 'kn-IN' },
+    'ml-IN': { name: 'മലയാളം (Malayalam)', short: 'ML', tts: 'ml-IN' },
+    'ta-IN': { name: 'தமிழ் (Tamil)', short: 'TA', tts: 'ta-IN' },
+    'te-IN': { name: 'తెలుగు (Telugu)', short: 'TE', tts: 'te-IN' },
+    'bn-IN': { name: 'বাংলা (Bengali)', short: 'BN', tts: 'bn-IN' },
+    'gu-IN': { name: 'ગુજરાતી (Gujarati)', short: 'GU', tts: 'gu-IN' },
+    'mr-IN': { name: 'मराठी (Marathi)', short: 'MR', tts: 'mr-IN' },
+    'pa-IN': { name: 'ਪੰਜਾਬੀ (Punjabi)', short: 'PA', tts: 'pa-IN' },
+  };
+
+  // --- Application State -----------------------------------------------------
+  let sid = null;
+  let lastClaim = null;
+  let lastResponse = null;
+  let demoMode = false;
+  let busy = false;
+  let voiceOn = true;
+  let highContrast = false;
+  let selectedLang = 'indic-auto';
+  let currentScreen = 'welcome';
+  let langReturnScreen = 'welcome';
+  let prevReadyToSubmit = false;
+  let currentAudio = null;
+
+  // Audio recording & WebSocket state
+  let activeMicTarget = 'voice';
+  let recCtx = null;
+  let recStream = null;
+  let recProc = null;
+  let recWs = null;
+  let recWsReady = false;
+  let recWsFailed = false;
+  let recPcmChunks = [];
+  let recStopping = false;
+  let recStart = 0;
+  let recInt = null;
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) =>
+    String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  // --- Persistence -----------------------------------------------------------
+  function saveLocalState() {
+    try {
+      sessionStorage.setItem(
+        STORE_KEY,
+        JSON.stringify({
+          sid,
+          claim: lastClaim,
+          lastResponse,
+          selectedLang,
+          voiceOn,
+          highContrast,
+          currentScreen,
+        })
+      );
+    } catch (_) {}
+  }
+
+  function clearLocalState() {
+    try {
+      sessionStorage.removeItem(STORE_KEY);
+    } catch (_) {}
+  }
+
+  // --- Navigation ------------------------------------------------------------
+  const SCREEN_IDS = ['welcome', 'language', 'emergency', 'voice', 'details', 'readback', 'submitted'];
+
+  function showScreen(name) {
+    if (!SCREEN_IDS.includes(name)) name = 'welcome';
+    currentScreen = name;
+    SCREEN_IDS.forEach((s) => {
+      const el = $('screen-' + s);
+      if (el) el.hidden = s !== name;
+    });
+    window.scrollTo({ top: 0, behavior: 'instant' });
+    saveLocalState();
+  }
+
+  function openLanguagePicker(returnTo) {
+    langReturnScreen = returnTo || currentScreen || 'welcome';
+    showScreen('language');
+  }
+
+  // --- Formatting Helpers ----------------------------------------------------
+  function formatFieldValue(key, raw) {
+    if (key === 'anyone_hurt') {
+      if (raw === null || raw === undefined) return null;
+      return raw ? 'Yes — injury reported' : 'No one injured';
+    }
+    if (Array.isArray(raw)) {
+      return raw.length ? raw.join(', ') : null;
+    }
+    if (raw === null || raw === undefined || raw === '') return null;
+    return String(raw);
+  }
+
+  function spellOutValue(val) {
+    return String(val || '')
+      .split('')
+      .filter((ch) => /[a-z0-9]/i.test(ch))
+      .join(', ');
+  }
+
+  function buildReadBackText(claim) {
+    if (!claim || !claim.fields) return '';
+    const f = claim.fields;
+    const hurt = f.anyone_hurt ? 'yes' : 'no';
+    const parts = Array.isArray(f.damaged_parts) ? f.damaged_parts.join(', ') : f.damaged_parts || '';
+    return (
+      'Here is your claim. ' +
+      `Policy number: ${spellOutValue(f.policy_number || '')}. ` +
+      `Vehicle number: ${spellOutValue(f.vehicle_number || '')}. ` +
+      `Accident date: ${f.accident_date || ''}. ` +
+      `Accident time: ${f.accident_time || ''}. ` +
+      `Location: ${f.location || ''}. ` +
+      `Damaged parts: ${parts}. ` +
+      `Third party: ${f.third_party || ''}. ` +
+      `Anyone hurt: ${hurt}. ` +
+      "Say 'submit' to file this claim, or tell me what to correct."
+    );
+  }
+
+  function formatTimestamp(iso) {
+    const dt = iso ? new Date(iso) : new Date();
+    if (Number.isNaN(dt.getTime())) return new Date().toLocaleString();
+    return dt.toLocaleString(undefined, {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+  }
+
+  // --- Language UI -----------------------------------------------------------
+  function updateLanguageUI() {
+    const meta = LANG_META[selectedLang] || LANG_META['indic-auto'];
+    $('welcomeLangLabel').textContent = meta.short;
+    $('voiceLangPill').textContent = meta.short;
+    $('detailsLangPill').textContent = meta.short;
+    $('selectedLangNote').textContent = `Selected: ${meta.name} — You can switch languages anytime during your claim.`;
+
+    document.querySelectorAll('.lang-card').forEach((card) => {
+      const active = card.getAttribute('data-lang-code') === selectedLang;
+      card.setAttribute('aria-pressed', String(active));
+      card.classList.toggle('border-2', active);
+      card.classList.toggle('border-primary', active);
+      card.classList.toggle('border', !active);
+      card.classList.toggle('border-outline', !active);
+      const title = card.querySelector('.lang-title');
+      if (title) {
+        title.classList.toggle('text-primary', active);
+        title.classList.toggle('text-on-surface', !active);
+      }
+      const chk = card.querySelector('.lang-check');
+      if (chk) chk.hidden = !active;
+    });
+  }
+
+  // --- Voice UI State Machine (Screen 4 + synced mic targets) ----------------
+  function setVoiceState(state, customSub) {
+    const micBtn = $('micPrimaryBtn');
+    const micIcon = $('micIcon');
+    const micTitle = $('micStatusTitle');
+    const micSub = $('micStatusSub');
+    const waveform = $('waveformContainer');
+    const errorBanner = $('voiceErrorBanner');
+
+    const detailsMicBtn = $('detailsMicBtn');
+    const detailsMicIcon = $('detailsMicIcon');
+    const detailsMicTitle = $('detailsMicTitle');
+    const detailsWaveform = $('detailsWaveformContainer');
+
+    const readbackMicBtn = $('readbackMicBtn');
+    const readbackMicIcon = $('readbackMicIcon');
+    const readbackMicStatus = $('readbackMicStatus');
+
+    errorBanner.hidden = true;
+    waveform.hidden = true;
+    detailsWaveform.hidden = true;
+
+    micBtn.className =
+      'ptt-btn w-20 h-20 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-md transition-colors duration-state-change ease-state-change hover:bg-secondary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary';
+    detailsMicBtn.className =
+      'ptt-btn w-20 h-20 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-md hover:bg-secondary transition-colors duration-state-change ease-state-change';
+    readbackMicBtn.className =
+      'ptt-btn w-16 h-16 rounded-full bg-primary text-on-primary flex items-center justify-center shadow-md hover:bg-secondary';
+
+    if (state === 'IDLE') {
+      micIcon.textContent = 'mic';
+      micTitle.textContent = demoMode ? 'Voice disabled in demo mode' : 'Tap and hold to speak';
+      micSub.textContent = customSub || (demoMode ? 'Use the typed input below' : 'Release when finished speaking');
+      detailsMicIcon.textContent = 'mic';
+      detailsMicTitle.textContent = demoMode ? 'Type missing detail below' : 'Tap and hold to answer';
+      readbackMicIcon.textContent = 'mic';
+      readbackMicStatus.textContent = demoMode ? 'Use typed correction below' : 'Hold mic to speak correction';
+    } else if (state === 'LISTENING') {
+      micBtn.className =
+        'ptt-btn mic-listening-ring w-20 h-20 rounded-full bg-secondary text-on-secondary ring-4 ring-primary-container flex items-center justify-center shadow-md';
+      micIcon.textContent = 'mic';
+      waveform.hidden = false;
+      micTitle.textContent = 'Listening...';
+      micSub.textContent = customSub || 'Speak clearly. Release when finished.';
+
+      detailsMicBtn.className =
+        'ptt-btn mic-listening-ring w-20 h-20 rounded-full bg-secondary text-on-secondary ring-4 ring-primary-container flex items-center justify-center shadow-md';
+      detailsMicIcon.textContent = 'mic';
+      detailsWaveform.hidden = false;
+      detailsMicTitle.textContent = 'Listening... release to send';
+
+      readbackMicBtn.className =
+        'ptt-btn mic-listening-ring w-16 h-16 rounded-full bg-secondary text-on-secondary ring-4 ring-primary-container flex items-center justify-center shadow-md';
+      readbackMicIcon.textContent = 'mic';
+      readbackMicStatus.textContent = 'Listening... release when finished';
+    } else if (state === 'PROCESSING') {
+      micBtn.className =
+        'ptt-btn w-20 h-20 rounded-full bg-surface-container text-primary border-2 border-primary flex items-center justify-center';
+      micIcon.textContent = 'hourglass_top';
+      micTitle.textContent = 'Understanding your response...';
+      micSub.textContent = customSub || 'Extracting claim details';
+
+      detailsMicBtn.className =
+        'ptt-btn w-20 h-20 rounded-full bg-surface-container text-primary border-2 border-primary flex items-center justify-center';
+      detailsMicIcon.textContent = 'hourglass_top';
+      detailsMicTitle.textContent = 'Understanding your response...';
+
+      readbackMicBtn.className =
+        'ptt-btn w-16 h-16 rounded-full bg-surface-container text-primary border-2 border-primary flex items-center justify-center';
+      readbackMicIcon.textContent = 'hourglass_top';
+      readbackMicStatus.textContent = 'Applying correction...';
+    } else if (state === 'SPEAKING') {
+      micBtn.className =
+        'ptt-btn w-20 h-20 rounded-full bg-primary-container text-on-primary-container border-2 border-secondary flex items-center justify-center';
+      micIcon.textContent = 'volume_up';
+      waveform.hidden = false;
+      micTitle.textContent = 'ClaimVoice is speaking...';
+      micSub.textContent = 'Hold mic anytime to reply';
+    } else if (state === 'ERROR') {
+      micBtn.className =
+        'ptt-btn w-20 h-20 rounded-full bg-error text-on-error flex items-center justify-center shadow-md';
+      micIcon.textContent = 'mic_off';
+      errorBanner.hidden = false;
+      if (customSub) $('voiceErrorDetail').textContent = customSub;
+      micTitle.textContent = 'Tap to try again';
+      micSub.textContent = 'Hold the mic closer or type below';
+      detailsMicTitle.textContent = 'Could not hear — try again or type below';
+      readbackMicStatus.textContent = 'Could not hear — try again or type below';
+    }
+  }
+
+  function setBusy(b, label) {
+    busy = b;
+    const disableMic = b || demoMode;
+    $('micPrimaryBtn').disabled = disableMic;
+    $('detailsMicBtn').disabled = disableMic;
+    $('readbackMicBtn').disabled = disableMic;
+    $('voiceTypedSend').disabled = b;
+    $('voiceTypedInput').disabled = b;
+    $('detailsTypedSend').disabled = b;
+    $('detailsTypedInput').disabled = b;
+    $('readbackTypedSend').disabled = b;
+    $('readbackTypedInput').disabled = b;
+
+    if (b) {
+      $('voiceConnDot').className = 'inline-block w-2 h-2 rounded-full bg-warning';
+      $('voiceConnText').textContent = label || 'Processing...';
+      setVoiceState('PROCESSING', label);
+    } else {
+      $('voiceConnDot').className = 'inline-block w-2 h-2 rounded-full ' + (demoMode ? 'bg-warning' : 'bg-success');
+      $('voiceConnText').textContent = demoMode ? 'Demo mode' : 'Connected';
+    }
+  }
+
+  // --- Conversation Log ------------------------------------------------------
+  function appendLog(who, text) {
+    if (!text) return;
+    const d = document.createElement('div');
+    d.className =
+      who === 'you'
+        ? 'self-end max-w-[88%] rounded-xl rounded-br-sm bg-primary text-on-primary px-gutter-md py-gutter-sm text-body-sm'
+        : 'self-start max-w-[88%] rounded-xl rounded-bl-sm bg-surface-container-low border border-outline text-on-surface px-gutter-md py-gutter-sm text-body-sm';
+    d.innerHTML =
+      `<span class="block text-[11px] font-label uppercase tracking-wider opacity-75 mb-0.5">${who === 'you' ? 'You' : 'ClaimVoice'}</span>` +
+      esc(text);
+    $('conversationLog').appendChild(d);
+    $('conversationLog').scrollTop = $('conversationLog').scrollHeight;
+  }
+
+  // --- Field Status Badge Helper --------------------------------------------
+  function fieldStatusInfo(claim, key) {
+    const val = formatFieldValue(key, claim.fields[key]);
+    const clar = claim.clarification_needed && claim.clarification_needed[key];
+    const unconfirmed = Array.isArray(claim.unconfirmed_ids) && claim.unconfirmed_ids.includes(key);
+    if (clar) {
+      return { state: 'clarify', label: 'Repeat clearly', val: val || clar };
+    }
+    if (val === null) {
+      return { state: 'missing', label: 'Missing', val: null };
+    }
+    if ((key === 'policy_number' || key === 'vehicle_number') && unconfirmed) {
+      return { state: 'confirm', label: 'Needs confirmation', val };
+    }
+    return { state: 'captured', label: 'Captured', val };
+  }
+
+  function renderBadgeHtml(state) {
+    if (state === 'captured') {
+      return '<span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-success-container text-on-success-container shrink-0"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">check_circle</span><span class="font-label text-label-sm">Captured</span></span>';
+    }
+    if (state === 'confirm') {
+      return '<span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-warning-container text-on-warning-container shrink-0"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">help</span><span class="font-label text-label-sm">Needs confirmation</span></span>';
+    }
+    if (state === 'clarify') {
+      return '<span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-error-container text-on-error-container shrink-0"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">error</span><span class="font-label text-label-sm">Repeat clearly</span></span>';
+    }
+    return '<span class="inline-flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded-full bg-surface-container-low text-on-surface-variant border border-outline-strong shrink-0"><span class="material-symbols-outlined text-[14px]" aria-hidden="true">radio_button_unchecked</span><span class="font-label text-label-sm">Missing</span></span>';
+  }
+
+  // --- Main Render Across All Screens ----------------------------------------
+  function render(r, options) {
+    const opts = options || {};
+    lastResponse = r;
+    demoMode = Boolean(r.demo_mode);
+    const c = r.claim;
+    lastClaim = c;
+
+    $('demoBannerWelcome').hidden = !demoMode;
+    $('demoBannerVoice').hidden = !demoMode;
+    $('micPrimaryBtn').disabled = demoMode || busy;
+    $('detailsMicBtn').disabled = demoMode || busy;
+    $('readbackMicBtn').disabled = demoMode || busy;
+
+    $('voiceConnDot').className = 'inline-block w-2 h-2 rounded-full ' + (demoMode ? 'bg-warning' : 'bg-success');
+    $('voiceConnText').textContent = demoMode ? 'Demo mode' : 'Connected';
+
+    if (!opts.skipLog) {
+      if (r.transcript) appendLog('you', r.transcript);
+      if (r.agent_text) appendLog('agent', r.agent_text);
+    }
+
+    // Count captured fields
+    let filled = 0;
+    FIELD_ORDER.forEach((k) => {
+      if (formatFieldValue(k, c.fields[k]) !== null) filled += 1;
+    });
+    const pct = Math.round((filled / FIELD_ORDER.length) * 100);
+    const missing = Array.isArray(c.missing) ? c.missing : [];
+    const unconfirmed = Array.isArray(c.unconfirmed_ids) ? c.unconfirmed_ids : [];
+    const clarKeys = Object.keys(c.clarification_needed || {});
+
+    // Screen 4: Progress, prompt, transcript, preview
+    const nextFieldKey = clarKeys[0] || missing[0] || unconfirmed[0] || null;
+    const stepText = c.completed
+      ? 'Claim submitted'
+      : nextFieldKey
+      ? `Step ${Math.min(filled + 1, 8)} of 8 – ${FIELD_LABELS[nextFieldKey]}`
+      : 'All 8 details captured – Ready to submit';
+    $('voiceStepLabel').textContent = stepText;
+    $('voiceProgressPct').textContent = `${pct}%`;
+    $('voiceProgressBar').style.width = `${pct}%`;
+    $('voiceCapturedCount').textContent = `(${filled} of ${FIELD_ORDER.length} captured)`;
+
+    $('agentQuestionText').textContent = r.agent_text || '';
+    $('detailsFollowUpText').textContent = r.agent_text || '';
+
+    if (r.transcript) {
+      $('liveTranscriptText').innerHTML = `You said: "<span class="font-mono tabular-nums">${esc(r.transcript)}</span>"`;
+      $('transcriptLangBadge').textContent = r.detected_language_code
+        ? `Heard in ${r.detected_language_code}`
+        : 'Captured';
+    } else if (Array.isArray(r.notes) && r.notes.includes('stt_empty')) {
+      $('transcriptLangBadge').textContent = 'Unclear audio';
+      setVoiceState('ERROR', 'Roadside traffic noise made it hard to hear. Hold the mic closer and try again.');
+    }
+
+    // Captured Context Pill on Screen 4
+    if (c.fields.policy_number || c.fields.vehicle_number) {
+      const parts = [];
+      if (c.fields.policy_number) parts.push(`Policy: ${c.fields.policy_number}`);
+      if (c.fields.vehicle_number) parts.push(`Vehicle: ${c.fields.vehicle_number}`);
+      $('capturedContextText').textContent = parts.join(' · ');
+      $('capturedContextPill').hidden = false;
+    } else {
+      $('capturedContextPill').hidden = true;
+    }
+
+    // Screen 4 compact preview (key IDs + next missing)
+    const previewKeys = ['policy_number', 'vehicle_number', missing[0] || 'location'].filter(
+      (v, idx, arr) => v && arr.indexOf(v) === idx
+    );
+    $('voiceDetailsPreview').innerHTML = previewKeys
+      .map((k) => {
+        const info = fieldStatusInfo(c, k);
+        const isMono = k === 'policy_number' || k === 'vehicle_number';
+        return (
+          '<div class="flex items-center justify-between gap-gutter-md py-gutter-xs border-b border-outline last:border-b-0">' +
+          '<div class="min-w-0">' +
+          `<span class="block font-label text-label-sm text-on-surface-variant">${esc(FIELD_LABELS[k])}</span>` +
+          `<span class="${isMono ? 'font-mono text-mono-md tabular-nums' : 'font-body text-body-sm'} ${info.val ? 'text-on-surface' : 'text-on-surface-variant'}">${esc(info.val || 'Not yet captured')}</span>` +
+          '</div>' +
+          renderBadgeHtml(info.state) +
+          '</div>'
+        );
+      })
+      .join('');
+
+    // Screen 4 next button label
+    if (r.ready_to_submit || (missing.length === 0 && !c.paused_for_injury)) {
+      $('voiceNextStepLabel').textContent = 'Review & confirm report';
+    } else {
+      $('voiceNextStepLabel').textContent = `View all 8 claim fields (${filled}/8)`;
+    }
+
+    // Screen 5: All 8 fields
+    const remainingCount = missing.length + unconfirmed.length + clarKeys.length;
+    $('detailsRemainingBadge').textContent =
+      remainingCount === 0 ? 'Ready for review' : `${remainingCount} item${remainingCount === 1 ? '' : 's'} left`;
+    $('detailsSummaryCount').textContent = `(${filled}/8 captured)`;
+
+    $('summaryBody').innerHTML = FIELD_ORDER.map((k) => {
+      const info = fieldStatusInfo(c, k);
+      const isMono = k === 'policy_number' || k === 'vehicle_number';
+      const isHighlightMissing = info.state === 'missing' && missing[0] === k;
+      const rowBg = isHighlightMissing ? ' bg-error-container/30 -mx-gutter-lg px-gutter-lg' : '';
+      const displayVal = info.val || MISSING_HINTS[k];
+      return (
+        `<div class="py-gutter-md flex items-center justify-between gap-gutter-md${rowBg}">` +
+        '<div class="min-w-0">' +
+        `<span class="block font-label text-label-sm text-on-surface-variant">${esc(FIELD_LABELS[k])}</span>` +
+        `<span class="${isMono && info.val ? 'font-mono text-mono-md tabular-nums' : 'font-body text-body-md'} ${info.val ? 'text-on-surface' : 'text-on-surface-variant'} break-words">${esc(displayVal)}</span>` +
+        '</div>' +
+        '<div class="flex items-center gap-gutter-xs shrink-0">' +
+        (info.state === 'confirm' && missing.length === 0
+          ? `<button type="button" data-quick-confirm="${k}" class="min-h-[32px] px-gutter-md rounded-full bg-primary text-on-primary font-label text-label-sm hover:bg-secondary">Confirm</button>`
+          : '') +
+        renderBadgeHtml(info.state) +
+        '</div>' +
+        '</div>'
+      );
+    }).join('');
+
+    // Bind quick-confirm buttons on Screen 5
+    $('summaryBody')
+      .querySelectorAll('[data-quick-confirm]')
+      .forEach((btn) => {
+        btn.addEventListener('click', () => sendText('yes, correct'));
+      });
+
+    // Screen 6: Read-back & Correction
+    $('readbackFieldsList').innerHTML = FIELD_ORDER.map((k) => {
+      const info = fieldStatusInfo(c, k);
+      const isMono = k === 'policy_number' || k === 'vehicle_number';
+      const needsAttn = info.state === 'confirm' || info.state === 'clarify';
+      const rowCls = needsAttn
+        ? 'py-gutter-md flex items-center justify-between gap-gutter-md bg-warning-container/40 -mx-gutter-lg px-gutter-lg'
+        : 'py-gutter-md flex items-center justify-between gap-gutter-md';
+      return (
+        `<div class="${rowCls}">` +
+        '<div class="flex items-center gap-gutter-xs shrink-0">' +
+        `<span class="font-label text-label-md text-on-surface-variant">${esc(FIELD_LABELS[k])}</span>` +
+        (info.state === 'confirm'
+          ? '<span class="px-gutter-sm py-0.5 rounded-full bg-warning-container text-on-warning-container text-label-sm font-label">Confirming</span>'
+          : info.state === 'clarify'
+          ? '<span class="px-gutter-sm py-0.5 rounded-full bg-error-container text-on-error-container text-label-sm font-label">Unclear</span>'
+          : '') +
+        '</div>' +
+        `<span class="${isMono && info.val ? 'font-mono text-mono-md tabular-nums' : 'font-body text-body-md'} ${info.val ? 'text-on-surface' : 'text-muted-grey'} text-right break-words">${esc(info.val || '—')}</span>` +
+        '</div>'
+      );
+    }).join('');
+
+    // Screen 6 Interactive ID Confirmation / Clarification Callout
+    if (clarKeys.length > 0 && !c.completed) {
+      const ck = clarKeys[0];
+      $('correctionCallout').hidden = false;
+      $('correctionTitle').textContent = `Clarification needed for ${FIELD_LABELS[ck].toLowerCase()}`;
+      $('correctionDetail').textContent = `Heard "${c.clarification_needed[ck]}". Please repeat it slowly character by character.`;
+      $('confirmCorrectionBtn').hidden = true;
+    } else if (unconfirmed.length > 0 && missing.length === 0 && !c.completed) {
+      const uk = unconfirmed[0];
+      $('correctionCallout').hidden = false;
+      $('correctionTitle').textContent = `Confirm ${FIELD_LABELS[uk].toLowerCase()}: ${spellOutValue(c.fields[uk])}`;
+      $('correctionDetail').textContent = `Tap confirm if "${c.fields[uk]}" is accurate, or speak/type a correction.`;
+      $('confirmCorrectionBtn').hidden = false;
+    } else {
+      $('correctionCallout').hidden = true;
+    }
+
+    // Screen 6 Submission buttons state
+    $('confirmClaimBtn').hidden = Boolean(c.completed);
+    $('makeCorrectionFooterBtn').hidden = Boolean(c.completed);
+    $('backToReceiptBtn').hidden = !Boolean(c.completed);
+    if (r.ready_to_submit) {
+      $('confirmClaimBtnLabel').textContent = 'Confirm my claim';
+      $('confirmClaimBtn').disabled = false;
+    } else if (missing.length > 0) {
+      $('confirmClaimBtnLabel').textContent = `Complete ${missing.length} missing detail${missing.length === 1 ? '' : 's'} first`;
+      $('confirmClaimBtn').disabled = false;
+    } else if (unconfirmed.length > 0 || clarKeys.length > 0) {
+      $('confirmClaimBtnLabel').textContent = 'Confirm highlighted ID above first';
+      $('confirmClaimBtn').disabled = false;
+    }
+
+    // Screen 7: Submitted Receipt
+    if (c.completed && c.reference) {
+      $('submittedRef').textContent = c.reference;
+      $('submittedTime').textContent = formatTimestamp(c.storage_info && c.storage_info.created_at);
+      $('submittedVehicle').textContent = c.fields.vehicle_number || '—';
+      $('submittedStorage').textContent =
+        c.storage_info && c.storage_info.persisted
+          ? `Saved durably (${c.storage_info.backend})`
+          : 'Recorded in session';
+    }
+
+    // Automatic Safety & Flow Routing
+    if (c.paused_for_injury && !c.completed) {
+      $('safetyCheckView').hidden = true;
+      $('emergencyView').hidden = false;
+      $('emergencyBodyText').textContent =
+        r.agent_text ||
+        'I have paused your claim. Please call 112 first and make sure everyone gets medical help.';
+      showScreen('emergency');
+    } else if (c.completed && c.reference && !opts.stayOnReadback) {
+      showScreen('submitted');
+    } else if (!prevReadyToSubmit && r.ready_to_submit && (currentScreen === 'voice' || currentScreen === 'details')) {
+      // Smoothly advance to Screen 6 once all 8 fields + IDs are confirmed
+      showScreen('readback');
+    }
+    prevReadyToSubmit = Boolean(r.ready_to_submit);
+
+    if (!busy && !(Array.isArray(r.notes) && r.notes.includes('stt_empty'))) {
+      setVoiceState('IDLE');
+    }
+
+    saveLocalState();
+    if (!opts.skipSpeak && r.agent_text) {
+      speak(r.agent_text);
+    }
+  }
+
+  // --- TTS Playback (/api/tts) ----------------------------------------------
+  async function speak(text) {
+    if (demoMode || !voiceOn || !text) return;
+    try {
+      if (currentAudio) {
+        currentAudio.pause();
+        currentAudio = null;
+      }
+      const meta = LANG_META[selectedLang] || LANG_META['indic-auto'];
+      const res = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, language: meta.tts }),
+      });
+      if (!res.ok) return;
+      const url = URL.createObjectURL(await res.blob());
+      const audio = new Audio(url);
+      currentAudio = audio;
+      setVoiceState('SPEAKING');
+      audio.onended = () => {
+        URL.revokeObjectURL(url);
+        if (currentAudio === audio) currentAudio = null;
+        if (!busy) setVoiceState('IDLE');
+      };
+      audio.onerror = () => {
+        URL.revokeObjectURL(url);
+        if (!busy) setVoiceState('IDLE');
+      };
+      await audio.play().catch(() => {
+        if (!busy) setVoiceState('IDLE');
+      });
+    } catch (_) {
+      if (!busy) setVoiceState('IDLE');
+    }
+  }
+
+  // --- REST Helpers ----------------------------------------------------------
+  async function postJSON(url, body) {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error((await res.text()).slice(0, 300));
+    return res.json();
+  }
+
+  async function ensureSession() {
+    if (sid && lastClaim) return;
+    const r = await postJSON('/api/session', {});
+    sid = r.session_id;
+    render(r, { skipSpeak: true });
+  }
+
+  async function sendText(text, opts) {
+    const t = (text || '').trim();
+    if (!t || busy) return;
+    await ensureSession();
+    setBusy(true, 'Understanding...');
+    try {
+      const r = await postJSON('/api/turn/text', {
+        session_id: sid,
+        text: t,
+        language: selectedLang,
+        claim_state: lastClaim || {},
+      });
+      render(r, opts);
+    } catch (_) {
+      setVoiceState('ERROR', "Sorry, that didn't go through. Please try again.");
+    } finally {
+      setBusy(false);
+      if (!busy && currentScreen !== 'emergency') {
+        // Keep IDLE unless error state was explicitly set
+      }
+    }
+  }
+
+  // --- Audio Helpers: 16 kHz mono Int16 PCM + WAV fallback -------------------
+  function downsampleTo16kInt16(float32, inRate) {
+    if (inRate === 16000) {
+      const out = new Int16Array(float32.length);
+      for (let i = 0; i < float32.length; i++) {
+        const s = Math.max(-1, Math.min(1, float32[i]));
+        out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+      }
+      return out;
+    }
+    const ratio = inRate / 16000;
+    const newLen = Math.round(float32.length / ratio);
+    const out = new Int16Array(newLen);
+    for (let i = 0; i < newLen; i++) {
+      const idx = i * ratio;
+      const lo = Math.floor(idx);
+      const hi = Math.min(lo + 1, float32.length - 1);
+      const frac = idx - lo;
+      const sample = float32[lo] * (1 - frac) + float32[hi] * frac;
+      const s = Math.max(-1, Math.min(1, sample));
+      out[i] = s < 0 ? s * 0x8000 : s * 0x7fff;
+    }
+    return out;
+  }
+
+  function encodeWav16(pcmChunks, sampleRate) {
+    let total = 0;
+    for (const c of pcmChunks) total += c.length;
+    const buf = new ArrayBuffer(44 + total * 2);
+    const view = new DataView(buf);
+    const ws = (o, s) => {
+      for (let i = 0; i < s.length; i++) view.setUint8(o + i, s.charCodeAt(i));
+    };
+    ws(0, 'RIFF');
+    view.setUint32(4, 36 + total * 2, true);
+    ws(8, 'WAVE');
+    ws(12, 'fmt ');
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, sampleRate, true);
+    view.setUint32(28, sampleRate * 2, true);
+    view.setUint16(32, 2, true);
+    view.setUint16(34, 16, true);
+    ws(36, 'data');
+    view.setUint32(40, total * 2, true);
+    let off = 44;
+    for (const c of pcmChunks) {
+      for (let i = 0; i < c.length; i++, off += 2) view.setInt16(off, c[i], true);
+    }
+    return new Blob([buf], { type: 'audio/wav' });
+  }
+
+  async function uploadWavFallback(pcmChunks) {
+    await ensureSession();
+    const blob = encodeWav16(pcmChunks, 16000);
+    const fd = new FormData();
+    fd.append('session_id', sid);
+    fd.append('language', selectedLang);
+    fd.append('claim_state', JSON.stringify(lastClaim || {}));
+    fd.append('audio', blob, 'audio.wav');
+    const res = await fetch('/api/turn/audio', { method: 'POST', body: fd });
+    if (!res.ok) throw new Error((await res.text()).slice(0, 300));
+    return res.json();
+  }
+
+  function cleanupMic() {
+    clearInterval(recInt);
+    $('recTimer').hidden = true;
+    $('detailsRecTimer').hidden = true;
+    if (recProc) {
+      try {
+        recProc.disconnect();
+      } catch (_) {}
+      recProc = null;
+    }
+    if (recCtx) {
+      try {
+        recCtx.close();
+      } catch (_) {}
+      recCtx = null;
+    }
+    if (recStream) {
+      recStream.getTracks().forEach((t) => t.stop());
+      recStream = null;
+    }
+  }
+
+  // --- Push-to-Talk Recording (WebSocket /api/stt/stream + REST Fallback) ----
+  async function startRec(e, targetName) {
+    e.preventDefault();
+    if (demoMode || busy || recStream) return;
+    await ensureSession();
+    activeMicTarget = targetName || 'voice';
+    if (currentAudio) {
+      currentAudio.pause();
+      currentAudio = null;
+    }
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch (_) {}
+
+    recPcmChunks = [];
+    recWs = null;
+    recWsReady = false;
+    recWsFailed = false;
+    recStopping = false;
+
+    try {
+      recStream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
+      });
+      const AC = window.AudioContext || window.webkitAudioContext;
+      recCtx = new AC({ sampleRate: 16000 });
+      if (recCtx.state === 'suspended') await recCtx.resume();
+      const src = recCtx.createMediaStreamSource(recStream);
+      recProc = recCtx.createScriptProcessor(4096, 1, 1);
+      const silentGain = recCtx.createGain();
+      silentGain.gain.value = 0;
+      src.connect(recProc);
+      recProc.connect(silentGain);
+      silentGain.connect(recCtx.destination);
+
+      const proto = location.protocol === 'https:' ? 'wss://' : 'ws://';
+      const wsUrl =
+        `${proto}${location.host}/api/stt/stream?session_id=${encodeURIComponent(sid)}` +
+        `&language=${encodeURIComponent(selectedLang)}&sample_rate=16000`;
+
+      try {
+        recWs = new WebSocket(wsUrl);
+        recWs.binaryType = 'arraybuffer';
+        recWs.onopen = () => {
+          try {
+            recWs.send(JSON.stringify({ type: 'init', claim_state: lastClaim || {} }));
+          } catch (_) {}
+        };
+        recWs.onmessage = (ev) => {
+          let msg = null;
+          try {
+            msg = JSON.parse(ev.data);
+          } catch (_) {
+            return;
+          }
+          if (msg.type === 'connected') {
+            recWsReady = true;
+            for (const c of recPcmChunks) {
+              try {
+                recWs.send(c.buffer);
+              } catch (_) {}
+            }
+          } else if (msg.type === 'transcript') {
+            $('liveTranscriptText').textContent = `Listening: "${msg.text}"`;
+            $('transcriptLangBadge').textContent = msg.detected_language_code || 'Live';
+          } else if (msg.type === 'turn_result') {
+            try {
+              recWs.close();
+            } catch (_) {}
+            recWs = null;
+            setBusy(false);
+            render(msg);
+          } else if (msg.type === 'error') {
+            recWsFailed = true;
+            if (recStopping) {
+              (async () => {
+                try {
+                  const res = await uploadWavFallback(recPcmChunks);
+                  setBusy(false);
+                  render(res);
+                } catch (err) {
+                  setBusy(false);
+                  setVoiceState('ERROR', 'Voice connection failed — please try again or type below.');
+                }
+              })();
+            }
+          }
+        };
+        recWs.onerror = () => {
+          recWsFailed = true;
+        };
+        recWs.onclose = () => {
+          if (!recWsReady) recWsFailed = true;
+        };
+      } catch (_) {
+        recWsFailed = true;
+      }
+
+      recProc.onaudioprocess = (ev) => {
+        if (recStopping) return;
+        const pcm = downsampleTo16kInt16(ev.inputBuffer.getChannelData(0), recCtx.sampleRate);
+        recPcmChunks.push(pcm);
+        if (recWs && recWs.readyState === 1 && recWsReady) {
+          try {
+            recWs.send(pcm.buffer);
+          } catch (_) {
+            recWsFailed = true;
+          }
+        }
+      };
+
+      recStart = Date.now();
+      $('recTimer').hidden = false;
+      $('recTimer').textContent = '● 0:00';
+      if (activeMicTarget === 'details') {
+        $('detailsRecTimer').hidden = false;
+        $('detailsRecTimer').textContent = '● 0:00';
+      }
+      recInt = setInterval(() => {
+        const s = Math.floor((Date.now() - recStart) / 1000);
+        const txt = `● ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+        $('recTimer').textContent = txt;
+        $('detailsRecTimer').textContent = txt;
+      }, 250);
+
+      setVoiceState('LISTENING');
+      $('voiceConnDot').className = 'inline-block w-2 h-2 rounded-full bg-secondary';
+      $('voiceConnText').textContent = 'Streaming live...';
+    } catch (_) {
+      cleanupMic();
+      setVoiceState('ERROR', 'Microphone is blocked or unavailable. Allow mic access, or type below.');
+    }
+  }
+
+  async function stopRec(e) {
+    e.preventDefault();
+    if (!recStream || recStopping) return;
+    recStopping = true;
+    const chunksCopy = recPcmChunks.slice();
+    const ws = recWs;
+    const wsUsable = ws && ws.readyState === 1 && recWsReady && !recWsFailed;
+    cleanupMic();
+
+    let totalSamples = 0;
+    for (const c of chunksCopy) totalSamples += c.length;
+    if (totalSamples < 3200) {
+      if (ws) {
+        try {
+          ws.close();
+        } catch (_) {}
+      }
+      setVoiceState('IDLE', 'Too short — hold the button, speak, then release.');
+      return;
+    }
+
+    setBusy(true, 'Finishing transcription...');
+
+    if (wsUsable) {
+      try {
+        ws.send(JSON.stringify({ type: 'stop', claim_state: lastClaim || {} }));
+        setTimeout(async () => {
+          if (busy && recWs === ws) {
+            recWs = null;
+            try {
+              ws.close();
+            } catch (_) {}
+            try {
+              const res = await uploadWavFallback(chunksCopy);
+              setBusy(false);
+              render(res);
+            } catch (_) {
+              setBusy(false);
+              setVoiceState('ERROR', "Sorry, I couldn't process that. Please try again or type below.");
+            }
+          }
+        }, 12000);
+        return;
+      } catch (_) {}
+    }
+
+    if (ws) {
+      try {
+        ws.close();
+      } catch (_) {}
+    }
+    try {
+      const res = await uploadWavFallback(chunksCopy);
+      setBusy(false);
+      render(res);
+    } catch (_) {
+      setBusy(false);
+      setVoiceState('ERROR', "Sorry, I couldn't process that. Please try again or type below.");
+    }
+  }
+
+  function bindPushToTalk(btnId, targetName) {
+    const btn = $(btnId);
+    if (!btn) return;
+    btn.addEventListener('pointerdown', (e) => startRec(e, targetName));
+    btn.addEventListener('pointerup', stopRec);
+    btn.addEventListener('pointercancel', stopRec);
+  }
+
+  // --- Wire UI Event Listeners -----------------------------------------------
+  // Screen 1: Welcome
+  $('startClaimBtn').addEventListener('click', async () => {
+    await ensureSession();
+    showScreen('language');
+  });
+  $('welcomeLangBtn').addEventListener('click', () => openLanguagePicker('welcome'));
+  $('howItWorksBtn').addEventListener('click', () => {
+    $('howItWorksPanel').hidden = !$('howItWorksPanel').hidden;
+  });
+  $('closeHowItWorks').addEventListener('click', () => {
+    $('howItWorksPanel').hidden = true;
+  });
+  $('resumeExistingBtn').addEventListener('click', () => {
+    if (lastClaim && lastClaim.completed) showScreen('submitted');
+    else if (lastClaim && lastClaim.paused_for_injury) showScreen('emergency');
+    else showScreen('voice');
+  });
+  $('discardExistingBtn').addEventListener('click', async () => {
+    clearLocalState();
+    sid = null;
+    lastClaim = null;
+    prevReadyToSubmit = false;
+    $('conversationLog').innerHTML = '';
+    $('resumeCard').hidden = true;
+    await ensureSession();
+    showScreen('language');
+  });
+
+  // Screen 2: Language Selection
+  document.querySelectorAll('.lang-card').forEach((card) => {
+    card.addEventListener('click', () => {
+      selectedLang = card.getAttribute('data-lang-code') || 'indic-auto';
+      updateLanguageUI();
+      saveLocalState();
+    });
+  });
+  $('langBackBtn').addEventListener('click', () => {
+    showScreen(langReturnScreen || 'welcome');
+  });
+  $('langContinueBtn').addEventListener('click', async () => {
+    await ensureSession();
+    if (langReturnScreen === 'voice' || langReturnScreen === 'details') {
+      showScreen(langReturnScreen);
+    } else {
+      $('safetyCheckView').hidden = false;
+      $('emergencyView').hidden = true;
+      showScreen('emergency');
+    }
+  });
+
+  // Screen 3: Emergency & Safety Check
+  $('emergencyBackBtn').addEventListener('click', () => {
+    if (lastClaim && lastClaim.paused_for_injury) {
+      $('safetyCheckView').hidden = true;
+      $('emergencyView').hidden = false;
+      return;
+    }
+    showScreen('language');
+  });
+  $('injuredBtn').addEventListener('click', () => {
+    $('safetyCheckView').hidden = true;
+    $('emergencyView').hidden = false;
+  });
+  $('backToSafetyBtn').addEventListener('click', async () => {
+    if (lastClaim && lastClaim.paused_for_injury) {
+      await sendText('continue', { skipSpeak: true });
+    }
+    $('emergencyView').hidden = true;
+    $('safetyCheckView').hidden = false;
+  });
+  $('resumeAfterInjuryBtn').addEventListener('click', async () => {
+    if (lastClaim && lastClaim.paused_for_injury) {
+      await sendText('continue');
+    }
+    $('emergencyView').hidden = true;
+    $('safetyCheckView').hidden = false;
+    showScreen('voice');
+  });
+  $('safeContinueBtn').addEventListener('click', async () => {
+    await ensureSession();
+    if (lastClaim && lastClaim.fields && lastClaim.fields.anyone_hurt === null) {
+      await sendText('No one is hurt');
+    }
+    if (!lastClaim || !lastClaim.paused_for_injury) {
+      showScreen('voice');
+    }
+  });
+
+  // Screen 4: Voice Claim
+  $('voiceHomeBtn').addEventListener('click', () => showScreen('welcome'));
+  $('voiceLangBtn').addEventListener('click', () => openLanguagePicker('voice'));
+  $('toggleDetailsBtn').addEventListener('click', () => {
+    const expanded = $('toggleDetailsBtn').getAttribute('aria-expanded') === 'true';
+    $('toggleDetailsBtn').setAttribute('aria-expanded', String(!expanded));
+    $('claimDetailsPanel').hidden = expanded;
+    $('detailsChevron').textContent = expanded ? 'expand_more' : 'expand_less';
+  });
+  $('viewAllFieldsBtn').addEventListener('click', () => showScreen('details'));
+  $('correctByVoiceBtn').addEventListener('click', () => {
+    $('readbackInputDrawer').hidden = false;
+    showScreen('readback');
+  });
+  $('repeatSpeechBtn').addEventListener('click', () => {
+    if (lastResponse && lastResponse.agent_text) speak(lastResponse.agent_text);
+  });
+  $('replayPromptBtn').addEventListener('click', () => {
+    if (lastResponse && lastResponse.agent_text) speak(lastResponse.agent_text);
+  });
+  $('retryMicBtn').addEventListener('click', () => setVoiceState('IDLE'));
+  $('voiceTypedSend').addEventListener('click', () => {
+    const v = $('voiceTypedInput').value;
+    $('voiceTypedInput').value = '';
+    sendText(v);
+  });
+  $('voiceTypedInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') $('voiceTypedSend').click();
+  });
+  $('voiceNextStepBtn').addEventListener('click', () => {
+    const missing = (lastClaim && lastClaim.missing) || [];
+    if (missing.length === 0) showScreen('readback');
+    else showScreen('details');
+  });
+
+  // Screen 5: Claim Details & Follow-up
+  $('detailsBackBtn').addEventListener('click', () => showScreen('voice'));
+  $('detailsLangBtn').addEventListener('click', () => openLanguagePicker('details'));
+  $('toggleSummaryBtn').addEventListener('click', () => {
+    const expanded = $('toggleSummaryBtn').getAttribute('aria-expanded') === 'true';
+    $('toggleSummaryBtn').setAttribute('aria-expanded', String(!expanded));
+    $('summaryBody').hidden = expanded;
+    $('summaryChevron').textContent = expanded ? 'expand_more' : 'expand_less';
+  });
+  $('detailsTypedSend').addEventListener('click', () => {
+    const v = $('detailsTypedInput').value;
+    $('detailsTypedInput').value = '';
+    sendText(v);
+  });
+  $('detailsTypedInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') $('detailsTypedSend').click();
+  });
+  $('toReviewBtn').addEventListener('click', () => showScreen('readback'));
+
+  // Screen 6: Read-back & Correction
+  $('readbackBackBtn').addEventListener('click', () => {
+    if (lastClaim && lastClaim.completed) showScreen('submitted');
+    else showScreen('details');
+  });
+  $('playSummaryBtn').addEventListener('click', () => {
+    const text = buildReadBackText(lastClaim) || (lastResponse && lastResponse.agent_text) || '';
+    $('playbackStatus').textContent = demoMode ? 'Demo mode — text summary shown below' : 'Reading claim summary aloud...';
+    speak(text);
+  });
+  $('repeatSummaryBtn').addEventListener('click', () => {
+    const text = buildReadBackText(lastClaim) || (lastResponse && lastResponse.agent_text) || '';
+    $('playbackStatus').textContent = demoMode ? 'Demo mode — text summary shown below' : 'Replaying summary from the beginning...';
+    speak(text);
+  });
+  $('speakCorrectionBtn').addEventListener('click', () => {
+    $('readbackInputDrawer').hidden = false;
+    $('readbackInputDrawer').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  $('makeCorrectionFooterBtn').addEventListener('click', () => {
+    $('readbackInputDrawer').hidden = false;
+    $('readbackInputDrawer').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  $('speakCorrectionCalloutBtn').addEventListener('click', () => {
+    $('readbackInputDrawer').hidden = false;
+    $('readbackInputDrawer').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  $('confirmCorrectionBtn').addEventListener('click', () => {
+    sendText('yes, correct');
+  });
+  $('readbackTypedSend').addEventListener('click', () => {
+    const v = $('readbackTypedInput').value;
+    $('readbackTypedInput').value = '';
+    sendText(v);
+  });
+  $('readbackTypedInput').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') $('readbackTypedSend').click();
+  });
+  $('confirmClaimBtn').addEventListener('click', () => {
+    if (!lastClaim) return;
+    if (lastResponse && lastResponse.ready_to_submit) {
+      sendText('submit');
+    } else if (lastClaim.missing && lastClaim.missing.length > 0) {
+      showScreen('details');
+    } else if (lastClaim.unconfirmed_ids && lastClaim.unconfirmed_ids.length > 0) {
+      $('correctionCallout').hidden = false;
+      $('correctionCallout').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } else {
+      $('readbackInputDrawer').hidden = false;
+    }
+  });
+  $('backToReceiptBtn').addEventListener('click', () => showScreen('submitted'));
+
+  // Screen 7: Claim Submitted
+  $('viewSummaryBtn').addEventListener('click', () => {
+    render(lastResponse || { demo_mode: demoMode, claim: lastClaim, agent_text: '' }, {
+      skipLog: true,
+      skipSpeak: true,
+      stayOnReadback: true,
+    });
+    showScreen('readback');
+  });
+  $('backHomeBtn').addEventListener('click', () => {
+    clearLocalState();
+    location.reload();
+  });
+
+  // Settings Modal (shared across Screen 1 & Screen 4)
+  function openSettings() {
+    $('autoTtsToggle').checked = voiceOn;
+    $('highContrastToggle').checked = highContrast;
+    $('settingsModal').hidden = false;
+  }
+  $('settingsBtn').addEventListener('click', openSettings);
+  $('voiceSettingsBtn').addEventListener('click', openSettings);
+  $('closeSettingsBtn').addEventListener('click', () => {
+    $('settingsModal').hidden = true;
+  });
+  $('saveSettingsBtn').addEventListener('click', () => {
+    voiceOn = $('autoTtsToggle').checked;
+    highContrast = $('highContrastToggle').checked;
+    document.body.classList.toggle('high-contrast', highContrast);
+    if (!voiceOn && currentAudio) {
+      currentAudio.pause();
+      currentAudio = null;
+    }
+    $('settingsModal').hidden = true;
+    saveLocalState();
+  });
+
+  // Bind Push-to-Talk buttons across Screens 4, 5, 6
+  bindPushToTalk('micPrimaryBtn', 'voice');
+  bindPushToTalk('detailsMicBtn', 'details');
+  bindPushToTalk('readbackMicBtn', 'readback');
+
+  // --- Initialization --------------------------------------------------------
+  (async function init() {
+    updateLanguageUI();
+    try {
+      const h = await fetch('/api/health').then((res) => res.json());
+      demoMode = Boolean(h.demo_mode);
+      $('demoBannerWelcome').hidden = !demoMode;
+      $('demoBannerVoice').hidden = !demoMode;
+
+      let saved = null;
+      try {
+        saved = JSON.parse(sessionStorage.getItem(STORE_KEY) || 'null');
+      } catch (_) {}
+
+      if (saved && saved.sid && saved.claim) {
+        sid = saved.sid;
+        selectedLang = saved.selectedLang || 'indic-auto';
+        voiceOn = saved.voiceOn !== undefined ? Boolean(saved.voiceOn) : true;
+        highContrast = Boolean(saved.highContrast);
+        document.body.classList.toggle('high-contrast', highContrast);
+        updateLanguageUI();
+
+        const c = saved.claim;
+        const ready =
+          !c.missing?.length &&
+          !c.unconfirmed_ids?.length &&
+          !Object.keys(c.clarification_needed || {}).length &&
+          !c.paused_for_injury &&
+          !c.completed;
+        prevReadyToSubmit = ready;
+
+        const restoredResp = {
+          demo_mode: demoMode,
+          agent_text:
+            (saved.lastResponse && saved.lastResponse.agent_text) ||
+            'Welcome back — continuing your claim.',
+          ready_to_submit: ready,
+          claim: c,
+        };
+        render(restoredResp, { skipLog: true, skipSpeak: true });
+        if (Array.isArray(c.transcript_log)) {
+          c.transcript_log.forEach((t) => appendLog('you', t));
+        }
+
+        const filledCount = FIELD_ORDER.filter((k) => formatFieldValue(k, c.fields[k]) !== null).length;
+        if (filledCount > 0 && !c.completed) {
+          $('resumeCard').hidden = false;
+          $('resumeSummaryText').textContent = `${filledCount} of 8 claim details captured so far.`;
+        }
+
+        if (c.completed && c.reference) {
+          showScreen('submitted');
+        } else if (c.paused_for_injury) {
+          showScreen('emergency');
+        } else if (saved.currentScreen && SCREEN_IDS.includes(saved.currentScreen) && saved.currentScreen !== 'welcome') {
+          showScreen(saved.currentScreen);
+        } else {
+          showScreen('welcome');
+        }
+        return;
+      }
+
+      // Fresh session: initialize backend session cleanly in background
+      const r = await postJSON('/api/session', {});
+      sid = r.session_id;
+      render(r, { skipSpeak: true });
+      showScreen('welcome');
+    } catch (_) {
+      $('agentQuestionText').textContent = 'Could not reach the server. Please refresh.';
+      $('voiceConnDot').className = 'inline-block w-2 h-2 rounded-full bg-error';
+      $('voiceConnText').textContent = 'Offline';
+    }
+  })();
+})();
