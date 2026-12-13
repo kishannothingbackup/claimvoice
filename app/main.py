@@ -796,7 +796,20 @@ def index():
 @app.api_route("/robots.txt", methods=["GET", "HEAD"])
 def robots():
     return Response(
-        "User-agent: *\nAllow: /\nDisallow: /api/\n", media_type="text/plain"
+        "User-agent: *\nAllow: /\nDisallow: /api/\n"
+        "Sitemap: https://claimvoice-backup20.vercel.app/sitemap.xml\n", media_type="text/plain"
+    )
+
+
+@app.api_route("/sitemap.xml", methods=["GET", "HEAD"])
+def sitemap():
+    return Response(
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        "  <url><loc>https://claimvoice-backup20.vercel.app/</loc></url>\n"
+        "  <url><loc>https://claimvoice-backup20.vercel.app/privacy</loc></url>\n"
+        "</urlset>\n",
+        media_type="application/xml",
     )
 
 
