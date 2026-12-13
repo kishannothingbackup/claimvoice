@@ -1144,45 +1144,173 @@ PART_WORDS = ["mudguard", "bumper", "headlight", "taillight", "tail light",
               "boot", "alloy", "suspension"]
 YES_RE = re.compile(r"^\s*(yes|yeah|yep|haan|ha|ji haan|correct)\b|हाँ", re.I)
 NO_RE = re.compile(r"^\s*(no|nope|nahi|nahin|not really)\b|नहीं", re.I)
-DAY_WORDS = (r"today|yesterday|tomorrow|aaj|kal|monday|tuesday|wednesday|"
-             r"thursday|friday|saturday|sunday")
+# Spoken-time vocabulary. STT renders "am" as aam / aa m / eh em and "pm" as
+# pee em; hours/minutes arrive as words ("ten thirty") far more often than
+# digits, so the parser must speak that language or it loops forever.
+HOUR_WORDS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6,
+    "seven": 7, "eight": 8, "nine": 9, "ten": 10, "eleven": 11,
+    "twelve": 12,
+    # Hindi romanised
+    "ek": 1, "do": 2, "teen": 3, "chaar": 4, "char": 4, "paanch": 5,
+    "panch": 5, "chhe": 6, "saat": 7, "aath": 8, "nau": 9, "das": 10,
+    "gyarah": 11, "barah": 12,
+    # Malayalam romanised
+    "onnu": 1, "randu": 2, "moonnu": 3, "naalu": 4, "anju": 5,
+    "aaru": 6, "ezhu": 7, "ettu": 8, "onpathu": 9, "pathu": 10,
+    "pathinonnu": 11, "panthrandu": 12,
+}
+MINUTE_WORDS = {
+    "zero": 0, "oh": 0, "o": 0, "five": 5, "ten": 10, "fifteen": 15,
+    "twenty": 20, "thirty": 30, "forty": 40, "fifty": 50,
+    "quarter": 15, "half": 30,
+}
+ONES_WORDS = {w: n for w, n in HOUR_WORDS.items() if n <= 9}
+MERIDIEM_RE = (
+    r"(a\.?\s?m\.?|aam|aa\s?m|eh\s?em|e\s?em|"
+    r"p\.?\s?m\.?|pee\s?em|p\s?em|"
+    r"morning|subah|ravile|afternoon|evening|shaam|sham|vaikunneram|"
+    r"night|raat|rathri)")
+DAY_PHRASES = (
+    "day before yesterday", "last night", "this morning",
+    "this afternoon", "this evening", "today", "yesterday", "tomorrow",
+    "aaj", "kal", "innale", "innu", "monday", "tuesday", "wednesday",
+    "thursday", "friday", "saturday", "sunday", "kal raat", "aaj subah",
+    "last week", "just now", "few minutes ago", "few hours ago",
+    "an hour ago", "half an hour ago", "abhi abhi")
+
+
+def _meridiem(raw: str | None, day: str | None) -> str:
+    if raw:
+        r = re.sub(r"[^a-z]", "", raw.lower())
+        if r in ("am", "aam", "ehem", "eem", "morning", "subah", "ravile"):
+            return "am"
+        if r in ("pm", "peeem", "pem", "afternoon", "evening", "shaam",
+                 "sham", "vaikunneram", "night", "raat", "rathri"):
+            return "pm"
+    if day and any(w in day for w in ("morning", "subah", "ravile")):
+        return "am"
+    if day and any(w in day for w in ("night", "evening", "afternoon",
+                                      "raat", "shaam")):
+        return "pm"
+    return ""
+
+
+def _parse_spoken_time(t: str) -> tuple[int, int, str] | None:
+    """(hour, minute, meridiem) from digit or word time, else None."""
+    low = " " + re.sub(r"[^a-z0-9:. ]", " ", t.lower()) + " "
+    low = re.sub(r"\s+", " ", low)
+    # Hindi fractions: saade das = 10:30, paune gyarah = 10:45,
+    # sava das = 10:15, Malayalam ara = half past.
+    m = re.search(r"\b(saade|sade|paune|poune|sava|ara)\s+"
+                  r"([a-z]+|\d{1,2})\b", low)
+    if m and (m.group(2) in HOUR_WORDS or m.group(2).isdigit()):
+        h = HOUR_WORDS.get(m.group(2)) or int(m.group(2))
+        frac = m.group(1)
+        if frac in ("saade", "sade", "ara"):
+            minute = 30
+        elif frac in ("paune", "poune"):
+            minute, h = 45, h - 1 or 12
+        else:
+            minute = 15
+        mer = re.search(rf"\b{MERIDIEM_RE}\b", low)
+        return h, minute, _meridiem(mer.group(1) if mer else None, None)
+    m = re.search(r"\b([a-z]+|\d{1,2})\s+(ara|arai)\b", low)
+    if m and (m.group(1) in HOUR_WORDS or m.group(1).isdigit()):
+        h = HOUR_WORDS.get(m.group(1)) or int(m.group(1))
+        mer = re.search(rf"\b{MERIDIEM_RE}\b", low)
+        return h, 30, _meridiem(mer.group(1) if mer else None, None)
+    # Digit time: 10:30 / 10.30 / 10 30, optional meridiem variants.
+    m = re.search(rf"\b(\d{{1,2}})[:. ](\d{{2}})\s*{MERIDIEM_RE}?\b", low)
+    if m and int(m.group(1)) <= 23 and int(m.group(2)) <= 59:
+        return int(m.group(1)), int(m.group(2)), _meridiem(m.group(3), None)
+    # Digit hour only: "10 am", "10 aam", "10 baje", "10 o clock".
+    m = re.search(rf"\b(\d{{1,2}})\s*(?:o\s?clock|baje|{MERIDIEM_RE})\b",
+                  low)
+    if m and int(m.group(1)) <= 23:
+        return int(m.group(1)), 0, _meridiem(m.group(2), None)
+    # Word time: ten thirty / ten-thirty / ten oh five / ten fifteen /
+    # twenty five past ten / quarter past ten / half past ten.
+    m = re.search(
+        r"\b(quarter|half|twenty|thirty|forty|fifty|fifteen|ten|five)"
+        r"(?:\s+(five|one|two|three|four|six|seven|eight|nine))?\s+"
+        r"(past|to)\s+([a-z]+)\b", low)
+    if m and m.group(4) in HOUR_WORDS:
+        base = MINUTE_WORDS[m.group(1)]
+        minute = base + (ONES_WORDS.get(m.group(2), 0) if m.group(2) else 0)
+        h = HOUR_WORDS[m.group(4)]
+        if m.group(3) == "to":
+            h, minute = h - 1 or 12, 60 - minute
+        mer = re.search(rf"\b{MERIDIEM_RE}\b", low)
+        return h, minute, _meridiem(mer.group(1) if mer else None, None)
+    hour_alt = "|".join(sorted(HOUR_WORDS, key=len, reverse=True))
+    m = re.search(
+        rf"\b({hour_alt})\b(?:\s+(?:baje|o\s?clock))?"
+        rf"(?:\s+(thirty|forty|fifty|twenty|fifteen|ten|five|oh|zero)"
+        rf"(?:\s+(one|two|three|four|five|six|seven|eight|nine))?)?"
+        rf"\s*{MERIDIEM_RE}?\b", low)
+    if m:
+        # A bare hour word is only a time with meridiem/baje/o'clock or a
+        # minute word — otherwise "ten" could be anything.
+        has_minute = bool(m.group(2))
+        has_meridiem = bool(m.group(4))
+        if has_minute or has_meridiem or "baje" in low or "clock" in low \
+                or re.search(r"\b(around|about|approx|today|yesterday|"
+                             r"tomorrow|night|morning|evening|aaj|kal)\b",
+                             low):
+            minute = 0
+            if has_minute:
+                minute = MINUTE_WORDS[m.group(2)] + (
+                    ONES_WORDS.get(m.group(3), 0) if m.group(3) else 0)
+            return HOUR_WORDS[m.group(1)], minute, _meridiem(m.group(4), None)
+    return None
 
 
 def _deterministic_datetime(text: str, pending_field: str | None) -> str | None:
     t = text.translate(DEVANAGARI_DIGITS)
-    m = re.search(
-        rf"\b({DAY_WORDS})\b(?:\s+(?:around|at|about|ko|baje))?\s*"
-        r"(\d{1,2})[:.](\d{2})\s*(am|pm)?", t, re.I)
+    low = t.lower()
+    day = next((d for d in sorted(DAY_PHRASES, key=len, reverse=True)
+                if re.search(rf"\b{re.escape(d)}\b", low)), None)
+    approx = bool(re.search(r"\b(around|about|approx|approximately|"
+                            r"lagbhag|kareeb)\b", low))
+    # Explicit calendar dates, with optional spoken/digit time after.
+    m = re.search(r"\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b", t)
+    if not m:
+        m = re.search(
+            r"\b\d{1,2}\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
+            r"[a-z]*\b", t, re.I)
+    time = _parse_spoken_time(t)
     if m:
-        return m.group(0).strip()
-    m = re.search(r"\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b"
-                  r"(?:\s+(?:around|at))?\s*(\d{1,2}[:.]\d{2}\s*(?:am|pm)?)?",
-                  t, re.I)
-    if m:
-        return m.group(0).strip()
-    m = re.search(
-        r"\b\d{1,2}\s+(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
-        r"[a-z]*(?:\s+(?:around|at))?\s*(\d{1,2}[:.]\d{2}\s*(?:am|pm)?)?",
-        t, re.I)
-    if m:
-        return m.group(0).strip()
-    tm = TIME_RE.search(t)
-    if tm and (pending_field == "incident_datetime"
-               or re.search(r"\b(around|at|about|baje)\b", t, re.I)):
-        day = re.search(rf"\b({DAY_WORDS})\b", t, re.I)
-        return (f"{day.group(0)} {tm.group(0)}" if day else tm.group(0)).strip()
-    rel = re.search(
-        r"\b(just now|few minutes ago|few hours ago|an hour ago|"
-        r"half an hour ago|last night|this morning|this afternoon|"
-        r"this evening|day before yesterday|last week|"
-        r"abhi abhi|kal raat|aaj subah)\b", t, re.I)
-    if rel:
-        tm = TIME_RE.search(t)
-        return (f"{rel.group(0)} {tm.group(0)}" if tm else rel.group(0)).strip()
-    if pending_field == "incident_datetime":
-        day = re.search(rf"^\s*({DAY_WORDS})\s*$", t, re.I)
-        if day:
-            return day.group(0)
+        base = m.group(0).strip()
+        if time:
+            h, minute, mer = time
+            return f"{base} {'around ' if approx else ''}{h}:{minute:02d}" \
+                   f"{' ' + mer if mer else ''}"
+        return base
+    if time:
+        # A time alone is a datetime answer when asked, or with a day /
+        # approx / meridiem cue in any context.
+        if pending_field == "incident_datetime" or day or approx or time[2]:
+            h, minute, mer = time
+            if not mer:
+                cue = re.search(r"\b(morning|evening|night|afternoon)\b", low)
+                mer = _meridiem(cue.group(1) if cue else None, day)
+            parts = []
+            if day:
+                parts.append(day)
+            if approx:
+                parts.append("around")
+            parts.append(f"{h}:{minute:02d}" + (f" {mer}" if mer else ""))
+            return " ".join(parts)
+        return None
+    if day:
+        # Relative/day phrases are unambiguous in a claim conversation.
+        # Bare "today" only counts when datetime is the pending question
+        # (caller then asks for the time and merges the two halves).
+        if day in ("today", "yesterday", "tomorrow", "aaj", "kal",
+                   "innale", "innu") and pending_field != "incident_datetime":
+            return None
+        return day
     return None
 
 
@@ -1237,7 +1365,9 @@ def deterministic_extract(text: str,
             if normalize_policy_number(cand)[1]:
                 out["policy_number"] = cand
     # Bare ID answer: pending question decides, else format decides.
-    if "policy_number" not in out and "vehicle_number" not in out:
+    dt_early = _deterministic_datetime(text, pending_field)
+    if "policy_number" not in out and "vehicle_number" not in out \
+            and not dt_early and pending_field != "incident_datetime":
         candidate = bare_id_candidate(text)
         if candidate:
             if normalize_vehicle_number(candidate)[1]:

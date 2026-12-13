@@ -529,11 +529,27 @@ def _extract_and_reply(
                 ["partial_datetime"],
                 detected_language,
             )
-        if claim.partial_datetime and dt and not any(
-            w in dt.lower() for w in ("today", "yesterday", "tomorrow")
-        ):
-            extracted["incident_datetime"] = f"{claim.partial_datetime} {dt}"
-            claim.partial_datetime = None
+        if claim.partial_datetime and dt:
+            if any(w in dt.lower() for w in
+                   ("today", "yesterday", "tomorrow", "last night",
+                    "this morning", "this evening")):
+                claim.partial_datetime = None  # full answer supersedes
+            else:
+                extracted["incident_datetime"] = (
+                    f"{claim.partial_datetime} {dt}")
+                claim.partial_datetime = None
+
+    # Anti-loop: after 2 failed datetime re-asks, accept the caller's own
+    # words as an approximate datetime rather than asking a third time.
+    if pending_field == "incident_datetime" and not claim.paused_for_injury \
+            and "incident_datetime" not in extracted \
+            and claim.last_miss_field == "incident_datetime" \
+            and claim.miss_streak >= 2 and len(extract_text.split()) >= 2:
+        raw = extract_text.strip().strip(".")
+        extracted["incident_datetime"] = (
+            f"{claim.partial_datetime} {raw} (approx)"
+            if claim.partial_datetime else f"{raw} (approx)")
+        claim.partial_datetime = None
 
     # 4) Full contextual analysis via Gnani Evon (LLM) when key is configured,
     #    gated by strict deterministic rules so bad IDs or off-topic speech
