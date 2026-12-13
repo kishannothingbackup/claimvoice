@@ -243,4 +243,6 @@ body.high-contrast .hf-card{background:#FFFFFF;border:2px solid #0F3D2E}
 body.high-contrast .hf-card-sub{color:#1F2E28}
 @media (prefers-reduced-motion:reduce){.hf-switch,.hf-switch-knob{transition:none}}
 
-.hf-row{display:flex;align-items:center;justify-content:space-between;padding:2px 4px}
+.sr-only{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip:rect(0,0,0,0)!important;white-space:nowrap!important;border:0!important}
+.hf-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:2px 4px;flex-wrap:nowrap}
+.hf-row .hf-card-title{white-space:nowrap;flex:none}

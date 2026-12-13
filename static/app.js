@@ -625,13 +625,6 @@
       })
       .join('');
 
-    // Screen 4 next button label
-    if (r.ready_to_submit || (missing.length === 0 && !c.paused_for_injury)) {
-      $('voiceNextStepLabel').textContent = 'Review & confirm report';
-    } else {
-      $('voiceNextStepLabel').textContent = `View all ${FIELD_ORDER.length} claim details (${filled}/${FIELD_ORDER.length})`;
-    }
-
     // Screen 5: All 7 fields
     const remainingCount = missing.length + unconfirmed.length;
     $('detailsRemainingBadge').textContent =
@@ -1725,11 +1718,6 @@
   });
   $('voiceTypedInput').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') $('voiceTypedSend').click();
-  });
-  $('voiceNextStepBtn').addEventListener('click', () => {
-    const missing = (lastClaim && lastClaim.missing) || [];
-    if (missing.length === 0) showScreen('readback');
-    else showScreen('details');
   });
 
   // Screen 5: Claim Details & Follow-up
