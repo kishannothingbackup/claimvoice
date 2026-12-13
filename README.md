@@ -1,0 +1,83 @@
+# ClaimVoice — Voice Motor Insurance Claim Intake
+
+HackOdisha 6.0 · Gnani Problem Statement 2 (Insurance)
+
+A voice agent that takes a complete motor insurance claim at the roadside,
+with no typing. The policyholder holds one big button, speaks in any
+supported language (English code-mix welcome), and watches the claim card
+fill in live. Built **only** on the Gnani API Platform — no Agent Builder.
+
+> Synthetic policies and vehicles only. No real registration numbers or
+> personal details are used anywhere in this project or its tests.
+
+## How it maps to the judging criteria
+
+| Judged on | How ClaimVoice handles it |
+|---|---|
+| IDs/numbers under noise (wrong policy/vehicle number costs double) | Prisma v3.0 code-mix STT with insurance **keyword biasing** + topic context; deterministic normalisation of spoken IDs (English + Hindi number words, Devanagari digits, "double three"); Indian plate format validation (incl. BH series); every ID is **read back character-by-character** and must be explicitly confirmed before submit |
+| Structured claim + read-back + voice corrections | Server-side claim state machine; Evon v3.5 extracts fields as JSON each turn; short follow-up questions for missing fields only; corrections ("nahi, MX nahi, MK") replace the value and force re-confirmation; full read-back via Timbre TTS before submission |
+| Injury comes first | Deterministic injury detection on the raw transcript (English/Hindi/Hinglish/Devanagari) runs **before** LLM extraction — if anyone may be hurt, the claim pauses and the caller is told to call **112** first; resumes only on an explicit "continue" |
+| No promises | Agent never confirms approval, amount, or fault — submission response says so explicitly |
+| Live testing in any supported language | Language selector + `indic-auto` auto-detect; Prisma/Timbre cover Bengali, English, Gujarati, Hindi, Kannada, Malayalam, Marathi, Punjabi, Tamil, Telugu |
+
+## Architecture
+
+```
+Phone browser (push-to-talk, MediaRecorder)
+   │  audio upload                    ▲ TTS audio (WAV)
+   ▼                                  │
+FastAPI backend ──► Gnani Prisma v3.0 STT (prisma-v3.0, codemix, keywords)
+   │                Gnani Evon v3.5 LLM  (evon-v3.5, JSON field extraction)
+   │                Gnani Timbre v3.0 TTS (timbre-v3.0, read-back voice)
+   ▼
+Claim state machine + deterministic ID normalisation/validation (app/claim.py)
+```
+
+- `app/main.py` — FastAPI endpoints: `/api/session`, `/api/turn/audio`,
+  `/api/turn/text` (typed fallback), `/api/tts`, `/api/health`.
+- `app/gnani.py` — Gnani integration, verified against `gnani-vachana`
+  SDK 0.12.0: STT `transcribe_bytes(model="prisma-v3.0", format="codemix")`,
+  LLM `POST https://api.vachana.ai/v1/chat/completions` (model `evon-v3.5`,
+  `X-API-Key-ID` header), TTS `synthesize(model="timbre-v3.0")`.
+  The API key is used **server-side only** and never reaches the browser.
+- `app/claim.py` — state machine, spoken-ID normalisation, plate/policy
+  validation, injury detection, read-back spelling. Pure Python, unit-tested.
+- `static/index.html` — mobile-first single page: big push-to-talk button,
+  live claim card with per-ID confirmation ticks, transcript log,
+  language selector, injury banner with tap-to-call 112.
+
+**Demo mode:** with no `GNANI_API_KEY` on the server, the app still runs —
+a banner labels it clearly, voice is disabled, and the typed input drives
+the exact same state machine (regex extraction fallback) so judges can test
+the full flow, corrections, injury pause, and read-back without a key.
+
+## Setup
+
+```bash
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # then put your key from https://app.gnani.ai/voice
+uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+Open `http://localhost:8000` (mic access needs HTTPS or localhost — use a
+tunnel such as `ngrok http 8000` for phone testing).
+
+## Tests
+
+```bash
+python -m pytest tests/ -q
+```
+
+Covers spoken plate/policy normalisation (English + Hindi), BH-series
+plates, injury detection/negation, injury pause + resume, voice correction
+replacing and un-confirming an ID, the full flow to read-back, and the
+regex fallback extractor.
+
+## Try this script (synthetic data)
+
+1. "Signal pe peeche se car ne maara, bike ka mudguard toot gaya, around 9:40. Koi hurt nahi hai."
+2. Answer the follow-ups: policy number, vehicle number
+   ("K A zero five M X four three two one"), location, third party.
+3. Confirm each ID when read back — or correct one: "nahi, MX nahi, MK".
+4. Say "submit" after the full read-back.
