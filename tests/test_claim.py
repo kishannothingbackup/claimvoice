@@ -959,3 +959,157 @@ def test_end_to_end_api_session_correction_submit_and_storage(monkeypatch, tmp_p
     assert rec["fields"]["damaged_parts"] == ["bumper", "headlight"]
     assert rec["fields"]["third_party"] == "No"
     assert rec["fields"]["anyone_hurt"] is False
+
+
+def test_natural_date_time_parser_table_fixed_reference_date():
+    from datetime import datetime
+    from app.claim import get_ist_timezone, parse_accident_datetime
+
+    # Fixed reference date: Sunday, 13 December 2026 in Asia/Kolkata
+    ref = datetime(2026, 12, 13, 17, 0, tzinfo=get_ist_timezone())
+
+    # Explicit historical & formatted dates
+    r = parse_accident_datetime("5th January 2024, 3 PM in the evening.", "incident_datetime", reference_dt=ref)
+    assert r["accident_date"] == "2024-01-05"
+    assert r["accident_time"] == "15:00"
+    assert r["date_is_relative"] is False
+    assert r["time_is_approximate"] is False
+    assert r["timezone"] == "Asia/Kolkata"
+
+    r_mdy = parse_accident_datetime("January 5, 2024 at 3 PM", "incident_datetime", reference_dt=ref)
+    assert r_mdy["accident_date"] == "2024-01-05" and r_mdy["accident_time"] == "15:00"
+
+    r_iso = parse_accident_datetime("2024-01-05", "incident_datetime", reference_dt=ref)
+    assert r_iso["accident_date"] == "2024-01-05" and r_iso["status"] == "needs_time"
+
+    r_dmy = parse_accident_datetime("05/01/2024 at 3 PM", "incident_datetime", reference_dt=ref)
+    assert r_dmy["accident_date"] == "2024-01-05" and r_dmy["accident_time"] == "15:00"
+
+    # Relative dates resolved against 2026-12-13
+    for expr, exp_date, exp_time, exp_approx in [
+        ("Today at 5 PM", "2026-12-13", "17:00", False),
+        ("Yesterday at 3 PM", "2026-12-12", "15:00", False),
+        ("Day before yesterday at 9:40 AM", "2026-12-11", "09:40", False),
+        ("10 days ago at 9:30 AM", "2026-12-03", "09:30", False),
+        ("2 days ago around 8 PM", "2026-12-11", "20:00", True),
+        ("1 week ago at 4 PM", "2026-12-06", "16:00", False),
+        ("Two weeks ago around 3 in the afternoon", "2026-11-29", "15:00", True),
+        ("Last Sunday at 4 PM", "2026-12-06", "16:00", False),
+        ("Last Monday at 9 AM", "2026-12-07", "09:00", False),
+        ("Last Friday at 6 PM", "2026-12-11", "18:00", False),
+    ]:
+        got = parse_accident_datetime(expr, "incident_datetime", reference_dt=ref)
+        assert got["accident_date"] == exp_date, (expr, got)
+        assert got["accident_time"] == exp_time, (expr, got)
+        assert got["time_is_approximate"] is exp_approx, (expr, got)
+        assert got["date_is_relative"] is True, (expr, got)
+
+    # Partial time only & partial date only
+    r_time_only = parse_accident_datetime("Around 9:40 in the morning", "incident_datetime", reference_dt=ref)
+    assert r_time_only["accident_date"] is None
+    assert r_time_only["accident_time"] == "09:40"
+    assert r_time_only["time_is_approximate"] is True
+    assert r_time_only["status"] == "needs_date"
+
+    r_date_only = parse_accident_datetime("5th January 2024", "incident_datetime", reference_dt=ref)
+    assert r_date_only["accident_date"] == "2024-01-05"
+    assert r_date_only["accident_time"] is None
+    assert r_date_only["status"] == "needs_time"
+
+    r_yest_eve = parse_accident_datetime("Yesterday evening", "incident_datetime", reference_dt=ref)
+    assert r_yest_eve["accident_date"] == "2026-12-12"
+    assert r_yest_eve["accident_time"] is None
+    assert r_yest_eve["time_period"] == "evening"
+    assert r_yest_eve["status"] == "needs_time"
+
+    # Unambiguous vs ambiguous yearless Month+Day
+    r_dec15 = parse_accident_datetime("On the 15th of December", "incident_datetime", reference_dt=ref)
+    assert r_dec15["accident_date"] == "2025-12-15"  # 2026-12-15 is future on Dec 13, 2026
+    r_jan5 = parse_accident_datetime("January 5th", "incident_datetime", reference_dt=ref)
+    assert r_jan5["accident_date"] is None and r_jan5["status"] == "ambiguous_year"
+
+    # Broad expressions must never invent a specific day
+    for broad in ("Last month", "Around the beginning of January", "Last weekend"):
+        rb = parse_accident_datetime(broad, "incident_datetime", reference_dt=ref)
+        assert rb["accident_date"] is None and rb["status"] == "broad_date", (broad, rb)
+
+    # Natural time phrasings + coarse periods + contradictory time
+    assert parse_accident_datetime("Around midnight", "incident_datetime", reference_dt=ref)["accident_time"] == "00:00"
+    assert parse_accident_datetime("Around half past three afternoon", "incident_datetime", reference_dt=ref)["accident_time"] == "15:30"
+    assert parse_accident_datetime("Quarter past five evening", "incident_datetime", reference_dt=ref)["accident_time"] == "17:15"
+    assert parse_accident_datetime("10 minutes past 4 pm", "incident_datetime", reference_dt=ref)["accident_time"] == "16:10"
+    r_early = parse_accident_datetime("Early morning", "incident_datetime", reference_dt=ref)
+    assert r_early["accident_time"] is None and r_early["time_period"] == "early morning"
+    r_late = parse_accident_datetime("Late evening", "incident_datetime", reference_dt=ref)
+    assert r_late["accident_time"] is None and r_late["time_period"] == "late evening"
+    r_contra = parse_accident_datetime("3 AM in the afternoon", "incident_datetime", reference_dt=ref)
+    assert r_contra["accident_time"] is None and r_contra["status"] == "contradictory_time"
+
+
+def test_multilingual_datetime_and_multi_turn_clarification_flow(monkeypatch, tmp_path):
+    from datetime import datetime
+    from app.claim import get_ist_timezone, parse_accident_datetime
+    import app.main as main
+
+    ref = datetime(2026, 12, 13, 17, 0, tzinfo=get_ist_timezone())
+    monkeypatch.setattr(main.gnani, "API_KEY", "")
+    monkeypatch.setenv("CLAIM_DB_PATH", str(tmp_path / "dt_claims.db"))
+
+    # Multilingual Hinglish & Malayalam natural dates
+    r_hi = parse_accident_datetime("do din pehle subah nau baje", "incident_datetime", reference_dt=ref)
+    assert r_hi["accident_date"] == "2026-12-11" and r_hi["accident_time"] == "09:00"
+    r_hi_wk = parse_accident_datetime("ek hafte pehle shaam chaar baje", "incident_datetime", reference_dt=ref)
+    assert r_hi_wk["accident_date"] == "2026-12-06" and r_hi_wk["accident_time"] == "16:00"
+    r_ml = parse_accident_datetime("innale ravile 9 mani", "incident_datetime", reference_dt=ref)
+    assert r_ml["accident_date"] == "2026-12-12" and r_ml["accident_time"] == "09:00"
+
+    # 1) Historical date accepted on turn 1 without overwriting by today's date + asks for time
+    c = Claim()
+    for t in ("no one is hurt", "POL123456", "KA05MK4321"):
+        main.process_utterance(c, t, reference_dt=ref)
+    r_date = main.process_utterance(c, "5th January 2024", reference_dt=ref)
+    assert c.accident_date == "2024-01-05"
+    assert c.fields["incident_datetime"] is None  # time still missing
+    assert "time" in r_date["agent_text"].lower()
+    main.process_utterance(c, "3 PM in the evening", reference_dt=ref)
+    assert c.accident_date == "2024-01-05"
+    assert c.accident_time == "15:00"
+    assert "5th January 2024" in c.read_back()
+    assert "3:00 PM" in c.read_back()
+
+    # 2) Time-only -> preserves approx time, asks for date -> merges 10 days ago cleanly
+    c2 = Claim()
+    for t in ("no one is hurt", "POL123456", "KA05MK4321"):
+        main.process_utterance(c2, t, reference_dt=ref)
+    rt = main.process_utterance(c2, "Around 9:40 in the morning", reference_dt=ref)
+    assert c2.accident_time == "09:40"
+    assert c2.fields["incident_datetime"] is None
+    assert "date" in rt["agent_text"].lower()
+    main.process_utterance(c2, "10 days ago", reference_dt=ref)
+    assert c2.accident_date == "2026-12-03"
+    assert c2.accident_time == "09:40"
+    assert "3rd December 2026, at approximately 9:40 AM" in c2.read_back()
+
+    # 3) Ambiguous year clarification -> "last year" resolves 2025-01-05 cleanly
+    c3 = Claim()
+    for t in ("no one is hurt", "POL123456", "KA05MK4321"):
+        main.process_utterance(c3, t, reference_dt=ref)
+    ra = main.process_utterance(c3, "January 5th around 4 PM", reference_dt=ref)
+    assert c3.accident_date is None and "2026" in ra["agent_text"] and "2025" in ra["agent_text"]
+    main.process_utterance(c3, "last year", reference_dt=ref)
+    assert c3.accident_date == "2025-01-05" and c3.accident_time == "16:00"
+
+    # 4) Contradictory time clarification + yesterday evening + skip exact clock time
+    c4 = Claim()
+    for t in ("no one is hurt", "POL123456", "KA05MK4321"):
+        main.process_utterance(c4, t, reference_dt=ref)
+    rc = main.process_utterance(c4, "Yesterday, 3 AM in the afternoon", reference_dt=ref)
+    assert c4.accident_time is None and ("3:00 am or 3:00 pm" in rc["agent_text"].lower() or "morning" in rc["agent_text"].lower())
+    ry = main.process_utterance(c4, "Yesterday evening", reference_dt=ref)
+    assert c4.accident_date == "2026-12-12"
+    assert "time" in ry["agent_text"].lower()
+    # Caller doesn't remember exact clock time -> keep date + evening approx without inventing a time
+    main.process_utterance(c4, "I don't remember the exact time", reference_dt=ref)
+    assert c4.accident_date == "2026-12-12"
+    assert c4.accident_time is None
+    assert "evening" in (c4.fields["incident_datetime"] or "").lower()

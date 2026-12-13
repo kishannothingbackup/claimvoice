@@ -19,6 +19,8 @@ from typing import Any
 
 import httpx
 
+from .claim import get_reference_now
+
 BASE_URL = os.getenv("GNANI_BASE_URL", "https://api.vachana.ai").rstrip("/")
 API_KEY = os.getenv("GNANI_API_KEY", "")
 TTS_VOICE = os.getenv("GNANI_TTS_VOICE", "Shivani")  # a timbre-v3.0 voice
@@ -105,11 +107,16 @@ Strict Rules:
   damaged_parts (NEVER output "dent" unless the caller actually describes a
   dent or damaged vehicle part). Words like "accident" or "incident" are NOT
   damaged_parts. Omit damaged_parts if not explicitly described.
-- DATES, TIMES & INDIAN LOCATIONS: Resolve relative dates clearly using
-  today's date when needed, parse natural times ("2 in the afternoon",
-  "morning 9", "around 2:30 PM", "ravile"), and extract Indian street/city/
-  landmark names ("Kalamassery", "Edappally signal", "NH 66") even when
-  spoken without prepositions like "at" or "near".
+- DATES, TIMES & INDIAN LOCATIONS: Resolve relative dates using Today's
+  system date (Asia/Kolkata IST) into ISO YYYY-MM-DD when unambiguous, and
+  24-hour HH:MM when known. NEVER default historical dates (like "5th January
+  2024") to today's date, and NEVER invent an exact clock time for coarse
+  expressions like "yesterday evening" or "early morning". Handle natural
+  times ("3 PM in the evening", "10 minutes past 4", "around half past
+  three", "quarter past five", "around midnight"), clarify contradictory times
+  (like "3 AM in the afternoon"), and extract Indian street/city/landmark
+  names ("Kalamassery", "Edappally signal", "NH 66") even without
+  prepositions like "at" or "near".
 - NEVER put conversational phrases ("I don't know", "ariyilla", "pata nahi",
   "not available", "skip", "what is that") into policy_number, vehicle_number,
   or any other field. Omit uncertain/missing fields from "fields".
@@ -191,7 +198,7 @@ def analyze_turn(
         if hist_list and isinstance(hist_list[-1], dict) and hist_list[-1].get("agent")
         else active_question
     )
-    today_str = datetime.now().strftime("%Y-%m-%d (%d %b %Y, %A)")
+    today_str = get_reference_now().strftime("%Y-%m-%d (%d %b %Y, %A, Asia/Kolkata)")
     resp = httpx.post(
         f"{BASE_URL}/v1/chat/completions",
         proxy=_proxy(),

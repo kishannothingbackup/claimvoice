@@ -5,6 +5,7 @@ import json
 import re
 import secrets
 import string
+from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -31,11 +32,13 @@ from .claim import (  # noqa: E402
     detect_injury,
     detect_intent,
     deterministic_extract,
+    format_human_accident_datetime,
     handle_intent,
     is_vague_damage,
     is_vague_location,
     normalize_policy_number,
     normalize_vehicle_number,
+    parse_accident_datetime,
     partial_id_candidate,
     redact_sensitive,
     regex_extract,
@@ -289,6 +292,7 @@ def process_utterance(
     language: str = "en-IN",
     target_field: str | None = None,
     session_id: str = "",
+    reference_dt: datetime | None = None,
 ) -> dict:
     text = (text or "").strip()
     text, sensitive = redact_sensitive(text)
@@ -349,6 +353,9 @@ def process_utterance(
             record = {
                 "reference": claim.reference,
                 "session_id": session_id,
+                "accident_date": claim.accident_date,
+                "accident_time": claim.accident_time,
+                "accident_datetime_meta": claim.accident_datetime_meta,
                 "fields": {
                     k: (list(v) if isinstance(v, list) else v)
                     for k, v in claim.fields.items()
@@ -419,6 +426,37 @@ def process_utterance(
         )
     if claim.provisional and intent is None:
         claim.provisional = {}
+
+    # Partial date already captured (e.g. "Yesterday evening"): if user skips exact clock time,
+    # keep the resolved calendar date & period without inventing a time.
+    if (
+        pending_field == "incident_datetime"
+        and not claim.paused_for_injury
+        and intent in ("dont_know", "skip")
+        and claim.partial_datetime_meta
+        and claim.partial_datetime_meta.get("accident_date")
+    ):
+        meta = dict(claim.partial_datetime_meta)
+        meta["time_is_approximate"] = True
+        meta["status"] = "complete"
+        claim.accident_date = meta["accident_date"]
+        claim.accident_time = meta.get("accident_time")
+        claim.accident_datetime_meta = meta
+        claim.fields["incident_datetime"] = format_human_accident_datetime(
+            claim.accident_date, claim.accident_time, meta
+        )
+        claim.skipped.discard("incident_datetime")
+        claim.field_history.append("incident_datetime")
+        claim.last_updated_field = "incident_datetime"
+        claim.partial_datetime = None
+        claim.partial_datetime_meta = None
+        return _intent_response(
+            claim,
+            text,
+            f"No problem — I have noted {claim.fields['incident_datetime']}. {claim.next_prompt()}",
+            ["partial_datetime_completed_approx"],
+            detected_language,
+        )
 
     if intent and not claim.paused_for_injury:
         det_probe = deterministic_extract(text, pending_field)
@@ -583,6 +621,7 @@ def process_utterance(
         language=active_lang,
         explicit_target=explicit_target,
         explicit_correction=explicit_target_correction,
+        reference_dt=reference_dt,
     )
 
 
@@ -597,6 +636,7 @@ def _extract_and_reply(
     language: str = "en-IN",
     explicit_target: str | None = None,
     explicit_correction: bool = False,
+    reference_dt: datetime | None = None,
 ) -> dict:
     # Vague location/damage: ask once for specifics, accept as-is after.
     if (
@@ -636,28 +676,116 @@ def _extract_and_reply(
     if forced:
         extracted.update(forced)
 
-    # Date without a time: ask for the time instead of moving on.
-    if pending_field == "incident_datetime" and not claim.paused_for_injury:
-        dt = extracted.get("incident_datetime")
-        if dt and not any(c.isdigit() for c in dt):
-            claim.partial_datetime = dt
+    # Structured natural-language date/time resolution (Asia/Kolkata reference).
+    dt_direct = parse_accident_datetime(
+        extract_text,
+        pending_field,
+        reference_dt=reference_dt,
+    )
+    has_new_dt_signal = bool(
+        dt_direct.get("accident_date")
+        or dt_direct.get("accident_time")
+        or dt_direct.get("time_period")
+        or dt_direct.get("status") in ("contradictory_time", "ambiguous_year", "broad_date")
+        or (
+            claim.partial_datetime_meta
+            and claim.partial_datetime_meta.get("status") == "ambiguous_year"
+            and re.search(r"\b(this\s+year|last\s+year|19\d{2}|20\d{2}|is\s+saal|pichle\s+saal)\b", extract_text, re.I)
+        )
+    )
+    dt_info = parse_accident_datetime(
+        extract_text,
+        pending_field,
+        reference_dt=reference_dt,
+        prior_partial=claim.partial_datetime_meta,
+    )
+    other_fields_matched = any(k != "incident_datetime" for k in extracted)
+    if pending_field == "incident_datetime" and not claim.paused_for_injury and has_new_dt_signal:
+        st = dt_info.get("status")
+        if st in ("contradictory_time", "ambiguous_year", "broad_date"):
             extracted.pop("incident_datetime", None)
+            claim.partial_datetime_meta = dt_info
+            if dt_info.get("accident_date"):
+                claim.accident_date = dt_info["accident_date"]
             return _intent_response(
                 claim,
                 text,
-                f"Got it — {dt}. Around what time did it happen?",
+                dt_info.get("clarification") or claim.next_prompt(),
+                [f"datetime_{st}"],
+                detected_language,
+            )
+        if st == "needs_time" and not other_fields_matched:
+            extracted.pop("incident_datetime", None)
+            claim.accident_date = dt_info.get("accident_date")
+            claim.partial_datetime_meta = dt_info
+            claim.partial_datetime = dt_info.get("date_expression") or dt_info.get("accident_date")
+            return _intent_response(
+                claim,
+                text,
+                dt_info.get("clarification") or f"Got it — {claim.partial_datetime}. Around what time did it happen?",
                 ["partial_datetime"],
                 detected_language,
             )
-        if claim.partial_datetime and dt:
-            if any(w in dt.lower() for w in
-                   ("today", "yesterday", "tomorrow", "last night",
-                    "this morning", "this evening")):
-                claim.partial_datetime = None  # full answer supersedes
-            else:
-                extracted["incident_datetime"] = (
-                    f"{claim.partial_datetime} {dt}")
-                claim.partial_datetime = None
+        if st == "needs_date" and not other_fields_matched:
+            extracted.pop("incident_datetime", None)
+            claim.accident_time = dt_info.get("accident_time")
+            claim.partial_datetime_meta = dt_info
+            return _intent_response(
+                claim,
+                text,
+                dt_info.get("clarification") or "Could you confirm the accident date?",
+                ["partial_datetime_needs_date"],
+                detected_language,
+            )
+        if st == "complete":
+            claim.accident_date = dt_info["accident_date"]
+            claim.accident_time = dt_info["accident_time"]
+            claim.accident_datetime_meta = dt_info
+            if claim.partial_datetime and "incident_datetime" in extracted:
+                dt = extracted["incident_datetime"]
+                if not any(
+                    w in dt.lower()
+                    for w in ("today", "yesterday", "tomorrow", "last night",
+                              "this morning", "this evening", "days ago", "week ago")
+                ):
+                    extracted["incident_datetime"] = f"{claim.partial_datetime} {dt}"
+            elif "incident_datetime" not in extracted or (
+                dt_info.get("accident_date") and dt_info.get("accident_time")
+                and not any(w in (extracted.get("incident_datetime") or "").lower()
+                            for w in ("today", "yesterday", "tomorrow", "kal raat", "this morning"))
+            ):
+                extracted["incident_datetime"] = format_human_accident_datetime(
+                    claim.accident_date, claim.accident_time, dt_info
+                )
+            claim.partial_datetime = None
+            claim.partial_datetime_meta = None
+        else:
+            dt = extracted.get("incident_datetime")
+            if dt and not any(c.isdigit() for c in dt):
+                claim.partial_datetime = dt
+                extracted.pop("incident_datetime", None)
+                return _intent_response(
+                    claim,
+                    text,
+                    f"Got it — {dt}. Around what time did it happen?",
+                    ["partial_datetime"],
+                    detected_language,
+                )
+            if claim.partial_datetime and dt:
+                if any(w in dt.lower() for w in
+                       ("today", "yesterday", "tomorrow", "last night",
+                        "this morning", "this evening")):
+                    claim.partial_datetime = None  # full answer supersedes
+                else:
+                    extracted["incident_datetime"] = (
+                        f"{claim.partial_datetime} {dt}")
+                    claim.partial_datetime = None
+    elif not claim.paused_for_injury and dt_info.get("status") == "complete" and (
+        not claim.fields.get("incident_datetime") or explicit_correction
+    ):
+        claim.accident_date = dt_info["accident_date"]
+        claim.accident_time = dt_info["accident_time"]
+        claim.accident_datetime_meta = dt_info
 
     # Anti-loop: after 2 failed datetime re-asks, accept the caller's own
     # words as an approximate datetime rather than asking a third time.
@@ -670,6 +798,7 @@ def _extract_and_reply(
             f"{claim.partial_datetime} {raw} (approx)"
             if claim.partial_datetime else f"{raw} (approx)")
         claim.partial_datetime = None
+        claim.partial_datetime_meta = None
 
     # 4) Full contextual analysis via Gnani Evon (LLM) when key is configured,
     #    gated by strict deterministic rules so bad IDs or off-topic speech

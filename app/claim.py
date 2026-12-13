@@ -7,9 +7,39 @@ by character for explicit confirmation before the claim can complete.
 """
 from __future__ import annotations
 
+import calendar
 import re
 from dataclasses import dataclass, field, asdict
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
+
+try:
+    from zoneinfo import ZoneInfo
+except ImportError:  # pragma: no cover
+    ZoneInfo = None  # type: ignore[assignment]
+
+
+DEFAULT_TIMEZONE = "Asia/Kolkata"
+DEFAULT_DATE_ORDER = "DMY"
+
+
+def get_ist_timezone():
+    """Return Asia/Kolkata tzinfo with fixed +05:30 fallback on minimal Windows/containers."""
+    if ZoneInfo is not None:
+        try:
+            return ZoneInfo(DEFAULT_TIMEZONE)
+        except Exception:
+            pass
+    return timezone(timedelta(hours=5, minutes=30))
+
+
+def get_reference_now(reference_dt: datetime | None = None) -> datetime:
+    ist = get_ist_timezone()
+    if reference_dt is None:
+        return datetime.now(ist)
+    if reference_dt.tzinfo is None:
+        return reference_dt.replace(tzinfo=ist)
+    return reference_dt.astimezone(ist)
 
 FIELDS = [
     "policy_number", "vehicle_number", "incident_datetime", "location",
@@ -27,7 +57,7 @@ FIELD_LABELS = {
 FOLLOW_UPS = {
     "policy_number": "What is your policy number? Please say it slowly, character by character.",
     "vehicle_number": "What is your vehicle registration number? For example, K A zero five M X four three two one.",
-    "incident_datetime": "When did the accident happen? Please tell me the date and time.",
+    "incident_datetime": "When did the accident happen? You can tell me the date and approximate time naturally. For example, you can say January 5th at 3 PM, yesterday evening, or around 10 days ago.",
     "location": "Where did the accident happen? Please tell me the place or nearest landmark.",
     "damaged_parts": "Which parts of your vehicle are damaged?",
     "third_party": "Was another vehicle or person involved? If yes, please tell me their vehicle number if you have it.",
@@ -380,6 +410,10 @@ class Claim:
     # Half-spelled ID in progress: {"field": ..., "value": "M"}.
     partial_id: dict | None = None
     partial_datetime: str | None = None
+    partial_datetime_meta: dict | None = None
+    accident_date: str | None = None
+    accident_time: str | None = None
+    accident_datetime_meta: dict | None = None
     miss_streak: int = 0
     last_miss_field: str | None = None
     history: list = field(default_factory=list)  # [{user, agent}] last turns
@@ -439,11 +473,17 @@ class Claim:
     def read_back(self) -> str:
         f = self.fields
         hurt = "yes" if f.get("anyone_hurt") else "no"
+        dt_read = format_human_accident_datetime(
+            self.accident_date,
+            self.accident_time,
+            self.accident_datetime_meta,
+            fallback_text=f.get("incident_datetime"),
+        )
         return (
             "Here is your claim. "
             f"Policy number: {spell_out(f['policy_number'] or '')}. "
             f"Vehicle number: {spell_out(f['vehicle_number'] or '')}. "
-            f"Accident date and time: {f.get('incident_datetime')}. "
+            f"Accident date and time: {dt_read}. "
             f"Location: {f.get('location')}. "
             f"Damaged parts: {', '.join(f.get('damaged_parts') or [])}. "
             f"Third party: {f.get('third_party')}. "
@@ -479,6 +519,12 @@ class Claim:
             and partial.get("field") in ("policy_number", "vehicle_number") \
             and partial.get("value") else None
         c.partial_datetime = d.get("partial_datetime") or None
+        p_meta = d.get("partial_datetime_meta")
+        c.partial_datetime_meta = dict(p_meta) if isinstance(p_meta, dict) else None
+        c.accident_date = d.get("accident_date") or None
+        c.accident_time = d.get("accident_time") or None
+        dt_meta = d.get("accident_datetime_meta")
+        c.accident_datetime_meta = dict(dt_meta) if isinstance(dt_meta, dict) else None
         try:
             c.miss_streak = int(d.get("miss_streak") or 0)
         except (TypeError, ValueError):
@@ -1323,6 +1369,94 @@ DAY_PHRASES = (
     "kal raat", "aaj subah", "last week", "just now", "few minutes ago",
     "few hours ago", "an hour ago", "half an hour ago", "abhi abhi")
 
+MONTH_MAP = {
+    "jan": 1, "january": 1,
+    "feb": 2, "february": 2,
+    "mar": 3, "march": 3,
+    "apr": 4, "april": 4,
+    "may": 5,
+    "jun": 6, "june": 6,
+    "jul": 7, "july": 7,
+    "aug": 8, "august": 8,
+    "sep": 9, "sept": 9, "september": 9,
+    "oct": 10, "october": 10,
+    "nov": 11, "november": 11,
+    "dec": 12, "december": 12,
+}
+MONTH_ALT = "|".join(sorted(MONTH_MAP, key=len, reverse=True))
+WEEKDAY_MAP = {
+    "monday": 0, "somvar": 0, "thingal": 0,
+    "tuesday": 1, "mangalvar": 1, "chovva": 1,
+    "wednesday": 2, "budhvar": 2, "budhan": 2,
+    "thursday": 3, "guruvar": 3, "vyazham": 3,
+    "friday": 4, "shukravar": 4, "velli": 4,
+    "saturday": 5, "shanivar": 5, "shani": 5,
+    "sunday": 6, "ravivar": 6, "njayar": 6,
+}
+WEEKDAY_ALT = "|".join(sorted(WEEKDAY_MAP, key=len, reverse=True))
+COUNT_WORDS = {
+    "a": 1, "an": 1, "one": 1, "ek": 1, "onnu": 1,
+    "two": 2, "do": 2, "randu": 2,
+    "three": 3, "teen": 3, "moonnu": 3,
+    "four": 4, "chaar": 4, "char": 4, "naalu": 4,
+    "five": 5, "paanch": 5, "panch": 5, "anju": 5,
+    "six": 6, "chhe": 6, "aaru": 6,
+    "seven": 7, "saat": 7, "ezhu": 7,
+    "eight": 8, "aath": 8, "ettu": 8,
+    "nine": 9, "nau": 9, "onpathu": 9,
+    "ten": 10, "das": 10, "pathu": 10,
+    "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14,
+    "fifteen": 15, "pandrah": 15, "twenty": 20, "bees": 20, "thirty": 30,
+}
+COUNT_ALT = "|".join(sorted(COUNT_WORDS, key=len, reverse=True))
+EXTRA_MIN_WORDS = {
+    **MINUTE_WORDS,
+    **{k: v for k, v in COUNT_WORDS.items() if isinstance(v, int) and 1 <= v <= 30},
+}
+
+
+def _ordinal(n: int) -> str:
+    if 11 <= (n % 100) <= 13:
+        return f"{n}th"
+    return f"{n}{['th', 'st', 'nd', 'rd', 'th'][min(n % 10, 4)]}"
+
+
+def format_human_accident_datetime(
+    accident_date: str | None,
+    accident_time: str | None,
+    meta: dict | None = None,
+    fallback_text: str | None = None,
+) -> str:
+    """Human-friendly date and time string for read-back confirmation."""
+    m = meta or {}
+    date_part = ""
+    if accident_date:
+        try:
+            dt_obj = date.fromisoformat(accident_date)
+            date_part = f"{_ordinal(dt_obj.day)} {dt_obj.strftime('%B %Y')}"
+        except ValueError:
+            date_part = accident_date
+    time_part = ""
+    if accident_time and re.fullmatch(r"\d{2}:\d{2}", accident_time):
+        hh, mm = map(int, accident_time.split(":"))
+        suffix = "AM" if hh < 12 else "PM"
+        h12 = hh % 12 or 12
+        clock_str = f"{h12}:{mm:02d} {suffix}"
+        time_part = (
+            f"at approximately {clock_str}"
+            if m.get("time_is_approximate")
+            else f"at {clock_str}"
+        )
+    elif m.get("time_period"):
+        time_part = f"in the {m['time_period']} (approx)"
+    if date_part and time_part:
+        return f"{date_part}, {time_part}"
+    if date_part:
+        return date_part
+    if time_part:
+        return time_part
+    return str(fallback_text or "")
+
 
 def _meridiem(raw: str | None, day: str | None) -> str:
     if raw:
@@ -1364,6 +1498,25 @@ def _parse_spoken_time(t: str) -> tuple[int, int, str] | None:
         h = HOUR_WORDS.get(m.group(1)) or int(m.group(1))
         mer = re.search(rf"\b{MERIDIEM_RE}\b", low)
         return h, 30, _meridiem(mer.group(1) if mer else None, None)
+    # Noon / Midnight special anchors
+    if re.search(r"\b(?:around\s+)?midnight\b", low):
+        return 0, 0, "am"
+    if re.search(r"\b(?:around\s+)?noon\b|\bmidday\b", low):
+        return 12, 0, "pm"
+    # N minutes past/to H (e.g., "10 minutes past 4", "ten minutes past four")
+    m = re.search(
+        rf"\b(\d{{1,2}}|{COUNT_ALT})\s+(?:minutes?|mins?)\s+(past|to)\s+"
+        rf"([a-z]+|\d{{1,2}})\b",
+        low,
+    )
+    if m and (m.group(3) in HOUR_WORDS or m.group(3).isdigit()):
+        mins = int(m.group(1)) if m.group(1).isdigit() else EXTRA_MIN_WORDS.get(m.group(1))
+        h = HOUR_WORDS.get(m.group(3)) or int(m.group(3))
+        if mins is not None and 0 <= mins <= 59 and 1 <= h <= 23:
+            if m.group(2) == "to":
+                h, mins = (h - 1 or 12), 60 - mins
+            mer = re.search(rf"\b{MERIDIEM_RE}\b", low)
+            return h, mins, _meridiem(mer.group(1) if mer else None, None)
     # Digit time: 10:30 / 10.30 / 10 30, optional meridiem variants.
     m = re.search(rf"\b(\d{{1,2}})[:. ](\d{{2}})\s*(?:in\s+the\s+|at\s+)?{MERIDIEM_RE}?\b", low)
     if m and int(m.group(1)) <= 23 and int(m.group(2)) <= 59:
@@ -1374,9 +1527,9 @@ def _parse_spoken_time(t: str) -> tuple[int, int, str] | None:
         rf"(\d{{1,2}})(?:[:. ](\d{{2}}))?\b", low)
     if m and int(m.group(2)) <= 23 and (not m.group(3) or int(m.group(3)) <= 59):
         return int(m.group(2)), int(m.group(3) or 0), _meridiem(m.group(1), None)
-    # Digit hour only: "10 am", "10 aam", "10 baje", "10 o clock", "2 in the afternoon".
+    # Digit hour only: "10 am", "10 aam", "10 baje", "10 o clock", "3 PM in the evening", "2 in the afternoon".
     m = re.search(
-        rf"\b(\d{{1,2}})\s*(?:o\s?clock|baje|(?:in\s+the\s+|at\s+)?{MERIDIEM_RE})\b",
+        rf"\b(\d{{1,2}})\s*(?:o\s?clock|baje|mani|(?:in\s+the\s+|at\s+)?{MERIDIEM_RE})\b",
         low)
     if m and int(m.group(1)) <= 23:
         return int(m.group(1)), 0, _meridiem(m.group(2), None)
@@ -1418,26 +1571,536 @@ def _parse_spoken_time(t: str) -> tuple[int, int, str] | None:
     return None
 
 
-def _deterministic_datetime(text: str, pending_field: str | None) -> str | None:
+def _safe_date(y: int, m: int, d: int) -> date | None:
+    try:
+        return date(y, m, d)
+    except ValueError:
+        return None
+
+
+def _resolve_month_day_no_year(
+    month: int, day: int, expr: str, today: date
+) -> tuple[str | None, str | None, str | None, dict | None]:
+    """Resolve Month+Day without year only if unambiguous vs today."""
+    cand_this = _safe_date(today.year, month, day)
+    cand_prev = _safe_date(today.year - 1, month, day)
+    if cand_this is None and cand_prev is not None:
+        return cand_prev.isoformat(), None, None, None
+    if cand_this is None:
+        return None, None, None, None
+    if cand_this > today:
+        # Future calendar day in the current year cannot be a past accident.
+        return (
+            cand_prev.isoformat() if cand_prev else None,
+            None,
+            None,
+            None,
+        )
+    if (today - cand_this).days <= 60:
+        return cand_this.isoformat(), None, None, None
+    return (
+        None,
+        "ambiguous_year",
+        f"Was that {expr} this year ({today.year}) or last year ({today.year - 1})?",
+        {"month": month, "day": day},
+    )
+
+
+def _detect_time_contradiction(low: str) -> str | None:
+    has_am = bool(re.search(r"\b(?:a\.?\s?m\.?|aam|aa\s?m|eh\s?em|e\s?em)\b", low))
+    has_pm = bool(re.search(r"\b(?:p\.?\s?m\.?|pee\s?em|p\s?em)\b", low))
+    has_morning = bool(re.search(r"\b(?:morning|early morning|subah|ravile)\b", low))
+    has_aft_eve = bool(
+        re.search(r"\b(?:afternoon|evening|late evening|shaam|sham|vaikunneram|dopahar)\b", low)
+    )
+    if has_am and has_pm:
+        return "You mentioned both AM and PM — could you confirm whether it was morning or afternoon/evening?"
+    if has_am and has_aft_eve:
+        hm = re.search(r"\b(\d{1,2})(?::(\d{2}))?\s*(?:a\.?\s?m\.?|aam)\b", low)
+        if hm:
+            h_txt = f"{hm.group(1)}:{hm.group(2) or '00'}"
+            return f"Just to check — you said {h_txt} AM in the afternoon/evening. Did it happen at {h_txt} AM or {h_txt} PM?"
+        return "Just to check — you mentioned AM together with afternoon/evening. Was it in the morning (AM) or afternoon/evening (PM)?"
+    if has_pm and has_morning:
+        hm = re.search(r"\b(\d{1,2})(?::(\d{2}))?\s*(?:p\.?\s?m\.?|pee\s?em)\b", low)
+        if hm:
+            h_txt = f"{hm.group(1)}:{hm.group(2) or '00'}"
+            return f"Just to check — you said {h_txt} PM in the morning. Did it happen at {h_txt} AM or {h_txt} PM?"
+        return "Just to check — you mentioned PM together with morning. Was it in the morning (AM) or evening (PM)?"
+    return None
+
+
+def _detect_time_period(low: str) -> str | None:
+    for pat, label in (
+        (r"\bearly\s+morning\b", "early morning"),
+        (r"\blate\s+evening\b", "late evening"),
+        (r"\blate\s+night\b", "late night"),
+        (r"\bmidnight\b", "midnight"),
+        (r"\bmorning\b|\bsubah\b|\bravile\b", "morning"),
+        (r"\bafternoon\b|\bdopahar\b|\buchaykku\b", "afternoon"),
+        (r"\bevening\b|\bshaam\b|\bsham\b|\bvaikunneram\b", "evening"),
+        (r"\bnight\b|\braat\b|\brathri\b|\blast\s+night\b", "night"),
+    ):
+        if re.search(pat, low):
+            return label
+    return None
+
+
+def _parse_date_structured(
+    t: str,
+    today: date,
+    date_order: str = DEFAULT_DATE_ORDER,
+    prior_partial: dict | None = None,
+) -> dict:
+    """Resolve explicit, relative, or ambiguous/broad calendar dates against `today`."""
+    low = t.lower()
+
+    # 0) Ambiguous-year follow-up ("this year", "last year", "2025", "2026")
+    if prior_partial and prior_partial.get("status") == "ambiguous_year":
+        pm, pd = prior_partial.get("month"), prior_partial.get("day")
+        if pm and pd:
+            chosen_year = None
+            ym = re.search(r"\b(19\d{2}|20\d{2})\b", low)
+            if ym:
+                chosen_year = int(ym.group(1))
+            elif re.search(r"\b(last\s+year|previous\s+year|pichle\s+saal|karanja\s+varsham)\b", low):
+                chosen_year = today.year - 1
+            elif re.search(r"\b(this\s+year|current\s+year|is\s+saal|ee\s+varsham)\b", low):
+                chosen_year = today.year
+            if chosen_year:
+                resolved = _safe_date(chosen_year, int(pm), int(pd))
+                if resolved:
+                    return {
+                        "accident_date": resolved.isoformat(),
+                        "date_expression": f"{prior_partial.get('date_expression', '')} ({chosen_year})".strip(),
+                        "date_is_relative": False,
+                        "status": None,
+                        "clarification": None,
+                        "span": None,
+                        "ambig_meta": None,
+                    }
+
+    # 1) Broad / non-specific date expressions (do not invent a day)
+    m_broad_month = re.search(
+        rf"\b(?:(?:around\s+)?the\s+)?(beginning|start|middle|mid|end)\s+of\s+({MONTH_ALT})\b"
+        rf"|\b(?:early|mid|late)\s+({MONTH_ALT})\b",
+        low,
+    )
+    if m_broad_month:
+        mon_tok = m_broad_month.group(2) or m_broad_month.group(3)
+        return {
+            "accident_date": None,
+            "date_expression": t[m_broad_month.start():m_broad_month.end()].strip(),
+            "date_is_relative": False,
+            "status": "broad_date",
+            "clarification": f"Which exact date or day in {mon_tok.title()} did the accident happen?",
+            "span": m_broad_month.span(),
+            "ambig_meta": None,
+        }
+    m_weekend = re.search(r"\b(last\s+weekend|this\s+weekend|pichle\s+weekend)\b", low)
+    if m_weekend:
+        return {
+            "accident_date": None,
+            "date_expression": m_weekend.group(0),
+            "date_is_relative": True,
+            "status": "broad_date",
+            "clarification": "You mentioned the weekend — did the accident happen on Saturday or Sunday?",
+            "span": m_weekend.span(),
+            "ambig_meta": None,
+        }
+    m_broad_rel = re.search(
+        r"\b(last\s+month|pichle\s+mahine|kazhinja\s+maasam|last\s+year|few\s+months?\s+ago)\b",
+        low,
+    )
+    if m_broad_rel:
+        return {
+            "accident_date": None,
+            "date_expression": m_broad_rel.group(0),
+            "date_is_relative": True,
+            "status": "broad_date",
+            "clarification": f"Could you tell me the specific date or day ({m_broad_rel.group(0)}) when the accident happened?",
+            "span": m_broad_rel.span(),
+            "ambig_meta": None,
+        }
+    m_last_week = re.search(r"\b(last\s+week|pichle\s+hafte|kazhinja\s+aazhcha)\b", low)
+    if m_last_week:
+        return {
+            "accident_date": None,
+            "date_expression": m_last_week.group(0),
+            "date_is_relative": True,
+            "status": "broad_date",
+            "clarification": "Which day last week did the accident happen?",
+            "span": m_last_week.span(),
+            "ambig_meta": None,
+        }
+
+    # 2) Explicit ISO date YYYY-MM-DD
+    m_iso = re.search(r"\b(19\d{2}|20\d{2})-(\d{1,2})-(\d{1,2})\b", t)
+    if m_iso:
+        dt_obj = _safe_date(int(m_iso.group(1)), int(m_iso.group(2)), int(m_iso.group(3)))
+        if dt_obj:
+            return {
+                "accident_date": dt_obj.isoformat(),
+                "date_expression": m_iso.group(0),
+                "date_is_relative": False,
+                "status": None,
+                "clarification": None,
+                "span": m_iso.span(),
+                "ambig_meta": None,
+            }
+
+    # 3) Explicit or yearless Named Month + Day ("5th January 2024", "January 5, 2024", "on the 15th of December", "January 5th")
+    m_dm = re.search(
+        rf"\b(\d{{1,2}})(?:st|nd|rd|th)?\s+(?:of\s+)?({MONTH_ALT})(?:,?\s+(\d{{4}}))?\b",
+        t,
+        re.I,
+    )
+    if m_dm:
+        d_num = int(m_dm.group(1))
+        m_num = MONTH_MAP[m_dm.group(2).lower()]
+        y_str = m_dm.group(3)
+        if y_str:
+            dt_obj = _safe_date(int(y_str), m_num, d_num)
+            if dt_obj:
+                return {
+                    "accident_date": dt_obj.isoformat(),
+                    "date_expression": m_dm.group(0).strip(),
+                    "date_is_relative": False,
+                    "status": None,
+                    "clarification": None,
+                    "span": m_dm.span(),
+                    "ambig_meta": None,
+                }
+        else:
+            iso, st, clar, meta = _resolve_month_day_no_year(m_num, d_num, m_dm.group(0).strip(), today)
+            if iso or st:
+                return {
+                    "accident_date": iso,
+                    "date_expression": m_dm.group(0).strip(),
+                    "date_is_relative": False,
+                    "status": st,
+                    "clarification": clar,
+                    "span": m_dm.span(),
+                    "ambig_meta": meta,
+                }
+
+    m_md = re.search(
+        rf"\b({MONTH_ALT})\s+(\d{{1,2}})(?:st|nd|rd|th)?(?:,?\s+(\d{{4}}))?\b",
+        t,
+        re.I,
+    )
+    if m_md:
+        m_num = MONTH_MAP[m_md.group(1).lower()]
+        d_num = int(m_md.group(2))
+        y_str = m_md.group(3)
+        if y_str:
+            dt_obj = _safe_date(int(y_str), m_num, d_num)
+            if dt_obj:
+                return {
+                    "accident_date": dt_obj.isoformat(),
+                    "date_expression": m_md.group(0).strip(),
+                    "date_is_relative": False,
+                    "status": None,
+                    "clarification": None,
+                    "span": m_md.span(),
+                    "ambig_meta": None,
+                }
+        else:
+            iso, st, clar, meta = _resolve_month_day_no_year(m_num, d_num, m_md.group(0).strip(), today)
+            if iso or st:
+                return {
+                    "accident_date": iso,
+                    "date_expression": m_md.group(0).strip(),
+                    "date_is_relative": False,
+                    "status": st,
+                    "clarification": clar,
+                    "span": m_md.span(),
+                    "ambig_meta": meta,
+                }
+
+    # 4) Numeric DD/MM/YYYY or DD/MM (using configured Indian DMY format by default)
+    m_num_dt = re.search(r"\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?\b", t)
+    if m_num_dt:
+        a, b = int(m_num_dt.group(1)), int(m_num_dt.group(2))
+        y_raw = m_num_dt.group(3)
+        if date_order == "MDY":
+            m_num, d_num = (a, b) if 1 <= a <= 12 and 1 <= b <= 31 else (b, a)
+        else:
+            d_num, m_num = (a, b) if 1 <= b <= 12 and 1 <= a <= 31 else (b, a)
+        if 1 <= m_num <= 12 and 1 <= d_num <= 31:
+            if y_raw:
+                yr = int(y_raw)
+                if yr < 100:
+                    yr += 2000
+                dt_obj = _safe_date(yr, m_num, d_num)
+                if dt_obj:
+                    return {
+                        "accident_date": dt_obj.isoformat(),
+                        "date_expression": m_num_dt.group(0),
+                        "date_is_relative": False,
+                        "status": None,
+                        "clarification": None,
+                        "span": m_num_dt.span(),
+                        "ambig_meta": None,
+                    }
+            else:
+                iso, st, clar, meta = _resolve_month_day_no_year(m_num, d_num, m_num_dt.group(0), today)
+                if iso or st:
+                    return {
+                        "accident_date": iso,
+                        "date_expression": m_num_dt.group(0),
+                        "date_is_relative": False,
+                        "status": st,
+                        "clarification": clar,
+                        "span": m_num_dt.span(),
+                        "ambig_meta": meta,
+                    }
+
+    # 5) Relative numeric / word offsets ("10 days ago", "2 days ago", "one week ago", "do din pehle")
+    m_days_ago = re.search(
+        rf"\b(\d{{1,3}}|{COUNT_ALT})\s+(?:days?|din|divasam)\s+(?:ago|back|before|pehle|munpu|munne)\b",
+        low,
+    )
+    if m_days_ago:
+        n = int(m_days_ago.group(1)) if m_days_ago.group(1).isdigit() else COUNT_WORDS.get(m_days_ago.group(1), 0)
+        if n > 0:
+            return {
+                "accident_date": (today - timedelta(days=n)).isoformat(),
+                "date_expression": t[m_days_ago.start():m_days_ago.end()].strip(),
+                "date_is_relative": True,
+                "status": None,
+                "clarification": None,
+                "span": m_days_ago.span(),
+                "ambig_meta": None,
+            }
+
+    m_weeks_ago = re.search(
+        rf"\b(\d{{1,2}}|{COUNT_ALT})\s+(?:weeks?|hafta|hafte|aazhcha)\s+(?:ago|back|before|pehle|munpu|munne)\b",
+        low,
+    )
+    if m_weeks_ago:
+        n = int(m_weeks_ago.group(1)) if m_weeks_ago.group(1).isdigit() else COUNT_WORDS.get(m_weeks_ago.group(1), 0)
+        if n > 0:
+            return {
+                "accident_date": (today - timedelta(days=7 * n)).isoformat(),
+                "date_expression": t[m_weeks_ago.start():m_weeks_ago.end()].strip(),
+                "date_is_relative": True,
+                "status": None,
+                "clarification": None,
+                "span": m_weeks_ago.span(),
+                "ambig_meta": None,
+            }
+
+    # 6) Named weekday ("last Sunday", "last Friday", "Monday"): strictly past occurrence
+    # Documented rule: most recent past weekday -> (today.weekday() - target) % 7 or 7
+    m_wd = re.search(rf"\b(?:(?:last|this\s+past|previous|on|pichle|karanja)\s+)?({WEEKDAY_ALT})\b", low)
+    if m_wd:
+        wd = WEEKDAY_MAP[m_wd.group(1)]
+        days_back = (today.weekday() - wd) % 7 or 7
+        return {
+            "accident_date": (today - timedelta(days=days_back)).isoformat(),
+            "date_expression": t[m_wd.start():m_wd.end()].strip(),
+            "date_is_relative": True,
+            "status": None,
+            "clarification": None,
+            "span": m_wd.span(),
+            "ambig_meta": None,
+        }
+
+    # 7) Day-before-yesterday / yesterday / today (English, Hindi, Malayalam)
+    m_dby = re.search(r"\b(day\s+before\s+yesterday|parso|mininjaannu)\b|परसों", low)
+    if m_dby:
+        return {
+            "accident_date": (today - timedelta(days=2)).isoformat(),
+            "date_expression": m_dby.group(0),
+            "date_is_relative": True,
+            "status": None,
+            "clarification": None,
+            "span": m_dby.span(),
+            "ambig_meta": None,
+        }
+
+    m_yest = re.search(
+        r"\b(yesterday|last\s+night|kal\s+raat|kal\s+shaam|kal\s+subah|kal|innale(?:\s+(?:ravile|vaikunneram|rathri))?)\b|कल|ഇന്നലെ",
+        low,
+    )
+    if m_yest:
+        return {
+            "accident_date": (today - timedelta(days=1)).isoformat(),
+            "date_expression": m_yest.group(0),
+            "date_is_relative": True,
+            "status": None,
+            "clarification": None,
+            "span": m_yest.span(),
+            "ambig_meta": None,
+        }
+
+    m_today = re.search(
+        r"\b(today|this\s+morning|this\s+afternoon|this\s+evening|tonight|just\s+now|"
+        r"few\s+minutes\s+ago|few\s+hours\s+ago|an\s+hour\s+ago|half\s+an\s+hour\s+ago|"
+        r"aaj(?:\s+(?:subah|shaam))?|abhi\s+abhi|innu(?:\s+(?:ravile|vaikunneram))?)\b|आज|ഇന്ന്",
+        low,
+    )
+    if m_today:
+        return {
+            "accident_date": today.isoformat(),
+            "date_expression": m_today.group(0),
+            "date_is_relative": True,
+            "status": None,
+            "clarification": None,
+            "span": m_today.span(),
+            "ambig_meta": None,
+        }
+
+    return {
+        "accident_date": None,
+        "date_expression": None,
+        "date_is_relative": False,
+        "status": None,
+        "clarification": None,
+        "span": None,
+        "ambig_meta": None,
+    }
+
+
+def parse_accident_datetime(
+    text: str,
+    pending_field: str | None = None,
+    reference_dt: datetime | None = None,
+    date_order: str = DEFAULT_DATE_ORDER,
+    prior_partial: dict | None = None,
+) -> dict[str, Any]:
+    """Structured natural-language accident date & time extraction in Asia/Kolkata."""
+    now_ist = get_reference_now(reference_dt)
+    today = now_ist.date()
+    t = (text or "").translate(DEVANAGARI_DIGITS).strip()
+    low = t.lower()
+
+    date_res = _parse_date_structured(t, today, date_order=date_order, prior_partial=prior_partial)
+    span = date_res.get("span")
+    time_source = f"{t[:span[0]]} {t[span[1]:]}".strip() if span else t
+    time_source_low = time_source.lower()
+
+    contradiction = _detect_time_contradiction(time_source_low or low)
+    period = _detect_time_period(time_source_low or low)
+    approx = bool(
+        re.search(r"\b(around|about|approx|approximately|nearly|roughly|lagbhag|kareeb|midnight)\b", low)
+    )
+
+    accident_time: str | None = None
+    time_expr: str | None = None
+    if not contradiction:
+        parsed_time = _parse_spoken_time(time_source)
+        if parsed_time:
+            h, minute, mer = parsed_time
+            if not mer and period in ("morning", "early morning"):
+                mer = "am"
+            elif not mer and period in ("afternoon", "evening", "late evening", "night", "late night"):
+                mer = "pm"
+            if mer == "pm" and 1 <= h <= 11:
+                h24 = h + 12
+            elif mer == "am" and h == 12:
+                h24 = 0
+            else:
+                h24 = h
+            accident_time = f"{h24:02d}:{minute:02d}"
+            time_expr = time_source.strip() or t
+        elif period:
+            # Coarse period only (e.g., "yesterday evening", "early morning", "late evening")
+            approx = True
+            time_expr = time_source.strip() or period
+
+    # Merge any partial context preserved from previous clarifying turns
+    acc_date = date_res["accident_date"]
+    date_expr = date_res["date_expression"]
+    date_rel = date_res["date_is_relative"]
+    if prior_partial:
+        if not acc_date and prior_partial.get("accident_date") and date_res.get("status") not in ("ambiguous_year", "broad_date"):
+            acc_date = prior_partial["accident_date"]
+            date_expr = date_expr or prior_partial.get("date_expression")
+            date_rel = bool(prior_partial.get("date_is_relative"))
+        if not accident_time and prior_partial.get("accident_time") and not contradiction:
+            accident_time = prior_partial["accident_time"]
+            approx = approx or bool(prior_partial.get("time_is_approximate"))
+            time_expr = time_expr or prior_partial.get("time_expression")
+        if not period and prior_partial.get("time_period"):
+            period = prior_partial["time_period"]
+
+    status = "none"
+    clarification = date_res.get("clarification")
+    if contradiction:
+        status = "contradictory_time"
+        clarification = contradiction
+        accident_time = None
+    elif date_res.get("status") in ("ambiguous_year", "broad_date"):
+        status = date_res["status"]
+    elif acc_date and accident_time:
+        status = "complete"
+    elif acc_date and not accident_time:
+        status = "needs_time"
+        human_d = format_human_accident_datetime(acc_date, None)
+        clarification = (
+            f"Got it — {human_d} ({period}). Around what time did it happen?"
+            if period
+            else f"Got it — {human_d}. Around what time did the accident happen?"
+        )
+    elif accident_time and not acc_date:
+        status = "needs_date"
+        human_t = format_human_accident_datetime(
+            None, accident_time, {"time_is_approximate": approx}
+        )
+        clarification = f"I understood the time {human_t}. Could you confirm the accident date?"
+    elif period and not acc_date and not accident_time:
+        status = "needs_date"
+        clarification = f"I understood it was in the {period}. Could you tell me which date and approximate time it happened?"
+
+    meta_out: dict[str, Any] = {
+        "accident_date": acc_date,
+        "accident_time": accident_time,
+        "date_expression": date_expr,
+        "time_expression": time_expr,
+        "date_is_relative": date_rel,
+        "time_is_approximate": bool(approx or (period and not accident_time)),
+        "time_period": period,
+        "timezone": DEFAULT_TIMEZONE,
+        "reference_date": today.isoformat(),
+        "status": status,
+        "clarification": clarification,
+    }
+    if date_res.get("ambig_meta"):
+        meta_out.update(date_res["ambig_meta"])
+    return meta_out
+
+
+def _deterministic_datetime(
+    text: str,
+    pending_field: str | None,
+    reference_dt: datetime | None = None,
+) -> str | None:
     t = text.translate(DEVANAGARI_DIGITS)
     low = t.lower()
+    # Respect genuinely contradictory meridiem phrases (do not auto-accept as valid time)
+    if _detect_time_contradiction(low):
+        return None
     day = next((d for d in sorted(DAY_PHRASES, key=len, reverse=True)
                 if re.search(rf"\b{re.escape(d)}\b", low)), None)
     approx = bool(re.search(r"\b(around|about|approx|approximately|"
                             r"lagbhag|kareeb)\b", low))
-    # Explicit calendar dates (DD/MM, DD/MM/YYYY, 13 Dec, Dec 13), with optional time.
-    m = re.search(r"\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?\b", t)
-    if m:
-        d1, d2 = int(m.group(1)), int(m.group(2))
-        if not ((1 <= d1 <= 31 and 1 <= d2 <= 12) or (1 <= d1 <= 12 and 1 <= d2 <= 31)):
-            m = None
+    # Explicit calendar dates (YYYY-MM-DD, DD/MM, DD/MM/YYYY, 5th January 2024, Jan 5 2024)
+    m = re.search(r"\b(19\d{2}|20\d{2})-(\d{1,2})-(\d{1,2})\b", t)
+    if not m:
+        m = re.search(r"\b(\d{1,2})[/-](\d{1,2})(?:[/-](\d{2,4}))?\b", t)
+        if m:
+            d1, d2 = int(m.group(1)), int(m.group(2))
+            if not ((1 <= d1 <= 31 and 1 <= d2 <= 12) or (1 <= d1 <= 12 and 1 <= d2 <= 31)):
+                m = None
     if not m:
         m = re.search(
-            r"\b\d{1,2}(?:st|nd|rd|th)?\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)"
-            r"[a-z]*(?:\s+\d{2,4})?\b", t, re.I)
+            rf"\b\d{{1,2}}(?:st|nd|rd|th)?\s+(?:of\s+)?(?:{MONTH_ALT})"
+            r"(?:,?\s+\d{2,4})?\b", t, re.I)
     if not m:
         m = re.search(
-            r"\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+"
+            rf"\b(?:{MONTH_ALT})\s+"
             r"\d{1,2}(?:st|nd|rd|th)?(?:,?\s+\d{2,4})?\b", t, re.I)
     if m:
         base = m.group(0).strip()
@@ -1448,6 +2111,30 @@ def _deterministic_datetime(text: str, pending_field: str | None) -> str | None:
             return f"{base} {'around ' if approx else ''}{h}:{minute:02d}" \
                    f"{' ' + mer if mer else ''}"
         return base
+
+    # Relative day/week offsets ("10 days ago", "1 week ago", "last Sunday")
+    now_ist = get_reference_now(reference_dt)
+    rel_date = _parse_date_structured(t, now_ist.date())
+    if rel_date["accident_date"] and rel_date["span"] and rel_date["date_expression"]:
+        sp = rel_date["span"]
+        rest_t = f"{t[:sp[0]]} {t[sp[1]:]}"
+        rest_time = _parse_spoken_time(rest_t)
+        expr_clean = rel_date["date_expression"].strip()
+        if rest_time:
+            h, minute, mer = rest_time
+            if not mer:
+                cue = re.search(
+                    r"\b(morning|evening|night|afternoon|subah|ravile|"
+                    r"shaam|sham|vaikunneram|raat|rathri)\b", rest_t.lower())
+                mer = _meridiem(cue.group(1) if cue else None, day)
+            parts = [day or expr_clean]
+            if approx:
+                parts.append("around")
+            parts.append(f"{h}:{minute:02d}" + (f" {mer}" if mer else ""))
+            return " ".join(parts)
+        if not day:
+            return expr_clean
+
     time = _parse_spoken_time(t)
     if time:
         # A time alone is a datetime answer when asked, or with a day /

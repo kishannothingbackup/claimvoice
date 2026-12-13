@@ -137,10 +137,34 @@
   }
 
   // --- Formatting Helpers ----------------------------------------------------
-  function formatFieldValue(key, raw) {
+  function formatResolvedAccidentDateTime(claim, raw) {
+    if (claim && (claim.accident_date || claim.accident_time)) {
+      const m = claim.accident_datetime_meta || {};
+      const dateStr = claim.accident_date || 'Date pending';
+      let timeStr = '';
+      if (claim.accident_time) {
+        timeStr = m.time_is_approximate ? `around ${claim.accident_time}` : claim.accident_time;
+      } else if (m.time_period) {
+        timeStr = `${m.time_period} (approx)`;
+      }
+      if (claim.accident_date && timeStr) return `${dateStr} · ${timeStr}`;
+      if (claim.accident_date) return dateStr;
+      return `Date pending · ${timeStr}`;
+    }
+    if (raw === null || raw === undefined || raw === '') return null;
+    return String(raw);
+  }
+
+  function formatFieldValue(key, raw, claim) {
     if (key === 'anyone_hurt') {
       if (raw === null || raw === undefined) return null;
       return raw ? 'Yes — injury reported' : 'No one injured';
+    }
+    if (key === 'incident_datetime') {
+      if (raw === null || raw === undefined || raw === '') {
+        return null;
+      }
+      return formatResolvedAccidentDateTime(claim, raw);
     }
     if (Array.isArray(raw)) {
       return raw.length ? raw.join(', ') : null;
@@ -210,11 +234,12 @@
     const f = claim.fields;
     const hurt = f.anyone_hurt ? 'yes' : 'no';
     const parts = Array.isArray(f.damaged_parts) ? f.damaged_parts.join(', ') : f.damaged_parts || '';
+    const dtDisplay = formatFieldValue('incident_datetime', f.incident_datetime, claim) || f.incident_datetime || '';
     return (
       'Here is your claim. ' +
       `Policy number: ${spellOutValue(f.policy_number || '')}. ` +
       `Vehicle number: ${spellOutValue(f.vehicle_number || '')}. ` +
-      `Accident date and time: ${f.incident_datetime || ''}. ` +
+      `Accident date and time: ${dtDisplay}. ` +
       `Location: ${f.location || ''}. ` +
       `Damaged parts: ${parts}. ` +
       `Third party: ${f.third_party || ''}. ` +
@@ -382,7 +407,7 @@
 
   // --- Field Status Badge Helper --------------------------------------------
   function fieldStatusInfo(claim, key) {
-    const val = formatFieldValue(key, claim.fields[key]);
+    const val = formatFieldValue(key, claim.fields[key], claim);
     const skipped = Array.isArray(claim.skipped) && claim.skipped.includes(key);
     const unconfirmed = Array.isArray(claim.unconfirmed_ids) && claim.unconfirmed_ids.includes(key);
     if (val === null && skipped) {
@@ -1101,7 +1126,7 @@
       '',
     ];
     FIELD_ORDER.forEach((k) => {
-      lines.push(`${FIELD_LABELS[k]}: ${formatFieldValue(k, f[k]) || '—'}`);
+      lines.push(`${FIELD_LABELS[k]}: ${formatFieldValue(k, f[k], claim) || '—'}`);
     });
     lines.push('');
     lines.push('Note: Approval, amount, and fault are decided by the insurer after inspection.');
