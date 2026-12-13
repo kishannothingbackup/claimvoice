@@ -242,3 +242,5 @@ input::placeholder {
 body.high-contrast .hf-card{background:#FFFFFF;border:2px solid #0F3D2E}
 body.high-contrast .hf-card-sub{color:#1F2E28}
 @media (prefers-reduced-motion:reduce){.hf-switch,.hf-switch-knob{transition:none}}
+
+.hf-row{display:flex;align-items:center;justify-content:space-between;padding:2px 4px}

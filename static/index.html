@@ -505,38 +505,29 @@
             <span class="w-7 h-7 rounded-full bg-sage-soft flex items-center justify-center">
               <span class="material-symbols-outlined text-[16px] text-forest" aria-hidden="true">graphic_eq</span>
             </span>
-            <span class="text-[12.5px] font-extrabold tracking-[0.08em] text-forest">DHWANI</span>
+            
           </div>
           <button id="replayPromptBtn" type="button" aria-label="Replay question aloud" class="inline-flex items-center gap-1.5 h-8 px-3 rounded-full bg-sage-tint border border-hairline text-charcoal text-[12px] font-semibold hover:bg-sage-soft">
             <span class="material-symbols-outlined text-[15px] text-forest" aria-hidden="true">volume_up</span>
-            <span id="replayPromptLabel">Listen</span>
+            <span id="replayPromptLabel" class="sr-only">Listen</span>
           </button>
         </div>
 
-        <p id="agentQuestionText" class="font-display text-[19px] font-bold leading-[1.35] text-charcoal text-pretty">
+        <p id="agentQuestionText" class="font-display text-[23px] font-bold leading-[1.3] text-charcoal text-pretty">
           Hello, I will help you file your motor insurance claim. First, is anyone hurt?
         </p>
       </article>
 
       <!-- Transcript Speech Bubble Card -->
-      <section id="liveTranscriptCard" aria-live="polite" class="rounded-2xl bg-sage-tint border border-hairline p-4 flex flex-col gap-3">
-        <div class="flex items-center justify-between">
-          <span class="text-[11.5px] font-semibold uppercase tracking-[0.06em] text-slate-muted">Your transcript</span>
-          <span id="transcriptLangBadge" class="px-2.5 py-0.5 rounded-full bg-white border border-hairline text-[11.5px] font-semibold text-forest">Ready</span>
-        </div>
-        <p id="liveTranscriptText" class="text-[15.5px] font-semibold leading-snug text-charcoal">
-          Hold the microphone button below and speak naturally.
-        </p>
-        <div class="flex flex-wrap items-center gap-2">
-          <button id="correctByVoiceBtn" type="button" class="cv-btn-secondary inline-flex items-center gap-1.5 h-9 px-3.5 text-[12.5px] font-semibold">
-            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">edit</span>
-            <span>Review &amp; correct</span>
-          </button>
-          <button id="repeatSpeechBtn" type="button" class="cv-btn-secondary inline-flex items-center gap-1.5 h-9 px-3.5 text-[12.5px] font-semibold">
-            <span class="material-symbols-outlined text-[15px]" aria-hidden="true">replay</span>
-            <span>Repeat</span>
-          </button>
-        </div>
+      <section id="liveTranscriptCard" hidden aria-live="polite" class="rounded-xl bg-sage-tint border border-hairline px-3 py-2 flex items-center gap-2">
+        <p id="liveTranscriptText" class="flex-1 min-w-0 truncate text-[13.5px] font-medium text-charcoal"></p>
+        <span id="transcriptLangBadge" class="shrink-0 text-[11px] font-semibold text-forest"></span>
+        <button id="correctByVoiceBtn" type="button" aria-label="Review and correct" title="Review &amp; correct" class="shrink-0 w-8 h-8 rounded-full bg-white border border-hairline flex items-center justify-center text-forest">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">edit</span>
+        </button>
+        <button id="repeatSpeechBtn" type="button" aria-label="Repeat question" title="Repeat" class="shrink-0 w-8 h-8 rounded-full bg-white border border-hairline flex items-center justify-center text-forest">
+          <span class="material-symbols-outlined text-[16px]" aria-hidden="true">replay</span>
+        </button>
       </section>
 
       <!-- Error State Banner -->
@@ -554,8 +545,8 @@
       </div>
 
       <!-- Conversation Log & Sample Script -->
-      <details class="cv-card px-4 py-3">
-        <summary class="cursor-pointer text-[13px] font-semibold text-forest select-none">Conversation log &amp; sample claim</summary>
+      <details class="px-1">
+        <summary class="cursor-pointer text-[12px] font-medium text-slate-muted underline underline-offset-2 select-none">Conversation log</summary>
         <div class="mt-3 flex flex-col gap-3">
           <div class="p-3 rounded-xl bg-sage-tint border border-hairline text-[12px] text-slate-muted">
             <p class="font-semibold text-charcoal mb-1">Try saying (or pasting) synthetic details:</p>
@@ -579,25 +570,23 @@
       </div>
 
       <!-- Prominent Forest-Green Push-to-Talk Mic Button -->
-      <button id="micPrimaryBtn" type="button" aria-label="Tap and hold to speak" class="ptt-btn w-20 h-20 rounded-full bg-forest text-white flex items-center justify-center shadow-[0_8px_24px_rgba(15,61,46,0.24)] transition-all hover:bg-forest-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">
-        <span id="micIcon" class="material-symbols-outlined text-[32px]" aria-hidden="true">mic</span>
+      <button id="micPrimaryBtn" type="button" aria-label="Tap and hold to speak" class="ptt-btn w-24 h-24 rounded-full bg-forest text-white flex items-center justify-center shadow-[0_10px_28px_rgba(15,61,46,0.28)] transition-all hover:bg-forest-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest">
+        <span id="micIcon" class="material-symbols-outlined text-[40px]" aria-hidden="true">mic</span>
       </button>
 
       <div class="text-center flex flex-col gap-0.5">
         <p id="micStatusTitle" class="font-display text-[15.5px] font-bold text-charcoal">
           Tap and hold to speak
         </p>
-        <p id="micStatusSub" class="text-[12.5px] text-slate-muted">
+        <p id="micStatusSub" hidden class="text-[12.5px] text-slate-muted">
           Release when finished speaking
         </p>
         <p id="recTimer" hidden class="font-mono text-[13px] font-semibold text-err-red tabular-nums">● 0:00</p>
       </div>
 
-      <div class="hf-card w-full" >
-        <div class="hf-card-text">
-          <p id="handsFreeLabel" class="hf-card-title">Hands-free</p>
-          <p id="handsFreeHint" class="hf-card-sub">Auto-listen after each reply — just speak after the question. Tap the mic to stop.</p>
-        </div>
+      <div class="hf-row w-full">
+        <p id="handsFreeLabel" class="hf-card-title">Hands-free</p>
+        <p id="handsFreeHint" class="sr-only">Auto-listen after each reply. Tap the mic to stop.</p>
         <button id="handsFreeToggle" type="button" role="switch" aria-checked="true" aria-labelledby="handsFreeLabel" aria-describedby="handsFreeHint" class="hf-switch is-on">
           <span class="hf-switch-knob" aria-hidden="true"></span>
         </button>
@@ -605,14 +594,13 @@
 
       <!-- Collapsible / Always-Ready Typed Fallback Bar -->
       <div class="w-full flex flex-col gap-2.5">
-        <div class="flex items-center justify-between px-1">
-          <span class="text-[12px] font-medium text-slate-muted">No mic or noisy roadside?</span>
-          <button id="toggleTypedFallbackBtn" type="button" class="text-[12px] font-semibold text-forest hover:underline">
-            Hide keyboard
+        <div class="flex items-center justify-center px-1">
+          <button id="toggleTypedFallbackBtn" type="button" aria-expanded="false" class="text-[12.5px] font-semibold text-forest underline underline-offset-2">
+            Type instead
           </button>
         </div>
 
-        <div id="voiceTypedRow" class="flex items-center gap-2 w-full">
+        <div id="voiceTypedRow" hidden class="flex items-center gap-2 w-full">
           <input type="text" id="voiceTypedInput" placeholder="Type your answer here..." autocomplete="off" class="flex-1 min-w-0 h-12 px-4 rounded-full bg-white border border-hairline-strong text-[14.5px] text-charcoal focus:border-emerald focus:ring-1 focus:ring-emerald">
           <button id="voiceTypedSend" type="button" class="cv-btn-primary h-12 px-5 text-[14px] font-semibold disabled:opacity-50">
             Send

@@ -73,7 +73,7 @@
   let sessionPromise = null;
   let navBusy = false;
   let activeTargetField = null;
-  let typedFallbackVisible = true;
+  let typedFallbackVisible = false;
 
   // WebAudio WAV recording state (16kHz mono PCM WAV — Gnani Prisma compatible)
   let activeMicTarget = 'voice';
@@ -351,7 +351,7 @@
     detailsWaveform.hidden = true;
 
     micBtn.className =
-      'ptt-btn w-20 h-20 rounded-full bg-forest text-white flex items-center justify-center shadow-[0_8px_24px_rgba(15,61,46,0.24)] transition-all hover:bg-forest-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest';
+      'ptt-btn w-24 h-24 rounded-full bg-forest text-white flex items-center justify-center shadow-[0_8px_24px_rgba(15,61,46,0.24)] transition-all hover:bg-forest-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-forest';
     detailsMicBtn.className =
       'ptt-btn w-[72px] h-[72px] rounded-full bg-forest text-white flex items-center justify-center shadow-[0_8px_22px_rgba(15,61,46,0.22)] hover:bg-forest-hover transition-all';
     readbackMicBtn.className =
@@ -367,7 +367,7 @@
       readbackMicStatus.textContent = demoMode ? 'Use typed correction below' : 'Hold mic to speak correction';
     } else if (state === 'LISTENING') {
       micBtn.className =
-        'ptt-btn mic-listening-ring w-20 h-20 rounded-full bg-emerald text-white ring-4 ring-sage-soft flex items-center justify-center shadow-lg';
+        'ptt-btn mic-listening-ring w-24 h-24 rounded-full bg-emerald text-white ring-4 ring-sage-soft flex items-center justify-center shadow-lg';
       micIcon.textContent = 'mic';
       waveform.hidden = false;
       micTitle.textContent = 'Listening...';
@@ -385,7 +385,7 @@
       readbackMicStatus.textContent = 'Listening... release when finished';
     } else if (state === 'PROCESSING') {
       micBtn.className =
-        'ptt-btn w-20 h-20 rounded-full bg-sage-soft text-forest border-2 border-emerald flex items-center justify-center';
+        'ptt-btn w-24 h-24 rounded-full bg-sage-soft text-forest border-2 border-emerald flex items-center justify-center';
       micIcon.textContent = 'hourglass_top';
       micTitle.textContent = 'Understanding your response...';
       micSub.textContent = customSub || 'Extracting claim details';
@@ -401,14 +401,14 @@
       readbackMicStatus.textContent = 'Applying correction...';
     } else if (state === 'SPEAKING') {
       micBtn.className =
-        'ptt-btn w-20 h-20 rounded-full bg-sage-soft text-forest border-2 border-emerald flex items-center justify-center';
+        'ptt-btn w-24 h-24 rounded-full bg-sage-soft text-forest border-2 border-emerald flex items-center justify-center';
       micIcon.textContent = 'volume_up';
       waveform.hidden = false;
       micTitle.textContent = 'DHWANI is speaking...';
       micSub.textContent = 'Hold mic anytime to reply';
     } else if (state === 'ERROR') {
       micBtn.className =
-        'ptt-btn w-20 h-20 rounded-full bg-err-red text-white flex items-center justify-center shadow-md';
+        'ptt-btn w-24 h-24 rounded-full bg-err-red text-white flex items-center justify-center shadow-md';
       micIcon.textContent = 'mic_off';
       errorBanner.hidden = false;
       const errMsg = customSub || 'Could not hear clearly — try again or type below';
@@ -525,7 +525,7 @@
     if (demoMode) {
       typedFallbackVisible = true;
       $('voiceTypedRow').hidden = false;
-      $('toggleTypedFallbackBtn').textContent = 'Hide keyboard';
+      $('toggleTypedFallbackBtn').textContent = 'Hide typing'; $('toggleTypedFallbackBtn').setAttribute('aria-expanded','true');
     }
 
     $('voiceConnDot').className = 'inline-block w-2 h-2 rounded-full ' + (demoMode ? 'bg-[#D99A32]' : 'bg-emerald');
@@ -584,6 +584,7 @@
 
     const isSilenceNote = notes.includes('intent_silence');
     if (r.transcript) {
+      $('liveTranscriptCard').hidden = false;
       $('liveTranscriptText').innerHTML = `You said: "<span class="font-mono tabular-nums">${esc(r.transcript)}</span>"`;
       $('transcriptLangBadge').textContent = r.detected_language_code
         ? `Heard in ${r.detected_language_code}`
@@ -1428,8 +1429,9 @@
     $('resumeCard').hidden = true;
     $('readbackInputDrawer').hidden = true;
     $('detailsValidationHint').hidden = true;
-    $('liveTranscriptText').textContent = 'Hold the microphone button below and speak naturally.';
-    $('transcriptLangBadge').textContent = 'Ready';
+    $('liveTranscriptText').textContent = '';
+    $('liveTranscriptCard').hidden = true;
+    $('transcriptLangBadge').textContent = '';
     await ensureSession();
   }
 
@@ -1712,7 +1714,8 @@
   $('toggleTypedFallbackBtn').addEventListener('click', () => {
     typedFallbackVisible = !typedFallbackVisible;
     $('voiceTypedRow').hidden = !typedFallbackVisible;
-    $('toggleTypedFallbackBtn').textContent = typedFallbackVisible ? 'Hide keyboard' : 'Show keyboard';
+    $('toggleTypedFallbackBtn').textContent = typedFallbackVisible ? 'Hide typing' : 'Type instead';
+    $('toggleTypedFallbackBtn').setAttribute('aria-expanded', String(typedFallbackVisible));
     if (typedFallbackVisible) $('voiceTypedInput').focus();
   });
   $('voiceTypedSend').addEventListener('click', () => {
