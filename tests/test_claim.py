@@ -485,3 +485,52 @@ def test_taxonomy_malayalam_numbers_and_plate_confusions():
     assert spoken_to_alnum("em ex onnu randu moonnu") == "MX123"
     assert normalize_vehicle_number("KAO5MX432I") == ("KA 05 MX 4321", True)
     assert normalize_vehicle_number("KL07AB123I") == ("KL 07 AB 1231", True)
+
+
+def test_spoken_datetime_variants():
+    cases = {
+        "Today around ten thirty aam.": "today around 10:30 am",
+        "today around ten thirty aa m": "today around 10:30 am",
+        "ten thirty pee em": "10:30 pm",
+        "yesterday 10.30": "yesterday 10:30",
+        "around ten": "around 10:00",
+        "last night around eleven": "last night around 11:00 pm",
+        "this morning nine fifteen": "this morning 9:15 am",
+        "quarter past ten": "10:15",
+        "twenty five past ten": "10:25",
+        "half past nine aam": "9:30 am",
+        "saade das": "10:30",
+        "kal raat gyarah baje": "kal raat 11:00 pm",
+        "pathu ara": "10:30",
+        "yesterday evening seven forty five": "yesterday 7:45 pm",
+        "10:30": "10:30",
+    }
+    for text, expected in cases.items():
+        from app.claim import deterministic_extract
+        got = deterministic_extract(text, "incident_datetime")
+        assert got.get("incident_datetime") == expected, (text, got)
+
+
+def test_datetime_never_loops():
+    import app.main as main
+    c = Claim()
+    for t in ("no one is hurt", "MX456789", "KL 07 AB 1234"):
+        main.process_utterance(c, t)
+    assert c.pending_field() == "incident_datetime"
+    main.process_utterance(c, "Today around ten thirty aam.")
+    assert c.fields["incident_datetime"] == "today around 10:30 am"
+    # Unparseable answers: accepted as approx after 2 misses, no 3rd re-ask.
+    c2 = Claim()
+    for t in ("no one is hurt", "MX456789", "KL 07 AB 1234"):
+        main.process_utterance(c2, t)
+    main.process_utterance(c2, "sometime after lunch maybe")
+    main.process_utterance(c2, "when the shop was closing")
+    main.process_utterance(c2, "just before the rain started")
+    assert c2.fields["incident_datetime"] and \
+        "approx" in c2.fields["incident_datetime"]
+    # Date-only then time-only merge.
+    c3 = Claim()
+    for t in ("no one is hurt", "MX456789", "KL 07 AB 1234", "today"):
+        main.process_utterance(c3, t)
+    main.process_utterance(c3, "ten thirty aam")
+    assert c3.fields["incident_datetime"] == "today 10:30 am"
